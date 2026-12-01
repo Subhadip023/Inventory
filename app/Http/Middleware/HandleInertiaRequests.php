@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use App\Models\UserStatus;
+use Illuminate\Support\Facades\Cache;
 class HandleInertiaRequests extends Middleware
 {
     /**
@@ -44,7 +45,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'current_shop'=>session()->get('current_shop') ?? null,
             'theme_mode'=>session()->get('theme_mode') ?? 'light',
-            'user_status'=>UserStatus::all(),
+            // Rarely changes; don't query it on every request.
+            'user_status'=>fn () => Cache::remember('user_statuses', 600, fn () => UserStatus::all()),
         ];
     }
 }

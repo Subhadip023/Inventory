@@ -115,7 +115,7 @@ const Index = ({ roles, all_permissions, all_users }) => {
                 setConfirmDeleteRole(false);
             },
             onError: () => {
-                console.log('error', deleteRoleForm.errors);
+                console.error(deleteRoleForm.errors);
             }
         });
     }
@@ -128,7 +128,7 @@ const Index = ({ roles, all_permissions, all_users }) => {
                 setShowPermissionModal(true);
             },
             onError: () => {
-                console.log('error', deleteRoleForm.errors);
+                console.error(deleteRoleForm.errors);
             }
         });
     }

@@ -19,9 +19,12 @@ class DatabaseSeeder extends Seeder
             ['email' => 'superadmin@shopessy.com'],
             [
                 'name' => 'Super Admin',
-                'password' => Hash::make('12345678'),
+                // Set SUPERADMIN_PASSWORD in .env; never ship a known default to production.
+                'password' => Hash::make(env('SUPERADMIN_PASSWORD', '12345678')),
             ]
         );
+        // Not mass assignable on purpose; set it explicitly.
+        $user->forceFill(['is_super_admin' => true, 'email_verified_at' => $user->email_verified_at ?? now()])->save();
 
         $this->call(MedicineCategorySeeder::class);
         $this->call(UniversalProductSeeder::class);

@@ -97,10 +97,23 @@ class UniversalProductController extends Controller
 
     public function search(Request $request)
     {
-        $search = $request->input('search');
-        return UniversalProduct::with('medicineCategory')
-            ->where('name', 'like', "%{$search}%")
-            ->orWhere('salt_composition', 'like', "%{$search}%")
+        $request->validate(['search' => 'nullable|string|max:100']);
+        $search = trim((string) $request->input('search'));
+
+        // An empty term used to dump the entire catalogue in one response.
+        if (mb_strlen($search) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        $results = UniversalProduct::with('medicineCategory')
+            ->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('salt_composition', 'like', "%{$search}%");
+            })
+            ->orderBy('name')
+            ->limit(50)
             ->get();
+
+        return response()->json(['data' => $results]);
     }
 }

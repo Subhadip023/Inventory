@@ -37,14 +37,13 @@ const UserStatus = ({ allStatus = [] }) => {
 
             },
             onError: (e) => {
-                console.log('Error', e);
+                console.error(e);
             }
         });
 
     }
 
 
-    console.log(allStatus);
     return (
         <DashboardLayout head={'User Status'}>
             <Modal show={openEditModal} onClose={closeEditModal} maxWidth='md:w-1/3'>

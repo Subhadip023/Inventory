@@ -6,7 +6,6 @@ import { useForm } from '@inertiajs/react';
 import SaveButton from '@/Components/Buttons/SaveButton';
 const Store = ({setting}) => {
 
-    console.log(setting);
     const settingsForm = useForm({
 
         theme:setting?.theme || 'light',

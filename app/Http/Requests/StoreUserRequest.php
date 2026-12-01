@@ -34,7 +34,7 @@ class StoreUserRequest extends FormRequest
             'landmark' => 'nullable',
             'street_number' => 'nullable',
             'street_name' => 'nullable',
-            'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+            'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ];
     }
 }

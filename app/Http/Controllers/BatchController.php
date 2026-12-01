@@ -12,7 +12,7 @@ class BatchController extends Controller
     private function getCurrentShopId(): int
     {
         $shopId = session()->get('current_shop');
-        if (!$shopId) {
+        if (!$shopId || !auth()->user()->belongsToShop((int) $shopId)) {
             abort(403, 'Unauthorized. No active store session selected.');
         }
         return (int) $shopId;
@@ -59,6 +59,7 @@ class BatchController extends Controller
             'quantity'       => 'required|integer|min:0',
             'purchase_price' => 'nullable|numeric|min:0',
             'mrp'            => 'nullable|numeric|min:0',
+            'selling_price'  => 'nullable|numeric|min:0',
         ]);
 
         // Verify product belongs to shop
@@ -94,6 +95,7 @@ class BatchController extends Controller
             'quantity'       => 'required|integer|min:0',
             'purchase_price' => 'nullable|numeric|min:0',
             'mrp'            => 'nullable|numeric|min:0',
+            'selling_price'  => 'nullable|numeric|min:0',
         ]);
 
         $batch->update($validated);

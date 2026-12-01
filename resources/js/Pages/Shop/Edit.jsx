@@ -53,7 +53,7 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
 
     const submit = (e) => {
         e.preventDefault();
-        createForm.put(route('stores.update', store.id));
+        createForm.put(route('shops.update', store.id));
     }
 
 

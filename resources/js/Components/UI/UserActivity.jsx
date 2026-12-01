@@ -32,7 +32,6 @@ const UserActivity = () => {
     // Send the request to your Laravel route
     UserStatusChangeForm.post(route('user.status.change', { status: status.id }), {
       preserveScroll: true,
-      onSuccess: () => console.log('Status updated successfully!'),
       onError: (errors) => console.error(errors),
     });
   };

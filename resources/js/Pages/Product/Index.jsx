@@ -7,7 +7,6 @@ import { Link, useForm } from '@inertiajs/react';
 import CardContainer from '@/Components/UI/CardContainer';
 import Icons from '@/Components/UI/Icons';
 const Index = ({ products }) => {
-  console.log(products);
 
   const deleteFrom = useForm();
   const deleteProduct = (id) => {

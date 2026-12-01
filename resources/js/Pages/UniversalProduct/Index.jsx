@@ -88,8 +88,12 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {} 
     const searchProduct = (e) => {
         e.preventDefault();
         setSearchText(e.target.value);
+        if (e.target.value.trim().length < 2) {
+            setProducts(universalProducts.data || []);
+            return;
+        }
         axios.post(route('universal-products.search', { search: e.target.value })).then(res => {
-            setProducts(res.data);
+            setProducts(res.data.data ?? []);
         });
     };
 

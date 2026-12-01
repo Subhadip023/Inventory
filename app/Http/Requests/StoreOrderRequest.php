@@ -23,11 +23,11 @@ class StoreOrderRequest extends FormRequest
     {
         return [
             'customer_id'           => 'nullable|exists:customers,id',
+            'items'                 => 'required|array|min:1',
             'items.*.product'       => 'nullable|array',
             'items.*.product.value' => 'nullable|exists:products,id',
-            'items.*.product.price' => 'nullable|numeric|min:0',
-            'items.*.quantity'      => 'nullable|numeric|min:1',
-            'tax'                   => 'required|numeric|min:0',
+            'items.*.quantity'      => 'nullable|integer|min:1|max:100000',
+            'tax'                   => 'required|numeric|min:0|max:100',
             'discount'              => 'required|numeric|min:0|max:90',
             'paid_amount'           => 'nullable|numeric|min:0',
             'payment_mode'          => 'nullable|in:cash,online',

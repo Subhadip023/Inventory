@@ -7,7 +7,6 @@ import SaveButton from '@/Components/Buttons/SaveButton';
 import {MdArrowBack} from 'react-icons/md'
 const Store = ({setting}) => {
 
-    console.log(setting);
     const settingsForm = useForm({
 
         theme:setting?.theme || 'light',

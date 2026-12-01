@@ -3,30 +3,27 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreProductRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
-        return true;
+        return true; // shop scoping is enforced in ProductController
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
             'universal_product' => 'required',
-            'sku' => 'required | unique:products,sku',
-            'price' => 'required | numeric',
-            'quantity' => 'required | numeric',
-            'description' => 'nullable | string',
+            // SKUs only need to be unique within a shop.
+            'sku' => [
+                'required', 'string', 'max:100',
+                Rule::unique('products', 'sku')->where('shop_id', (int) session('current_shop'))->whereNull('deleted_at'),
+            ],
+            'price' => 'required|numeric|min:0',
+            'quantity' => 'required|integer|min:0',
+            'description' => 'nullable|string',
         ];
     }
 }

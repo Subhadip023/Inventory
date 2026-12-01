@@ -35,7 +35,7 @@ class PermissionController extends Controller
         try{
             $permission=Permission::create(['name'=>$request->name]);
             $role=Role::where('name','super-admin')->first();
-            $role->givePermissionTo($permission);
+            $role?->givePermissionTo($permission);
             return redirect()->back()->with('success', 'Permission created successfully.');
         }catch(\Exception $e){
             logger()->error($e->getMessage());

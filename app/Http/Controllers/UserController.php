@@ -10,6 +10,7 @@ use App\Repositories\CityRepository;
 use App\Repositories\StateRepository;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use App\Repositories\Interfaces\UserRepositoryInterface;
 
@@ -24,14 +25,12 @@ class UserController extends Controller
     private $states;
     private $cities;
     private $userRepository;
-    private $currentUser;
 
     public function __construct(CountryRepository $countryRepository,StateRepository $stateRepository,CityRepository $cityRepository,UserRepositoryInterface $userRepository)   {
         $this->countries=$countryRepository;
         $this->states=$stateRepository;
         $this->cities=$cityRepository;
         $this->userRepository=$userRepository;
-        $this->currentUser=auth()->user();
     }
     public function getLocationData()
     {
@@ -49,17 +48,14 @@ class UserController extends Controller
 
     public function index()
     {
-        $users=User::all();
-        // dd($users[0]);
-        return Inertia::render('Users/Index', ['users' => $users]+$this->getLocationData());
-    }
+        Gate::authorize('viewAny', User::class);
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        $me = auth()->user();
+        $users = $me->isSuperAdmin()
+            ? User::all()
+            : User::where('added_by', $me->id)->orWhere('id', $me->id)->get();
+
+        return Inertia::render('Users/Index', ['users' => $users]+$this->getLocationData());
     }
 
     /**
@@ -67,6 +63,8 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request)
     {
+        Gate::authorize('create', User::class);
+
         try{
 
             $userData=$request->validated();
@@ -84,7 +82,6 @@ class UserController extends Controller
                 // Save only relative path or filename in DB
                 // $userData['profile_image'] = $path;
                 $userData['profile_image'] = $path;
-                $path=Storage::putFileAs('profile_image', $file, $file_name);
 
             }
 
@@ -98,18 +95,12 @@ class UserController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     */
-    public function show(User $user)
-    {
-        //
-    }
-
-    /**
      * Show the form for editing the specified resource.
      */
     public function edit(User $user)
     {
+        Gate::authorize('update', $user);
+
         return Inertia::render('Users/Edit', ['user' => $user]+$this->getLocationData());
     }
 
@@ -118,10 +109,13 @@ class UserController extends Controller
      */
 public function update(UpdateUserRequest $request, User $user)
     {
+        Gate::authorize('update', $user);
+
         try {
             $valData=$request->validated();
             $valData=array_filter($valData);
-        
+            unset($valData['profile_image']); // handled by addProfile()
+
             $user->update($valData);
             return redirect()->route('users.index')->with('success', 'User updated successfully.');
         } catch (\Throwable $th) {
@@ -135,15 +129,17 @@ public function update(UpdateUserRequest $request, User $user)
      */
     public function destroy(User $user)
     {
-        
         if($user->isSuperAdmin()){
             return redirect()->route('users.index')->with('error', 'Super Admin cannot be deleted.');
         }
 
-        if ($user->profile_image) {
-            Storage::disk('public')->delete($user->profile_image);
-        }
+        Gate::authorize('delete', $user);
+
        try {
+            // Only remove the image once we know the delete is permanent.
+            if (auth()->user()->isSuperAdmin() && $user->profile_image) {
+                Storage::disk('public')->delete($user->profile_image);
+            }
             if (auth()->user()->isSuperAdmin()) {
                 
                 $user->forceDelete();
@@ -164,7 +160,8 @@ public function update(UpdateUserRequest $request, User $user)
         'profile_image' => 'required|image|mimes:jpg,jpeg,png|max:2048',
     ]);
 
-    $user = User::find($request->user_id);
+    $user = User::findOrFail($request->user_id);
+    Gate::authorize('update', $user);
 
     // Delete old image if exists
     if ($user->profile_image) {
@@ -185,8 +182,9 @@ public function update(UpdateUserRequest $request, User $user)
 }
 
 public function statusChange(Request $request){
+    $request->validate(['status' => 'required|integer|exists:user_statuses,id']);
     $status=(int) $request->status;
-    $change=$this->userRepository->changeStatus($this->currentUser->id,$status);
+    $change=$this->userRepository->changeStatus(auth()->id(),$status);
     if ($change) {
         return redirect()->back()->with('success', 'Status changed successfully.');
     }else{

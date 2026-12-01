@@ -105,7 +105,6 @@ const Index = ({ roles, all_permissions, all_users, shopId }) => {
     const deleteRoleForm = useForm({});
 
 const deleteRole = (role) => {
-    console.log(role);
     setConfirmDeleteRole(true);
     deleteRoleForm.setData('id', role.id);
 }

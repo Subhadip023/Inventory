@@ -11,11 +11,12 @@ use App\Repositories\CityRepository;
 use App\Repositories\StateRepository;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\UserStatus;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, SoftDeletes;
+    use HasFactory, HasRoles, Notifiable, SoftDeletes;
 
 
     protected $dates = ['deleted_at'];
@@ -56,6 +57,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'last_activity_at' => 'datetime',
+            'is_super_admin' => 'boolean',
 
         ];
     }
@@ -94,6 +96,26 @@ class User extends Authenticatable
                     ->withTimestamps();
     }
 
+    /**
+     * Shop role (owner/manager/staff) this user holds in the given shop, or null.
+     */
+    public function roleInShop(int $shopId): ?int
+    {
+        $shop = $this->shops()->where('shops.id', $shopId)->first();
+
+        return $shop ? (int) $shop->pivot->role : null;
+    }
+
+    public function belongsToShop(int $shopId): bool
+    {
+        return $this->roleInShop($shopId) !== null;
+    }
+
+    public function ownsShop(int $shopId): bool
+    {
+        return $this->roleInShop($shopId) === ShopUser::Shop_ROLES['owner'];
+    }
+
     public function status(){
         return $this->belongsTo(UserStatus::class,'user_status_id');
     }
@@ -105,6 +127,8 @@ class User extends Authenticatable
 
     public function isSuperAdmin(): bool
     {
-        return $this->email === 'superadmin@shopessy.com';
+        // Never derive privileges from user-controlled data such as the email.
+        // `is_super_admin` is deliberately NOT in $fillable.
+        return (bool) $this->is_super_admin;
     }
 }

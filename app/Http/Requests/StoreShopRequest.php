@@ -27,7 +27,7 @@ class StoreShopRequest extends FormRequest
             'registration_number' => ['nullable', 'string', 'max:100'],
             'registration_certificate' => ['nullable', 'file', 'mimes:pdf,jpg,png,jpeg', 'max:2048'],
             'reg_upi_id' => ['nullable', 'string', 'max:100'],
-            'logo' => ['nullable', 'image', 'mimes:jpg,png,jpeg,svg', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,png,jpeg', 'max:2048'],
             'status' => ['nullable', 'in:active,inactive'], 
             'pincode' => ['nullable', 'string', 'max:10'],
             'city' => ['nullable', 'integer'],

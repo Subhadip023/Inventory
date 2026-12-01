@@ -1,81 +1,80 @@
 <?php
 
-use App\Http\Controllers\ProfileController;
-use Illuminate\Foundation\Application;
-use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\UserController;
+use App\Http\Controllers\BatchController;
 use App\Http\Controllers\CountryStateCityController;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\ShopController;
-use App\Http\Controllers\StoreDashboardController;
-use App\Http\Controllers\UserSettingController;
-use App\Http\Controllers\RoleController;
-use App\Http\Controllers\PermissionController;
-use App\Http\Controllers\ShopRolePermissionController;
-use App\Http\Controllers\UniversalProductController;
 use App\Http\Controllers\IssueReportController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ShopController;
+use App\Http\Controllers\ShopRolePermissionController;
+use App\Http\Controllers\StoreDashboardController;
+use App\Http\Controllers\UniversalProductController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserSettingController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
-Route::get('/dashboard',  function () {
-    log_user_activity('dashboard', 'User visited dashboard');
-    if(auth()->user()->isSuperAdmin()){
-        return redirect()->route('superadmin.dashboard');
-    }
-    if(auth()->user()->shops()->count() == 0){
-        return redirect()->route('home')->with('warning', 'Please add a shop first.');
-    }
-
-    return redirect('/');
-    
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
-
+/*
+| Everything below requires an authenticated user.
+| NOTE: middleware must be applied BEFORE ->group(); calling ->middleware()
+| on the return value of group() silently does nothing.
+*/
 Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', function () {
+        log_user_activity('dashboard', 'User visited dashboard');
+        if (auth()->user()->isSuperAdmin()) {
+            return redirect()->route('superadmin.dashboard');
+        }
+        if (auth()->user()->shops()->count() == 0) {
+            return redirect()->route('home')->with('warning', 'Please add a shop first.');
+        }
+
+        return redirect('/');
+    })->middleware('verified')->name('dashboard');
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
 
-Route::resource('orders', OrderController::class)->middleware('auth');
-Route::resource('users', UserController::class)->middleware('auth');
-Route::post('users-add-profile', [UserController::class, 'addProfile'])->name('user.profile.add')->middleware('auth');
-Route::post('users-status-change', [UserController::class, 'statusChange'])->name('user.status.change')->middleware('auth');
+    // Orders are created and deleted; there is no edit screen.
+    Route::resource('orders', OrderController::class)->except(['edit', 'update']);
 
-use App\Http\Controllers\BatchController;
+    Route::resource('users', UserController::class)->except(['create', 'show']);
+    Route::post('users-add-profile', [UserController::class, 'addProfile'])->name('user.profile.add');
+    Route::post('users-status-change', [UserController::class, 'statusChange'])->name('user.status.change');
 
-Route::post('/getCity', [CountryStateCityController::class, 'getCity'])->name('getCity');
+    Route::post('/getCity', [CountryStateCityController::class, 'getCity'])->name('getCity');
 
-Route::resource('shops', ShopController::class)->middleware('auth');
-Route::post('setShop', [ShopController::class, 'setShop'])->name('setShop')->middleware('auth');
-Route::get('store/dashboard', StoreDashboardController::class )->name('shop.dashboard');
-Route::prefix('store')->group(function () {
-   Route::resource('products', ProductController::class)->middleware('auth');
-   Route::resource('batches', BatchController::class)->middleware('auth');
-})->middleware('auth');
+    Route::resource('shops', ShopController::class)->only(['create', 'store', 'edit', 'update']);
+    Route::post('setShop', [ShopController::class, 'setShop'])->name('setShop');
+    Route::post('/editShopeImage', [ShopController::class, 'editShopeImage'])->name('editShopeImage');
 
-Route::post('/editShopeImage', [ShopController::class, 'editShopeImage'])->name('editShopeImage');
+    Route::get('store/dashboard', StoreDashboardController::class)->name('shop.dashboard');
+    Route::prefix('store')->group(function () {
+        Route::resource('products', ProductController::class)->except(['show']);
+        Route::resource('batches', BatchController::class)->only(['index', 'store', 'update', 'destroy']);
+    });
 
-Route::prefix('user')->group(function () {
-Route::resource('settings', UserSettingController::class);
-})->middleware('auth');
+    Route::prefix('user')->group(function () {
+        Route::resource('settings', UserSettingController::class)->only(['index', 'store']);
+    });
 
+    Route::prefix('shops/{shopId}')->whereNumber('shopId')->group(function () {
+        Route::get('roles', [ShopRolePermissionController::class, 'index'])->name('shop.roles.index');
+        Route::post('roles', [ShopRolePermissionController::class, 'store'])->name('shop.roles.store');
+        Route::post('roles/assign', [ShopRolePermissionController::class, 'assignRoleToUser'])->name('shop.roles.assign');
+        Route::delete('roles', [ShopRolePermissionController::class, 'deleteRole'])->name('shop.roles.destroy');
+    });
 
-Route::prefix('shops/{shopId}')->group(function () {
-    Route::get('roles', [ShopRolePermissionController::class, 'index'])->name('shop.roles.index');
-    Route::get('roles/create', [ShopRolePermissionController::class, 'create'])->name('shop.roles.create');
-    Route::post('roles', [ShopRolePermissionController::class, 'store'])->name('shop.roles.store');
-    Route::post('roles/assign', [ShopRolePermissionController::class, 'assignRoleToUser'])->name('shop.roles.assign');
-});
-
-Route::post('search-universal-product', [UniversalProductController::class, 'search'])->name('products.search');
-Route::post('issue-report', [IssueReportController::class, 'store'])->name('issue.report')->middleware('auth');
-
-Route::get('/php-info', function () {
-    phpinfo();
+    Route::post('search-universal-product', [UniversalProductController::class, 'search'])
+        ->middleware('throttle:60,1')
+        ->name('products.search');
+    Route::post('issue-report', [IssueReportController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('issue.report');
 });
 
 require __DIR__.'/auth.php';

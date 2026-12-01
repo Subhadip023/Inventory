@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Batch extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'shop_id',
@@ -17,6 +18,7 @@ class Batch extends Model
         'quantity',
         'purchase_price',
         'mrp',
+        'selling_price',
     ];
 
     protected $casts = [
@@ -24,6 +26,7 @@ class Batch extends Model
         'quantity'       => 'integer',
         'purchase_price' => 'decimal:2',
         'mrp'            => 'decimal:2',
+        'selling_price'  => 'decimal:2',
     ];
 
     public function shop()

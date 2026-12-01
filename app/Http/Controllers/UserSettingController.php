@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\UserSetting;
 use App\Http\Requests\StoreUserSettingRequest;
-use App\Http\Requests\UpdateUserSettingRequest;
 use Inertia\Inertia;
 class UserSettingController extends Controller
 {
@@ -17,57 +16,21 @@ class UserSettingController extends Controller
     }
 
     /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
      * Store a newly created resource in storage.
      */
     public function store(StoreUserSettingRequest $request)
     {
         $userSettingData = $request->validated();
-        $userSettingData['user_id'] = auth()->user()->id;
-        if ($userSettingData['theme'] ) {
-            session(['theme_mode' => $userSettingData['theme']]);
-        }
-        UserSetting::updateOrCreate($userSettingData);
+        session(['theme_mode' => $userSettingData['theme']]);
+
+        // First array = lookup keys, second = values. Passing a single array
+        // made every theme change insert a new row instead of updating.
+        UserSetting::updateOrCreate(
+            ['user_id' => auth()->id()],
+            ['theme' => $userSettingData['theme']]
+        );
 
         return redirect()->back()->with('success', 'Settings saved successfully.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(UserSetting $userSetting)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(UserSetting $userSetting)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateUserSettingRequest $request, UserSetting $userSetting)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(UserSetting $userSetting)
-    {
-        //
-    }
 }

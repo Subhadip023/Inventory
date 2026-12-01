@@ -2,108 +2,129 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
+use App\Models\Batch;
+use App\Models\Product;
+use App\Models\UniversalProduct;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
-use Inertia\Response;
-use Symfony\Component\HttpFoundation\Request;
-
-use function Symfony\Component\Clock\now;
 
 class ProductController extends Controller
 {
-    private $currentShop;
-    public function __construct()
+    /**
+     * Active shop from the session. Read per request (never in the
+     * constructor) and verified against the user's shop membership.
+     */
+    private function currentShopId(): int
     {
-        $this->currentShop = session()->get('current_shop');
-    }
+        $shopId = (int) session()->get('current_shop');
+        if (!$shopId || !auth()->user()->belongsToShop($shopId)) {
+            abort(403, 'No active store selected.');
+        }
 
-    public function index()
-    {   
-        $currentShop = $this->currentShop;
-        
-        $products = Product::with('universal_product')->where('shop_id', $currentShop)->get();
-        return Inertia::render('Product/Index',['products' => $products]);
+        return $shopId;
     }
 
     /**
-     * Show the form for creating a new resource.
+     * Abort unless the product belongs to the active shop (prevents IDOR).
      */
-    public function create()
+    private function ensureOwnProduct(Product $product): void
     {
-        return Inertia::render('Product/Create');
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(storeProductRequest $request)
-    {
-        try{
-            $validated = $request->validated();
-            $univData = $validated['universal_product'];
-
-            if (is_array($univData) && isset($univData['value']) && is_numeric($univData['value'])) {
-                $universalProductId = $univData['value'];
-            } else {
-                $productName = is_array($univData) ? ($univData['label'] ?? $univData['value']) : $univData;
-                $productName = trim($productName);
-                $universalProduct = \App\Models\UniversalProduct::firstOrCreate(
-                    ['name' => $productName],
-                    [
-                        'slug' => \Str::slug($productName . '-' . uniqid()),
-                        'description' => $validated['description'] ?? null,
-                        'verified' => false
-                    ]
-                );
-                $universalProductId = $universalProduct->id;
-            }
-
-            $validated['universal_products_id'] = $universalProductId;
-            $validated['shop_id'] = $this->currentShop;
-            unset($validated['universal_product']);
-
-            Product::create($validated);
-            return redirect()->route('products.index')->with('success', 'Product created successfully.');
-        }catch(\Exception $e){
-            logger()->error('Product creation failed: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Failed to create product: ' . $e->getMessage());
+        if ((int) $product->shop_id !== $this->currentShopId()) {
+            abort(403, 'Unauthorized access to product.');
         }
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Product $product)
+    public function index()
     {
-        //
+        $products = Product::with(['universal_product', 'batches'])
+            ->where('shop_id', $this->currentShopId())
+            ->get();
+
+        return Inertia::render('Product/Index', ['products' => $products]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
+    public function create()
+    {
+        $this->currentShopId();
+
+        return Inertia::render('Product/Create');
+    }
+
+    public function store(StoreProductRequest $request)
+    {
+        $shopId = $this->currentShopId();
+        $validated = $request->validated();
+        $univData = $validated['universal_product'];
+
+        try {
+            DB::transaction(function () use ($validated, $univData, $shopId) {
+                if (is_array($univData) && isset($univData['value']) && is_numeric($univData['value'])) {
+                    $universalProductId = UniversalProduct::findOrFail((int) $univData['value'])->id;
+                } else {
+                    $productName = trim(is_array($univData) ? ($univData['label'] ?? $univData['value'] ?? '') : (string) $univData);
+                    $universalProduct = UniversalProduct::firstOrCreate(
+                        ['name' => $productName],
+                        [
+                            'slug' => Str::slug($productName.'-'.uniqid()),
+                            'description' => $validated['description'] ?? null,
+                            'verified' => false,
+                        ]
+                    );
+                    $universalProductId = $universalProduct->id;
+                }
+
+                $product = Product::create([
+                    'universal_product_id' => $universalProductId,
+                    'shop_id' => $shopId,
+                    'sku' => $validated['sku'],
+                    'price' => $validated['price'],
+                ]);
+
+                // Stock lives in batches; record the initial quantity as an opening batch.
+                if ((int) $validated['quantity'] > 0) {
+                    Batch::create([
+                        'shop_id' => $shopId,
+                        'product_id' => $product->id,
+                        'batch_no' => 'OPENING',
+                        'quantity' => (int) $validated['quantity'],
+                        'selling_price' => $validated['price'],
+                    ]);
+                }
+            });
+        } catch (\Throwable $e) {
+            logger()->error('Product creation failed: '.$e->getMessage());
+
+            // Never echo raw exception messages (SQL, paths) back to the user.
+            return redirect()->back()->with('error', 'Failed to create product.');
+        }
+
+        return redirect()->route('products.index')->with('success', 'Product created successfully.');
+    }
+
     public function edit(Product $product)
     {
+        $this->ensureOwnProduct($product);
+        $product->load(['universal_product', 'batches']);
+
         return Inertia::render('Product/Edit', ['product' => $product]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(UpdateProductRequest $request, Product $product)
     {
-        $valdatated = $request->validated();
-        $product->update($valdatated);
-        return redirect()->intended(route('products.index', absolute: false));
+        $this->ensureOwnProduct($product);
+        $product->update($request->validated());
+
+        return redirect()->route('products.index')->with('success', 'Product updated successfully.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Product $product)
     {
+        $this->ensureOwnProduct($product);
         $product->delete();
-        return redirect()->intended(route('products.index', absolute: false));
+
+        return redirect()->route('products.index')->with('success', 'Product deleted successfully.');
     }
 }

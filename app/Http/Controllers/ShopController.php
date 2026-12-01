@@ -43,11 +43,6 @@ class ShopController extends Controller
         ];
     }
 
-    public function index()
-    {
-        //
-    }
-
     /**
      * Show the form for creating a new resource.
      */
@@ -90,26 +85,24 @@ class ShopController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     */
-    public function show(Shop $shop)
-    {
-        //
-    }
-
-    /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Shop $store)
+    public function edit(Shop $shop)
     {
+        $this->authorizeOwner($shop);
+        $store = $shop;
+
         return Inertia::render('Shop/Edit', ['store' => $store, ...$this->getLocationData()]);
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateShopRequest $request, Shop $store)
+    public function update(UpdateShopRequest $request, Shop $shop)
     {
+        $this->authorizeOwner($shop);
+        $store = $shop;
+
         try {
             $valData = $request->validated();
             $city = $valData['city'] ?? null;
@@ -119,7 +112,7 @@ class ShopController extends Controller
             }
             $valData = array_filter($valData);
             
-            $new_slug = Str::slug($valData['name']).'-'.auth()->user()->id;
+            $new_slug = Str::slug($valData['name']).'-'.$store->user_id;
             $old_slug = $store->slug;
             if ($new_slug != $old_slug) {
                 $is_name_exists = Shop::where('slug', $new_slug)->exists();
@@ -128,6 +121,11 @@ class ShopController extends Controller
                 }
             }
             
+            $valData['slug'] = $new_slug;
+            unset($valData['logo'], $valData['registration_certificate']);
+            if ($request->hasFile('registration_certificate')) {
+                $valData['registration_certificate'] = $request->file('registration_certificate')->store('shop_certificate', 'public');
+            }
             $store->update($valData);
             return redirect()->back()->with('success', 'Shop updated successfully.');
         } catch (\Throwable $th) {
@@ -136,21 +134,15 @@ class ShopController extends Controller
         }
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Shop $shop)
-    {
-        //
-    }
-
     public function editShopeImage(Request $request)
     {
-        $shop = Shop::find($request->shop_id);
+        $request->validate([
+            'shop_id' => 'required|integer|exists:shops,id',
+            'logo' => 'required|image|mimes:jpg,jpeg,png|max:2048',
+        ]);
 
-        if (!$shop) {
-            return redirect()->back()->with('error', 'Shop not found.');
-        }
+        $shop = Shop::findOrFail($request->shop_id);
+        $this->authorizeOwner($shop);
 
         if ($request->hasFile('logo')) {
             if ($shop->logo) {
@@ -167,13 +159,23 @@ class ShopController extends Controller
 
     public function setShop(Request $request)
     {
-        $shop_id = $request->shop_id;
-        $user_shops = auth()->user()->shops()->get();
+        $shop_id = (int) $request->shop_id;
 
-        if (!in_array($shop_id, $user_shops->pluck('id')->toArray())) {
+        if (!$shop_id || !auth()->user()->belongsToShop($shop_id)) {
             return redirect()->route('home')->with('error', 'Shop Not Found');
         }
         session()->put('current_shop', $shop_id);
         return redirect()->route('shop.dashboard');
+    }
+
+    /**
+     * Only the shop owner (or superadmin) may change shop details.
+     */
+    private function authorizeOwner(Shop $shop): void
+    {
+        $user = auth()->user();
+        if (!$user->isSuperAdmin() && !$user->ownsShop($shop->id)) {
+            abort(403, 'You are not allowed to manage this shop.');
+        }
     }
 }

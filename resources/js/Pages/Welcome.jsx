@@ -14,7 +14,7 @@ const Welcome = ({ stores = [] }) => {
         e.preventDefault();
         storeForm.post(route('setShop', { shop_id: id }), {
             onError: (err) => {
-                console.log('Error setting shop:', err);
+                console.error('Error setting shop:', err);
             }
         });
     };

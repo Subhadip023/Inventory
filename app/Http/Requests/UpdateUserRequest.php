@@ -46,7 +46,7 @@ class UpdateUserRequest extends FormRequest
             'landmark' => 'nullable|string|max:255',
             'street_number' => 'nullable|string|max:50',
             'street_name' => 'nullable|string|max:255',
-            'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+            'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ];
     }
 }

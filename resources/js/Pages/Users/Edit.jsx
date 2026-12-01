@@ -84,7 +84,6 @@ const Edit = ({ user, allCountry, defult_selected_country_id, allState, allCity,
 
     const submit = (e) => {
         e.preventDefault();
-        console.log(editUserFrom.data);
         editUserFrom.put(route('users.update', user.id));
     };
 

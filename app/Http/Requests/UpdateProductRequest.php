@@ -7,30 +7,25 @@ use Illuminate\Validation\Rule;
 
 class UpdateProductRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
-        return true;
+        return true; // shop scoping is enforced in ProductController
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * Quantity is not editable here: stock is managed through batches.
      */
     public function rules(): array
     {
         return [
-            'name' => 'required',
-            'description' => 'required',
             'sku' => [
-                'required',
-                Rule::unique('products', 'sku')->ignore($this->product),
+                'required', 'string', 'max:100',
+                Rule::unique('products', 'sku')
+                    ->where('shop_id', (int) session('current_shop'))
+                    ->whereNull('deleted_at')
+                    ->ignore($this->route('product')),
             ],
-            'price' => 'required|numeric',
-            'quantity' => 'required|numeric',
+            'price' => 'required|numeric|min:0',
         ];
     }
 }

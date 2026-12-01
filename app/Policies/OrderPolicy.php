@@ -12,8 +12,12 @@ class OrderPolicy
      */
     private function belongsToCurrentShop(?Order $order = null): bool
     {
-        $currentShopId = session()->get('current_shop');
-        if (!$currentShopId) {
+        $currentShopId = (int) session()->get('current_shop');
+        $user = auth()->user();
+
+        // The session value alone is not proof of access: a user removed from
+        // a shop would otherwise keep access until their session expired.
+        if (!$currentShopId || !$user || !$user->belongsToShop($currentShopId)) {
             return false;
         }
 

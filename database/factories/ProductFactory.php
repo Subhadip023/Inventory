@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\Shop;
+use App\Models\UniversalProduct;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -17,11 +19,10 @@ class ProductFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'description' => fake()->text(),
+            'shop_id' => Shop::factory(),
+            'universal_product_id' => UniversalProduct::factory(),
             'sku' => fake()->unique()->ean13(),
-            'price' => fake()->randomFloat(2, 0, 100),
-            'quantity' => fake()->randomNumber(),
+            'price' => fake()->randomFloat(2, 1, 100),
         ];
     }
 }

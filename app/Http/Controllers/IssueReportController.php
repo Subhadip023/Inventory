@@ -19,18 +19,20 @@ class IssueReportController extends Controller
             'type' => 'required|integer|in:1,2,3,4',
             'priority' => 'required|integer|in:1,2,3,4',
             'status' => 'nullable|integer|in:1,2,3,4',
-            'image' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:5120',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $apiUrl = config('services.workhub.url');
         $apiKey = config('services.workhub.api_key');
         $secretKey = config('services.workhub.secret_key');
 
-        if (!$apiUrl) {
+        if (!$apiUrl || !$secretKey) {
+            Log::error('Workhub issue reporting is not configured (WORKHUB_API_URL / WORKHUB_SECRET_KEY).');
+
             return response()->json([
                 'success' => false,
-                'message' => 'WORKHUB_API_URL is not configured in .env',
-            ], 500);
+                'message' => 'Issue reporting is temporarily unavailable.',
+            ], 503);
         }
 
         // Construct task payload
@@ -42,11 +44,9 @@ class IssueReportController extends Controller
             'status' => isset($validated['status']) ? (int) $validated['status'] : 1,
         ];
 
-        // Attach user info to description for context if user is logged in
-        if (auth()->check()) {
-            $user = auth()->user();
-            $payloadData['description'] .= "<br><br>--- Reported By ---<br>Name: {$user->name}<br>Email: {$user->email}";
-        }
+        // Attach reporter info for context (escaped: name/email are user-controlled).
+        $user = auth()->user();
+        $payloadData['description'] .= '<br><br>--- Reported By ---<br>Name: '.e($user->name).'<br>Email: '.e($user->email);
 
         // Convert image file to base64 if provided
         if ($request->hasFile('image')) {
@@ -83,8 +83,8 @@ class IssueReportController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to process issue report: ' . ($response->json('message') ?? 'External API error'),
-            ], $response->status());
+                'message' => 'Failed to submit the issue report. Please try again later.',
+            ], 502);
 
         } catch (\Throwable $e) {
             Log::error('Workhub API Connection Error: ' . $e->getMessage());
@@ -131,7 +131,7 @@ class IssueReportController extends Controller
                 }
             } catch (\Throwable $e) {
                 Log::error('Workhub Fetch Issues Error: ' . $e->getMessage());
-                $apiError = 'Could not connect to Workhub API: ' . $e->getMessage();
+                $apiError = 'Could not connect to Workhub API. See the application log for details.';
             }
         }
 
