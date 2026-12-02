@@ -19,7 +19,7 @@ import FormTextArea from '@/Components/Form/FormTextArea';
 import HighlightText from '@/Components/UI/HighLightText';
 import Checkbox from '@/Components/Form/Checkbox';
 
-const Index = ({ universalProducts, per_page, allCategory = [], filterData = {} }) => {
+const Index = ({ universalProducts, per_page, allCategory = [], filterData = {}, gstSlabs = [0, 0.25, 3, 5, 18, 40] }) => {
     const [products, setProducts] = useState(universalProducts.data || []);
     const [currentPage, setCurrentPage] = useState(universalProducts.current_page || 1);
     const [totalPages, setTotalPages] = useState(universalProducts.last_page || 1);
@@ -31,6 +31,21 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {} 
     const [categoryId, setCategoryId] = useState(filterData['medicine_category_id'] || null);
     const [filterVarified, setFilterVarified] = useState(filterData['verified'] || 'all');
     const [searchText, setSearchText] = useState('');
+    // GST suggested from the HSN code (super admin rules), shown under the GST field.
+    const [gstSuggestion, setGstSuggestion] = useState(null);
+
+    const lookupGst = (hsn) => {
+        const digits = String(hsn || '').replace(/\D/g, '');
+        if (digits.length < 2) { setGstSuggestion(null); return; }
+        axios.get(route('superadmin.gst-rates.suggest'), { params: { hsn: digits } })
+            .then(({ data }) => {
+                setGstSuggestion(data);
+                // Fill an empty GST field automatically; never overwrite a typed value.
+                if (data && universalProductForm.data.gst_rate === '') universalProductForm.setData('gst_rate', String(data.gst_rate));
+            })
+            .catch(() => setGstSuggestion(null));
+    };
+    const sameRate = (a, b) => a !== '' && a !== null && Math.abs(Number(a) - Number(b)) < 0.0001;
 
     const paginationForm = useForm();
     const productActivation = useForm();
@@ -157,11 +172,12 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {} 
             salt_composition: '',
             manufacturer: '',
             hsn_code: '',
-            gst_rate: '12.00',
+            gst_rate: '', // filled from the HSN code; medicines are 5% since 22 Sep 2025
             drug_schedule: 'OTC',
             medicine_category_id: allCategory[0]?.id || '',
             verified: true,
         });
+        setGstSuggestion(null);
         setOpenProductFormModal(true);
     };
 
@@ -173,11 +189,13 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {} 
             salt_composition: prod.salt_composition || '',
             manufacturer: prod.manufacturer || '',
             hsn_code: prod.hsn_code || '',
-            gst_rate: prod.gst_rate || '',
+            gst_rate: prod.gst_rate ?? '', // keep 0 (Nil-rated), don't blank it
             drug_schedule: prod.drug_schedule || 'OTC',
             medicine_category_id: prod.medicine_category_id || '',
             verified: Boolean(prod.verified),
         });
+        setGstSuggestion(null);
+        if (prod.hsn_code) lookupGst(prod.hsn_code);
         setOpenProductFormModal(true);
     };
 
@@ -217,11 +235,29 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {} 
                         </div>
 
                         <div>
-                            <FormInput id='hsn_code' label='HSN Code' type='text' placeholder='e.g. 30049099' value={universalProductForm.data.hsn_code} onChange={(e) => universalProductForm.setData('hsn_code', e.target.value)} error={universalProductForm.errors.hsn_code} />
+                            <FormInput id='hsn_code' label='HSN Code' type='text' placeholder='e.g. 30049099' value={universalProductForm.data.hsn_code} onChange={(e) => universalProductForm.setData('hsn_code', e.target.value)} onBlur={(e) => lookupGst(e.target.value)} error={universalProductForm.errors.hsn_code} />
                         </div>
 
                         <div>
-                            <FormInput id='gst_rate' label='GST Rate (%)' type='number' placeholder='12.00' value={universalProductForm.data.gst_rate} onChange={(e) => universalProductForm.setData('gst_rate', e.target.value)} error={universalProductForm.errors.gst_rate} />
+                            <FormSelect
+                                id='gst_rate'
+                                label='GST Rate (%) *'
+                                options={[{ id: '', name: 'Select GST slab' }, ...gstSlabs.map((r) => ({ id: String(r), name: `${r}%` }))]}
+                                value={universalProductForm.data.gst_rate === '' || universalProductForm.data.gst_rate === null ? '' : String(Number(universalProductForm.data.gst_rate))}
+                                onChange={(e) => universalProductForm.setData('gst_rate', e.target.value)}
+                                error={universalProductForm.errors.gst_rate}
+                            />
+                            {gstSuggestion && (
+                                sameRate(universalProductForm.data.gst_rate, gstSuggestion.gst_rate) ? (
+                                    <p className="text-[11px] text-green-600 mt-1">Matches HSN {gstSuggestion.hsn_prefix}* rule ({gstSuggestion.gst_rate}%).</p>
+                                ) : (
+                                    <p className="text-[11px] text-amber-600 mt-1">
+                                        HSN {gstSuggestion.hsn_prefix}* is usually {gstSuggestion.gst_rate}%.{' '}
+                                        <button type="button" className="underline font-semibold" onClick={() => universalProductForm.setData('gst_rate', String(gstSuggestion.gst_rate))}>Use {gstSuggestion.gst_rate}%</button>
+                                        {' '}(keep yours if this product is an exception, e.g. a Nil-rated life-saving drug).
+                                    </p>
+                                )
+                            )}
                         </div>
 
                         <div className="col-span-2">
@@ -325,7 +361,12 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {} 
                                             </span>
                                         </TableCell>
                                         <TableCell className="py-3 text-xs font-mono">
-                                            {prod.gst_rate ? `${prod.gst_rate}%` : 'N/A'}
+                                            {prod.gst_rate !== null && prod.gst_rate !== '' ? `${Number(prod.gst_rate)}%` : <span className="text-red-600 font-semibold">Missing</span>}
+                                            {prod.suggested_gst !== null && prod.suggested_gst !== undefined && !sameRate(prod.gst_rate, prod.suggested_gst) && (
+                                                <Tooltip content={`HSN rule says ${prod.suggested_gst}%. Check this product.`}>
+                                                    <span className="ml-1 inline-block px-1 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">≠ {prod.suggested_gst}%</span>
+                                                </Tooltip>
+                                            )}
                                         </TableCell>
                                         <TableCell className="py-3 hover:cursor-pointer">
                                             {prod.verified ? (

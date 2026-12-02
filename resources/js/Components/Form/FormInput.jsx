@@ -8,6 +8,7 @@ const FormInput = ({
   placeholder = "", 
   value, 
   onChange, 
+  onBlur,
   error,
   widht='w-full'
 }) => {
@@ -22,6 +23,7 @@ const FormInput = ({
         placeholder={placeholder}
         value={value}
         onChange={onChange}
+        onBlur={onBlur}
         color={error ? "failure" : "gray"}
       />
       {error && <div className="text-red-500">{error}</div>}
