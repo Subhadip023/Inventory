@@ -69,6 +69,10 @@ const SuperAdminSideBar = ({ classNames = '', signOut }) => {
                             Tax Management
                         </SidebarItem>
 
+                        <SidebarItem as={Link} href={route('superadmin.gst-rates.index')} active={route().current('superadmin.gst-rates.index')} icon={HiReceiptTax}>
+                            GST by HSN
+                        </SidebarItem>
+
                         <SidebarItem as={Link} href={route('superadmin.issues.index')} active={route().current('superadmin.issues.index')} icon={HiExclamationCircle}>
                             System Issues
                         </SidebarItem>

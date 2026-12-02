@@ -35,4 +35,12 @@ Route::prefix('superadmin')
         Route::get('user-activity/{id}',[UserActivityController::class,'user_all_activity'])->name('all-activity-user');
         Route::resource('tax',TaxController::class);
         Route::get('issues', [\App\Http\Controllers\IssueReportController::class, 'index'])->name('issues.index');
+
+        // GST rate by HSN: rules, suggestion for the product form, bulk update of the catalogue.
+        Route::get('gst-rates/suggest', [\App\Http\Controllers\HsnGstRateController::class, 'suggest'])->name('gst-rates.suggest');
+        Route::get('gst-rates/{hsnGstRate}/preview', [\App\Http\Controllers\HsnGstRateController::class, 'preview'])->name('gst-rates.preview');
+        Route::post('gst-rates/{hsnGstRate}/apply', [\App\Http\Controllers\HsnGstRateController::class, 'apply'])->name('gst-rates.apply');
+        Route::resource('gst-rates', \App\Http\Controllers\HsnGstRateController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->parameters(['gst-rates' => 'hsnGstRate']);
 });

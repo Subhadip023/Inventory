@@ -30,6 +30,14 @@ class UniversalProductController extends Controller
         }
 
         $products = $query->orderBy('id', 'desc')->paginate(10)->withQueryString();
+
+        // Rate suggested by the HSN rules, so the list can flag products whose GST looks wrong.
+        $rules = \App\Models\HsnGstRate::all();
+        $products->getCollection()->transform(function ($p) use ($rules) {
+            $p->suggested_gst = \App\Models\HsnGstRate::pick($rules, $p->hsn_code)?->gst_rate;
+
+            return $p;
+        });
         $allCategory = MedicineCategory::orderBy('name')->get();
 
         log_user_activity('universal_products', 'User visited universal products page');
@@ -38,6 +46,7 @@ class UniversalProductController extends Controller
             'universalProducts' => $products,
             'allCategory' => $allCategory,
             'filterData' => $request->all(),
+            'gstSlabs' => \App\Support\Gst::SLABS,
         ]);
     }
 
