@@ -29,6 +29,22 @@ class UniversalProduct extends Model
         'gst_rate' => 'decimal:2',
     ];
 
+    /**
+     * slug is unique, but two products can share a name (different manufacturers):
+     * build it from name + manufacturer and add -2, -3... if still taken.
+     */
+    public static function uniqueSlug(string $name, ?string $manufacturer = null, ?int $ignoreId = null): string
+    {
+        $base = \Illuminate\Support\Str::slug(trim($name.' '.$manufacturer)) ?: 'product';
+        $slug = $base;
+        $n = 2;
+        while (static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists()) {
+            $slug = $base.'-'.$n++;
+        }
+
+        return $slug;
+    }
+
     public function medicineCategory()
     {
         return $this->belongsTo(MedicineCategory::class, 'medicine_category_id');

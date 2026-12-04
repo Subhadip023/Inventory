@@ -18,6 +18,8 @@ import DialogModal from '@/Components/Modal/DialogModal';
 import FormTextArea from '@/Components/Form/FormTextArea';
 import HighlightText from '@/Components/UI/HighLightText';
 import Checkbox from '@/Components/Form/Checkbox';
+import ImportModal from './ImportModal';
+import { HiUpload } from 'react-icons/hi';
 
 const Index = ({ universalProducts, per_page, allCategory = [], filterData = {}, gstSlabs = [0, 0.25, 3, 5, 18, 40] }) => {
     const [products, setProducts] = useState(universalProducts.data || []);
@@ -31,6 +33,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
     const [categoryId, setCategoryId] = useState(filterData['medicine_category_id'] || null);
     const [filterVarified, setFilterVarified] = useState(filterData['verified'] || 'all');
     const [searchText, setSearchText] = useState('');
+    const [openImportModal, setOpenImportModal] = useState(false);
     // GST suggested from the HSN code (super admin rules), shown under the GST field.
     const [gstSuggestion, setGstSuggestion] = useState(null);
 
@@ -203,6 +206,8 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
         <DashboardLayout>
             <ConfirmModal open={openConfirmProductDeleteModal} onCancel={() => setOpenConfirmProductDeleteModal(false)} title={'Delete Master Product'} message={`Are you sure you want to delete ${universalProductForm.data.name}?`} confirmText='Delete' onConfirm={deleteProductSubmit} />
 
+            <ImportModal show={openImportModal} onClose={() => setOpenImportModal(false)} />
+
             <DialogModal
                 show={openProductFormModal}
                 onClose={() => { setOpenProductFormModal(false); universalProductForm.reset(); }}
@@ -290,7 +295,16 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
                     <div className='w-full sm:w-1/2 flex items-center justify-start'>
                         <TextInput id="search" type="text" icon={FaSearch} placeholder="Search Product / Salt / Manufacturer..." required className='w-full' onChange={searchProduct} />
                     </div>
-                    <AddButton onClick={openAddModal}>Add Product</AddButton>
+                    <div className='flex items-center gap-2'>
+                        <button
+                            type="button"
+                            onClick={() => setOpenImportModal(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 text-sm font-semibold hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                        >
+                            <HiUpload /> Import CSV
+                        </button>
+                        <AddButton onClick={openAddModal}>Add Product</AddButton>
+                    </div>
                 </div>
 
                 <div className='w-full'>
