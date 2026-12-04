@@ -56,7 +56,7 @@ class UniversalProductController extends Controller
     public function store(StoreUniversalProductRequest $request)
     {
         $data = $request->validated();
-        $data['slug'] = \Str::slug($data['name']);
+        $data['slug'] = UniversalProduct::uniqueSlug($data['name'], $data['manufacturer'] ?? null);
 
         UniversalProduct::create($data);
         log_user_activity('universal_products', 'User created universal product');
@@ -71,7 +71,7 @@ class UniversalProductController extends Controller
     {
         $data = $request->validated();
         if (isset($data['name'])) {
-            $data['slug'] = \Str::slug($data['name']);
+            $data['slug'] = UniversalProduct::uniqueSlug($data['name'], $data['manufacturer'] ?? $universalProduct->manufacturer, $universalProduct->id);
         }
 
         $universalProduct->update($data);

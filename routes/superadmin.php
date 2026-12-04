@@ -16,6 +16,10 @@ Route::prefix('superadmin')
     ->group(function () {
         Route::resource('role',  RoleController::class);
         Route::resource('permission', PermissionController::class);
+        // CSV import (before the resource so "import" isn't read as a product id).
+        Route::get('universal-products/import/template', [\App\Http\Controllers\UniversalProductImportController::class, 'template'])->name('universal-products.import.template');
+        Route::post('universal-products/import/preview', [\App\Http\Controllers\UniversalProductImportController::class, 'preview'])->name('universal-products.import.preview');
+        Route::post('universal-products/import', [\App\Http\Controllers\UniversalProductImportController::class, 'import'])->name('universal-products.import');
         Route::resource('universal-products', UniversalProductController::class);
         Route::post('universal-products-search', [UniversalProductController::class, 'search'])->name('universal-products.search');
         Route::post('universal-products-change-status', [UniversalProductController::class, 'changeVarifyStatus'])->name('universal-products.changeVarifyStatus');
