@@ -1,0 +1,135 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MedicineCategory;
+use App\Models\UniversalProduct;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Tests\TestCase;
+
+class UniversalProductImportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->admin = User::factory()->create();
+        $this->admin->forceFill(['is_super_admin' => true])->save();
+        MedicineCategory::create(['name' => 'Tablet']);
+        MedicineCategory::create(['name' => 'Syrup']);
+    }
+
+    private function csv(string $content): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('products.csv', $content);
+    }
+
+    private function sample(): UploadedFile
+    {
+        // Excel-style: BOM, different header spellings, extra unknown column.
+        return $this->csv("\xEF\xBB\xBF".implode("\n", [
+            'Product Name,Composition,MFR,Form,HSN Code,GST %,Schedule,Rack',
+            'Dolo 650,Paracetamol 650mg,Micro Labs,Tablets,3004 90 99,,OTC,A1',  // GST from HSN rule
+            'DOLO-650,Paracetamol,micro labs,Tablet,30049099,5,,A2',              // same as row 2
+            'Crocin,Paracetamol 500mg,GSK,Tablet,30049099,12,H,A3',               // 12% slab gone
+            'Benadryl,,J&J,Syrup,30049011,18,Schedule H,B1',                       // valid but differs from rule
+            ',no name,X,Tablet,30049099,5,,',                                      // missing name
+            'Calpol,Paracetamol,GSK,Capsule,30049099,5,,',                         // unknown category
+            'Existing Med,,Cipla,,30049099,5,,',                                   // already in catalogue
+            'Plain Cotton,,Local,,,,,',                                            // no HSN, no GST
+        ]));
+    }
+
+    public function test_preview_checks_every_row_without_saving(): void
+    {
+        UniversalProduct::create(['name' => 'Existing  Med', 'slug' => 'existing-med', 'manufacturer' => 'CIPLA', 'gst_rate' => 5]);
+
+        $res = $this->actingAs($this->admin)
+            ->post(route('universal-products.import.preview'), ['file' => $this->sample()])
+            ->assertOk()
+            ->json();
+
+        $byLine = collect($res['rows'])->keyBy('line');
+        $this->assertSame(['total' => 8, 'new' => 2, 'duplicate' => 2, 'error' => 4], $res['summary']);
+
+        $this->assertSame('new', $byLine[2]['status']);
+        $this->assertSame(5.0, (float) $byLine[2]['data']['gst_rate']);
+        $this->assertSame('30049099', $byLine[2]['data']['hsn_code']);
+        $this->assertSame('Tablet', $byLine[2]['data']['category']);
+        $this->assertSame('OTC', $byLine[2]['data']['drug_schedule']);
+
+        $this->assertSame('duplicate', $byLine[3]['status']);
+        $this->assertSame('error', $byLine[4]['status']);
+        $this->assertSame('new', $byLine[5]['status']);
+        $this->assertSame('H', $byLine[5]['data']['drug_schedule']);
+        $this->assertStringContainsString('differs', implode(' ', $byLine[5]['warnings']));
+        $this->assertSame('error', $byLine[6]['status']);
+        $this->assertStringContainsString('Unknown category', implode(' ', $byLine[7]['errors']));
+        $this->assertSame('duplicate', $byLine[8]['status']);
+        $this->assertSame('error', $byLine[9]['status']);
+
+        $this->assertSame(1, UniversalProduct::count()); // nothing saved
+    }
+
+    public function test_import_saves_only_new_rows_with_unique_slugs(): void
+    {
+        UniversalProduct::create(['name' => 'Dolo 650', 'slug' => 'dolo-650-micro-labs', 'manufacturer' => 'Other Co', 'gst_rate' => 5]);
+
+        $this->actingAs($this->admin)
+            ->post(route('universal-products.import'), ['file' => $this->sample(), 'verified' => true])
+            ->assertSessionHas('success');
+
+        // 1 already there + 3 new (Dolo, Benadryl, Existing Med: not in the catalogue in this test).
+        $this->assertSame(4, UniversalProduct::count());
+        $dolo = UniversalProduct::where('manufacturer', 'Micro Labs')->firstOrFail();
+        $this->assertSame('dolo-650-micro-labs-2', $dolo->slug); // slug taken: suffixed, no crash
+        $this->assertTrue($dolo->verified);
+        $this->assertEquals(5, $dolo->gst_rate);
+        $this->assertDatabaseHas('universal_products', ['name' => 'Benadryl', 'gst_rate' => 18, 'drug_schedule' => 'H']);
+
+        // Importing the same file again adds nothing.
+        $this->actingAs($this->admin)->post(route('universal-products.import'), ['file' => $this->sample()]);
+        $this->assertSame(4, UniversalProduct::count());
+    }
+
+    public function test_adding_same_name_from_another_manufacturer_by_hand_does_not_crash(): void
+    {
+        $base = ['name' => 'Paracetamol 500', 'hsn_code' => '30049099', 'gst_rate' => 5, 'drug_schedule' => 'OTC', 'verified' => true];
+
+        $this->actingAs($this->admin)->post(route('universal-products.store'), $base + ['manufacturer' => 'Cipla'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(route('universal-products.store'), $base + ['manufacturer' => 'Cipla'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['paracetamol-500-cipla', 'paracetamol-500-cipla-2'], UniversalProduct::orderBy('id')->pluck('slug')->all());
+    }
+
+    public function test_bad_files_are_rejected_clearly(): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson(route('universal-products.import.preview'), ['file' => $this->csv("Medicine Brand,Price\nDolo,30")])
+            ->assertStatus(422)->assertJsonPath('errors.file.0', fn ($m) => str_contains($m, 'No "name" column'));
+
+        $this->actingAs($this->admin)
+            ->postJson(route('universal-products.import.preview'), ['file' => $this->csv("name,gst_rate\n")])
+            ->assertStatus(422);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('universal-products.import.preview'), ['file' => UploadedFile::fake()->create('list.pdf', 10, 'application/pdf')])
+            ->assertStatus(422);
+    }
+
+    public function test_template_downloads_and_only_super_admin_can_import(): void
+    {
+        $this->actingAs($this->admin)->get(route('universal-products.import.template'))
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+
+        $user = User::factory()->create();
+        $this->actingAs($user)->post(route('universal-products.import'), ['file' => $this->sample()])->assertForbidden();
+        $this->assertSame(0, UniversalProduct::count());
+    }
+}

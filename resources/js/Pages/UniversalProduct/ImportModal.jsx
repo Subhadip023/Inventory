@@ -1,0 +1,172 @@
+import React, { useState } from 'react';
+import axios from 'axios';
+import { router } from '@inertiajs/react';
+import { HiUpload, HiDownload } from 'react-icons/hi';
+import DialogModal, { ModalFooter } from '@/Components/Modal/DialogModal';
+import CancelButton from '@/Components/Buttons/CancelButton';
+import SaveButton from '@/Components/Buttons/SaveButton';
+import Checkbox from '@/Components/Form/Checkbox';
+
+const STATUS = {
+    new: { label: 'New', cls: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' },
+    duplicate: { label: 'Duplicate', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300' },
+    error: { label: 'Error', cls: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' },
+};
+
+/**
+ * Upload a CSV -> preview every row (nothing saved) -> import only the "new" rows.
+ */
+export default function ImportModal({ show, onClose }) {
+    const [file, setFile] = useState(null);
+    const [verified, setVerified] = useState(true);
+    const [result, setResult] = useState(null);
+    const [filter, setFilter] = useState('all');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+
+    const close = () => {
+        setFile(null);
+        setResult(null);
+        setError(null);
+        setFilter('all');
+        onClose();
+    };
+
+    const pickFile = (e) => {
+        setFile(e.target.files[0] || null);
+        setResult(null);
+        setError(null);
+    };
+
+    const runPreview = () => {
+        if (!file) return;
+        const body = new FormData();
+        body.append('file', file);
+        setBusy(true);
+        setError(null);
+        axios.post(route('universal-products.import.preview'), body)
+            .then(({ data }) => { setResult(data); setFilter(data.summary.error ? 'error' : 'all'); })
+            .catch((e) => setError(e.response?.data?.errors?.file?.[0] || e.response?.data?.message || 'Could not read the file.'))
+            .finally(() => setBusy(false));
+    };
+
+    const runImport = () => {
+        router.post(route('universal-products.import'), { file, verified }, {
+            forceFormData: true,
+            preserveScroll: true,
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+            onSuccess: close,
+            onError: (errors) => setError(errors.file || 'Import failed.'),
+        });
+    };
+
+    const rows = result ? result.rows.filter((r) => filter === 'all' || r.status === filter) : [];
+    const s = result?.summary;
+
+    return (
+        <DialogModal
+            show={show}
+            onClose={close}
+            maxWidth="6xl"
+            icon={HiUpload}
+            iconBgClass="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400"
+            title="Import products from CSV"
+            description="Check every row first. Nothing is saved until you click Import."
+        >
+            <div className="space-y-4">
+                <div className="flex flex-col md:flex-row md:items-end gap-4">
+                    <div className="flex-1">
+                        <label htmlFor="import_file" className="block text-sm font-semibold mb-1">CSV file</label>
+                        <input
+                            id="import_file"
+                            type="file"
+                            accept=".csv,text/csv"
+                            onChange={pickFile}
+                            className="block w-full text-sm border border-slate-300 dark:border-slate-600 rounded-lg cursor-pointer bg-slate-50 dark:bg-slate-700 file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-indigo-600 file:text-white"
+                        />
+                        <p className="text-xs text-slate-500 mt-1">
+                            Columns: name, salt_composition, manufacturer, category, hsn_code, gst_rate, drug_schedule, description.
+                            Leave GST blank to fill it from the HSN rule. From Excel: File → Save As → CSV UTF-8.
+                        </p>
+                    </div>
+                    <a href={route('universal-products.import.template')} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline whitespace-nowrap">
+                        <HiDownload /> Download template
+                    </a>
+                    <SaveButton type="button" onClick={runPreview} disabled={!file || busy}>{busy && !result ? 'Checking…' : 'Check file'}</SaveButton>
+                </div>
+
+                {error && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/30 rounded-lg p-3">{error}</div>}
+
+                {result && (
+                    <>
+                        <div className="flex flex-wrap gap-2 text-sm">
+                            {[['all', `All ${s.total}`], ['new', `New ${s.new}`], ['duplicate', `Duplicates ${s.duplicate}`], ['error', `Errors ${s.error}`]].map(([key, label]) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => setFilter(key)}
+                                    className={`px-3 py-1 rounded-full border text-xs font-semibold ${filter === key ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-600'}`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="max-h-[45vh] overflow-auto border border-slate-200 dark:border-slate-700 rounded-lg">
+                            <table className="w-full text-xs">
+                                <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
+                                    <tr className="text-left">
+                                        <th className="p-2">Row</th>
+                                        <th className="p-2">Status</th>
+                                        <th className="p-2">Name</th>
+                                        <th className="p-2">Manufacturer</th>
+                                        <th className="p-2">Category</th>
+                                        <th className="p-2">HSN</th>
+                                        <th className="p-2 text-right">GST</th>
+                                        <th className="p-2">Sch</th>
+                                        <th className="p-2">Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {rows.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-slate-500">No rows here.</td></tr>}
+                                    {rows.map((r) => (
+                                        <tr key={r.line} className="border-t border-slate-100 dark:border-slate-700 align-top">
+                                            <td className="p-2 font-mono text-slate-500">{r.line}</td>
+                                            <td className="p-2"><span className={`px-2 py-0.5 rounded font-semibold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span></td>
+                                            <td className="p-2 font-semibold">{r.data.name}<span className="block font-normal text-slate-500">{r.data.salt_composition}</span></td>
+                                            <td className="p-2">{r.data.manufacturer}</td>
+                                            <td className="p-2">{r.data.category}</td>
+                                            <td className="p-2 font-mono">{r.data.hsn_code}</td>
+                                            <td className="p-2 text-right font-mono">{r.data.gst_rate === null ? '–' : `${r.data.gst_rate}%`}</td>
+                                            <td className="p-2">{r.data.drug_schedule}</td>
+                                            <td className="p-2">
+                                                {r.errors.map((m, i) => <div key={`e${i}`} className="text-red-600">{m}</div>)}
+                                                {r.warnings.map((m, i) => <div key={`w${i}`} className="text-amber-600">{m}</div>)}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <label className="flex items-center gap-2 text-sm">
+                            <Checkbox checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+                            Mark imported products as verified
+                        </label>
+                        {s.error > 0 && (
+                            <p className="text-xs text-amber-700">Rows with errors will be skipped. Fix them in the file and import again: rows already imported will show as duplicates.</p>
+                        )}
+                    </>
+                )}
+            </div>
+
+            <ModalFooter className="mt-4">
+                <CancelButton type="button" onClick={close}>Cancel</CancelButton>
+                <SaveButton type="button" onClick={runImport} disabled={!result || s.new === 0 || busy}>
+                    {result ? `Import ${s.new} new product${s.new === 1 ? '' : 's'}` : 'Import'}
+                </SaveButton>
+            </ModalFooter>
+        </DialogModal>
+    );
+}
