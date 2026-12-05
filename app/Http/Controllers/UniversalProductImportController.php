@@ -25,21 +25,24 @@ class UniversalProductImportController extends Controller
 
     public function preview(Request $request)
     {
-        $request->validate($this->fileRules(), $this->messages());
+        $request->validate($this->fileRules() + $this->optionRules(), $this->messages());
 
-        return response()->json($this->importer->preview($request->file('file')));
+        return response()->json($this->importer->preview($request->file('file'), $this->options($request)));
     }
 
     public function import(Request $request)
     {
-        $request->validate($this->fileRules() + ['verified' => 'boolean'], $this->messages());
+        $request->validate($this->fileRules() + $this->optionRules() + ['verified' => 'boolean'], $this->messages());
 
-        $result = $this->importer->import($request->file('file'), $request->boolean('verified', true));
+        $result = $this->importer->import($request->file('file'), $request->boolean('verified', true), $this->options($request));
         log_user_activity('universal_products', "Imported {$result['created']} universal products from CSV");
 
         $message = "{$result['created']} products added to the catalogue.";
-        if ($result['duplicate'] || $result['error']) {
-            $message .= " Skipped: {$result['duplicate']} duplicates, {$result['error']} with errors.";
+        if ($result['categories']) {
+            $message .= " {$result['categories']} new categories added.";
+        }
+        if ($result['duplicate'] || $result['error'] || $result['skipped']) {
+            $message .= " Skipped: {$result['duplicate']} duplicates, {$result['skipped']} discontinued, {$result['error']} with errors.";
         }
 
         return redirect()->back()->with('success', $message);
@@ -77,6 +80,24 @@ class UniversalProductImportController extends Controller
             'k' => $n * 1024,
             default => $n,
         };
+    }
+
+    private function optionRules(): array
+    {
+        return [
+            'default_hsn' => ['nullable', 'string', 'max:20'],
+            'create_categories' => ['nullable', 'boolean'],
+            'skip_discontinued' => ['nullable', 'boolean'],
+        ];
+    }
+
+    private function options(Request $request): array
+    {
+        return [
+            'default_hsn' => $request->input('default_hsn'),
+            'create_categories' => $request->boolean('create_categories'),
+            'skip_discontinued' => $request->boolean('skip_discontinued', true),
+        ];
     }
 
     private function fileRules(): array

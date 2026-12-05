@@ -7,7 +7,6 @@ use App\Models\MedicineCategory;
 use App\Models\UniversalProduct;
 use App\Support\Gst;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +17,15 @@ use Illuminate\Validation\ValidationException;
  * preview() checks every row without saving; import() saves only the rows marked "new".
  * Duplicates (same name + manufacturer, ignoring case, spaces and punctuation) are skipped,
  * both against the catalogue and within the file.
+ *
+ * Works with real-world files: header spellings from public medicine datasets and distributor
+ * exports, comma / semicolon / tab / pipe separators, UTF-16 ("Unicode Text") files, and title
+ * lines above the header.
+ *
+ * Options:
+ *  - default_hsn        HSN used for rows that have none (e.g. 30049099), so GST can be filled.
+ *  - create_categories  add dosage forms that aren't categories yet (otherwise they're errors).
+ *  - skip_discontinued  skip rows whose status says discontinued/inactive.
  */
 class UniversalProductImport
 {
@@ -25,17 +33,24 @@ class UniversalProductImport
 
     private const SCHEDULES = ['OTC', 'H', 'H1', 'X', 'G'];
 
-    /** Header spellings people actually use (distributor exports, Excel sheets). */
+    /** Header spellings people actually use (public datasets, distributor exports, Excel sheets). */
     private const ALIASES = [
-        'name' => ['name', 'product', 'product name', 'productname', 'medicine', 'medicine name', 'item', 'item name', 'brand'],
-        'salt_composition' => ['salt', 'salt composition', 'salt_composition', 'composition', 'generic', 'generic name', 'molecule'],
-        'manufacturer' => ['manufacturer', 'mfr', 'mfg', 'company', 'manufacturer name', 'make'],
+        'name' => ['name', 'product', 'product name', 'medicine', 'medicine name', 'item', 'item name', 'brand', 'brand name', 'drug', 'drug name', 'title', 'sku name'],
+        'salt_composition' => ['salt', 'salt composition', 'composition', 'short composition', 'short composition1', 'generic', 'generic name', 'molecule'],
+        'manufacturer' => ['manufacturer', 'mfr', 'mfg', 'company', 'manufacturer name', 'make', 'marketer', 'marketed by'],
         'category' => ['category', 'form', 'dosage form', 'type', 'medicine category'],
-        'hsn_code' => ['hsn', 'hsn code', 'hsn_code', 'hsn/sac'],
-        'gst_rate' => ['gst', 'gst rate', 'gst_rate', 'gst %', 'gst%', 'tax', 'tax %', 'igst', 'igst %'],
-        'drug_schedule' => ['schedule', 'drug schedule', 'drug_schedule', 'sch'],
+        'hsn_code' => ['hsn', 'hsn code', 'hsn/sac', 'hsn sac'],
+        'gst_rate' => ['gst', 'gst rate', 'gst %', 'gst%', 'gst percent', 'gst percentage', 'tax', 'tax %', 'igst', 'igst %'],
+        'drug_schedule' => ['schedule', 'drug schedule', 'sch'],
         'description' => ['description', 'desc', 'notes', 'indication', 'indications', 'uses'],
+        'status' => ['status', 'is discontinued', 'discontinued'],
     ];
+
+    private const DISCONTINUED = ['discontinued', 'inactive', 'banned', 'withdrawn', 'true', 'yes', '1'];
+
+    private array $options = [];
+
+    private array $ctx = [];
 
     /** CSV template with the expected header and two example rows. */
     public static function template(): string
@@ -57,22 +72,20 @@ class UniversalProductImport
 
     /**
      * Check every row. Nothing is saved.
-     * The file is read row by row, so large files don't fill memory; only a sample of rows
-     * (errors first) is returned for display, with exact counts for all of them.
+     * Only a sample of rows (errors first) is returned for display, with exact counts for all.
      *
-     * @return array{rows: array, summary: array, truncated: bool}
+     * @return array{rows: array, summary: array, truncated: bool, new_categories: array}
      */
-    public function preview(UploadedFile $file): array
+    public function preview(UploadedFile $file, array $options = []): array
     {
-        $this->prepareForLargeFile();
-        $ctx = $this->context();
-        $limits = config('imports.universal_products.preview_samples');
+        $this->start($options);
+        $limits = config('imports.universal_products.preview_samples') + ['skipped' => 100];
 
-        $summary = ['total' => 0, 'new' => 0, 'duplicate' => 0, 'error' => 0];
-        $samples = ['error' => [], 'new' => [], 'duplicate' => []];
+        $summary = ['total' => 0, 'new' => 0, 'duplicate' => 0, 'skipped' => 0, 'error' => 0];
+        $samples = ['error' => [], 'new' => [], 'duplicate' => [], 'skipped' => []];
 
-        $this->eachRow($file, function (int $line, array $values) use (&$ctx, &$summary, &$samples, $limits) {
-            $row = $this->checkRow($line, $values, $ctx['categories'], $ctx['rules'], $ctx['existing'], $ctx['seen']);
+        $this->eachRow($file, function (int $line, array $values) use (&$summary, &$samples, $limits) {
+            $row = $this->checkRow($line, $values);
             $summary['total']++;
             $summary[$row['status']]++;
             if (count($samples[$row['status']]) < $limits[$row['status']]) {
@@ -80,33 +93,33 @@ class UniversalProductImport
             }
         });
 
-        $rows = array_merge($samples['error'], $samples['new'], $samples['duplicate']);
+        $rows = array_merge(...array_values($samples));
         usort($rows, fn ($a, $b) => $a['line'] <=> $b['line']);
 
         return [
             'rows' => $rows,
             'summary' => $summary,
             'truncated' => count($rows) < $summary['total'],
+            'new_categories' => array_values($this->ctx['new_categories']),
         ];
     }
 
     /**
      * Save the rows that preview() marks "new", in batches.
      *
-     * @return array{created: int, duplicate: int, error: int}
+     * @return array{created: int, duplicate: int, skipped: int, error: int, categories: int}
      */
-    public function import(UploadedFile $file, bool $verified): array
+    public function import(UploadedFile $file, bool $verified, array $options = []): array
     {
-        $this->prepareForLargeFile();
-        $ctx = $this->context();
+        $this->start($options);
         $slugs = UniversalProduct::query()->whereNotNull('slug')->pluck('slug')->flip()->all();
         $chunkSize = config('imports.universal_products.chunk');
 
-        $counts = ['created' => 0, 'duplicate' => 0, 'error' => 0];
+        $counts = ['created' => 0, 'duplicate' => 0, 'skipped' => 0, 'error' => 0, 'categories' => 0];
         $buffer = [];
         $now = now();
 
-        DB::transaction(function () use ($file, $verified, &$ctx, &$slugs, &$counts, &$buffer, $chunkSize, $now) {
+        DB::transaction(function () use ($file, $verified, &$slugs, &$counts, &$buffer, $chunkSize, $now) {
             $flush = function () use (&$buffer) {
                 if ($buffer) {
                     UniversalProduct::insert($buffer);
@@ -114,8 +127,8 @@ class UniversalProductImport
                 }
             };
 
-            $this->eachRow($file, function (int $line, array $values) use (&$ctx, &$slugs, &$counts, &$buffer, $flush, $chunkSize, $verified, $now) {
-                $row = $this->checkRow($line, $values, $ctx['categories'], $ctx['rules'], $ctx['existing'], $ctx['seen']);
+            $this->eachRow($file, function (int $line, array $values) use (&$slugs, &$counts, &$buffer, $flush, $chunkSize, $verified, $now) {
+                $row = $this->checkRow($line, $values);
                 if ($row['status'] !== 'new') {
                     $counts[$row['status']]++;
 
@@ -123,12 +136,18 @@ class UniversalProductImport
                 }
 
                 $d = $row['data'];
+                $categoryId = $d['medicine_category_id'];
+                if (! $categoryId && $d['category']) {
+                    $categoryId = $this->createCategory($d['category']);
+                    $counts['categories'] = count($this->ctx['created_categories']);
+                }
+
                 $buffer[] = [
                     'name' => $d['name'],
                     'slug' => $this->claimSlug($d['name'], $d['manufacturer'], $slugs),
                     'salt_composition' => $d['salt_composition'],
                     'manufacturer' => $d['manufacturer'],
-                    'medicine_category_id' => $d['medicine_category_id'],
+                    'medicine_category_id' => $categoryId,
                     'hsn_code' => $d['hsn_code'],
                     'gst_rate' => $d['gst_rate'],
                     'drug_schedule' => $d['drug_schedule'],
@@ -150,25 +169,62 @@ class UniversalProductImport
         return $counts;
     }
 
-    /** Lookups shared by every row: categories, HSN rules, and products already in the catalogue. */
-    private function context(): array
+    /** Same product = same name + manufacturer, ignoring case, spaces and punctuation ("DOLO-650" = "Dolo 650"). */
+    public static function key(?string $name, ?string $manufacturer): string
     {
-        return [
-            'categories' => MedicineCategory::all(['id', 'name']),
-            'rules' => HsnGstRate::all(),
-            'existing' => UniversalProduct::query()->toBase()->select(['name', 'manufacturer'])->cursor()
-                ->mapWithKeys(fn ($p) => [self::key($p->name, $p->manufacturer) => true])
-                ->all(),
-            'seen' => [],
-        ];
+        $norm = fn ($s) => preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii((string) $s)));
+
+        return $norm($name).'|'.$norm($manufacturer);
     }
 
-    private function prepareForLargeFile(): void
+    private function start(array $options): void
     {
         @set_time_limit(0);
         if ($this->memoryLimitBytes() < 512 * 1024 * 1024) {
             @ini_set('memory_limit', '512M');
         }
+
+        $defaultHsn = HsnGstRate::normalize($options['default_hsn'] ?? '');
+        if ($defaultHsn !== '' && (strlen($defaultHsn) < 4 || strlen($defaultHsn) > 8)) {
+            throw ValidationException::withMessages(['default_hsn' => 'Default HSN should be 4 to 8 digits.']);
+        }
+        $this->options = [
+            'default_hsn' => $defaultHsn,
+            'create_categories' => (bool) ($options['create_categories'] ?? false),
+            'skip_discontinued' => (bool) ($options['skip_discontinued'] ?? true),
+        ];
+
+        $categories = [];
+        foreach (MedicineCategory::all(['id', 'name']) as $c) {
+            $categories[self::categoryKey($c->name)] = ['id' => $c->id, 'name' => $c->name];
+        }
+
+        $this->ctx = [
+            'categories' => $categories,
+            'rules' => HsnGstRate::all(),
+            'existing' => UniversalProduct::query()->toBase()->select(['name', 'manufacturer'])->cursor()
+                ->mapWithKeys(fn ($p) => [self::key($p->name, $p->manufacturer) => true])
+                ->all(),
+            'seen' => [],
+            'new_categories' => [],      // key => display name, found in this file
+            'created_categories' => [],  // key => id, created during import
+        ];
+    }
+
+    /** "Tablets", "TABLET" and "tablet" are the same category. */
+    private static function categoryKey(string $name): string
+    {
+        return rtrim(Str::lower(trim($name)), 's');
+    }
+
+    private function createCategory(string $name): int
+    {
+        $key = self::categoryKey($name);
+        if (! isset($this->ctx['created_categories'][$key])) {
+            $this->ctx['created_categories'][$key] = MedicineCategory::firstOrCreate(['name' => $name])->id;
+        }
+
+        return $this->ctx['created_categories'][$key];
     }
 
     private function memoryLimitBytes(): int
@@ -201,40 +257,51 @@ class UniversalProductImport
         return $slug;
     }
 
-    /** Same product = same name + manufacturer, ignoring case, spaces and punctuation ("DOLO-650" = "Dolo 650"). */
-    public static function key(?string $name, ?string $manufacturer): string
-    {
-        $norm = fn ($s) => preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii((string) $s)));
-
-        return $norm($name).'|'.$norm($manufacturer);
-    }
-
     /**
      * Call $onRow(line, [column => value]) for every non-blank row, reading the file as a stream.
      */
     private function eachRow(UploadedFile $file, callable $onRow): void
     {
-        $handle = fopen($file->getRealPath(), 'r');
+        $path = $this->utf8Path($file);
+        $handle = fopen($path, 'r');
         if (! $handle) {
             throw ValidationException::withMessages(['file' => 'Could not read the file.']);
         }
 
         try {
-            $header = fgetcsv($handle);
-            if (! $header) {
+            $delimiter = $this->detectDelimiter($handle);
+
+            // The header is the first of the first 10 lines that has a name column
+            // (some exports put a title line above it).
+            $map = null;
+            $firstHeader = null;
+            $line = 0;
+            while ($line < 10 && ($cells = fgetcsv($handle, null, $delimiter)) !== false) {
+                $line++;
+                if (count(array_filter($cells, fn ($v) => trim((string) $v) !== '')) === 0) {
+                    continue;
+                }
+                $cells[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $cells[0]); // BOM
+                $firstHeader ??= $cells;
+                $candidate = $this->mapHeader($cells);
+                if (in_array('name', $candidate, true)) {
+                    $map = $candidate;
+                    break;
+                }
+            }
+
+            if ($firstHeader === null) {
                 throw ValidationException::withMessages(['file' => 'The file is empty.']);
             }
-            $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]); // Excel BOM
-
-            $map = $this->mapHeader($header);
-            if (! in_array('name', $map, true)) {
-                throw ValidationException::withMessages(['file' => 'No "name" column found. Download the template to see the expected columns.']);
+            if ($map === null) {
+                $found = collect($firstHeader)->map(fn ($c) => trim((string) $c))->filter()->take(15)->implode(', ');
+                throw ValidationException::withMessages(['file' => 'No product name column found. Columns in your file: '.$found
+                    .'. Rename the product name column to "name" (other accepted titles: product name, brand name, medicine name, item name).']);
             }
 
             $maxRows = config('imports.universal_products.max_rows');
             $count = 0;
-            $line = 1;
-            while (($values = fgetcsv($handle)) !== false) {
+            while (($values = fgetcsv($handle, null, $delimiter)) !== false) {
                 $line++;
                 if (count(array_filter($values, fn ($v) => trim((string) $v) !== '')) === 0) {
                     continue; // blank line
@@ -254,7 +321,48 @@ class UniversalProductImport
             }
         } finally {
             fclose($handle);
+            if ($path !== $file->getRealPath()) {
+                @unlink($path);
+            }
         }
+    }
+
+    /** Excel "Unicode Text" saves UTF-16: convert it to a UTF-8 temp file. */
+    private function utf8Path(UploadedFile $file): string
+    {
+        $path = $file->getRealPath();
+        $head = (string) file_get_contents($path, false, null, 0, 2);
+        $from = match ($head) {
+            "\xFF\xFE" => 'UTF-16LE',
+            "\xFE\xFF" => 'UTF-16BE',
+            default => null,
+        };
+        if (! $from) {
+            return $path;
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'csv');
+        file_put_contents($tmp, mb_convert_encoding(substr((string) file_get_contents($path), 2), 'UTF-8', $from));
+
+        return $tmp;
+    }
+
+    /** Comma, semicolon, tab or pipe: whichever appears most in the first lines. */
+    private function detectDelimiter($handle): string
+    {
+        $sample = '';
+        for ($i = 0; $i < 5 && ($l = fgets($handle)) !== false; $i++) {
+            $sample .= $l;
+        }
+        rewind($handle);
+
+        $counts = [];
+        foreach ([',', ';', "\t", '|'] as $d) {
+            $counts[$d] = substr_count($sample, $d);
+        }
+        arsort($counts);
+
+        return reset($counts) > 0 ? array_key_first($counts) : ',';
     }
 
     /** @return array<int, string> column index => our column name (unknown columns are ignored) */
@@ -262,9 +370,8 @@ class UniversalProductImport
     {
         $map = [];
         foreach ($header as $i => $title) {
-            $t = Str::lower(trim(preg_replace('/\s+/', ' ', str_replace(['_', '.'], ' ', (string) $title))));
+            $t = Str::lower(trim(preg_replace('/\s+/', ' ', str_replace(['_', '.', '(', ')'], ' ', (string) $title))));
             foreach (self::ALIASES as $column => $names) {
-                $names = array_map(fn ($n) => str_replace('_', ' ', $n), $names);
                 if (in_array($t, $names, true) && ! in_array($column, $map, true)) {
                     $map[$i] = $column;
                     break;
@@ -285,7 +392,7 @@ class UniversalProductImport
         return trim(preg_replace('/\s+/u', ' ', $value));
     }
 
-    private function checkRow(int $line, array $v, Collection $categories, Collection $rules, array $existing, array &$seen): array
+    private function checkRow(int $line, array $v): array
     {
         $errors = [];
         $warnings = [];
@@ -299,15 +406,22 @@ class UniversalProductImport
         }
 
         // Category: match by name, ignoring case and a trailing "s" ("Tablets" = "Tablet").
+        $newCategoryKey = null;
         $categoryId = null;
+        $categoryName = null;
         $categoryText = $v['category'] ?? '';
         if ($categoryText !== '') {
-            $want = rtrim(Str::lower($categoryText), 's');
-            $match = $categories->first(fn ($c) => rtrim(Str::lower($c->name), 's') === $want);
-            if ($match) {
-                $categoryId = $match->id;
+            $key = self::categoryKey($categoryText);
+            if (isset($this->ctx['categories'][$key])) {
+                $categoryId = $this->ctx['categories'][$key]['id'];
+                $categoryName = $this->ctx['categories'][$key]['name'];
+            } elseif ($this->options['create_categories']) {
+                // Listed as "to be created" only if this row is actually imported (see below).
+                $categoryName = Str::title(Str::lower($categoryText));
+                $newCategoryKey = $key;
             } else {
-                $errors[] = "Unknown category \"{$categoryText}\". Use one of: ".$categories->pluck('name')->implode(', ').'.';
+                $errors[] = "Unknown category \"{$categoryText}\". Use one of: "
+                    .collect($this->ctx['categories'])->pluck('name')->implode(', ').', or tick "Add missing categories".';
             }
         }
 
@@ -319,17 +433,21 @@ class UniversalProductImport
             $errors[] = "Unknown schedule \"{$v['drug_schedule']}\". Use OTC, H, H1, X or G.";
         }
 
-        // HSN: digits only, 4 to 8 of them.
-        $hsn = HsnGstRate::normalize($v['hsn_code'] ?? '');
-        if (($v['hsn_code'] ?? '') !== '' && (strlen($hsn) < 4 || strlen($hsn) > 8)) {
-            $errors[] = "HSN \"{$v['hsn_code']}\" should be 4 to 8 digits.";
+        // HSN: digits only, 4 to 8 of them. Blank = the default HSN, if one was given.
+        $hsnText = $v['hsn_code'] ?? '';
+        $hsn = HsnGstRate::normalize($hsnText);
+        if ($hsnText !== '' && (strlen($hsn) < 4 || strlen($hsn) > 8)) {
+            $errors[] = "HSN \"{$hsnText}\" should be 4 to 8 digits.";
         }
-        if ($hsn === '') {
+        if ($hsn === '' && $this->options['default_hsn'] !== '') {
+            $hsn = $this->options['default_hsn'];
+            $warnings[] = "No HSN in file: default {$hsn} used.";
+        } elseif ($hsn === '') {
             $warnings[] = 'No HSN code: GST cannot be checked.';
         }
 
         // GST: blank = take it from the HSN rule; otherwise must be a current slab.
-        $rule = $hsn !== '' ? HsnGstRate::pick($rules, $hsn) : null;
+        $rule = $hsn !== '' ? HsnGstRate::pick($this->ctx['rules'], $hsn) : null;
         $gstText = str_replace('%', '', $v['gst_rate'] ?? '');
         $gst = null;
         if (trim($gstText) === '') {
@@ -337,7 +455,9 @@ class UniversalProductImport
                 $gst = $rule->gst_rate;
                 $warnings[] = "GST filled from HSN {$rule->hsn_prefix}* rule: {$rule->gst_rate}%.";
             } else {
-                $errors[] = 'GST is missing and there is no HSN rule to fill it.';
+                $errors[] = $hsn === ''
+                    ? 'GST and HSN are both missing. Fill one in the file, or set a default HSN.'
+                    : "GST is missing and there is no rule for HSN {$hsn}. Add one under GST by HSN.";
             }
         } elseif (! Gst::isSlab($gstText)) {
             $errors[] = "GST \"{$v['gst_rate']}\" is not a current slab (".implode(', ', Gst::SLABS).').';
@@ -349,17 +469,30 @@ class UniversalProductImport
         }
 
         $status = $errors ? 'error' : 'new';
-        if (! $errors) {
+
+        // Discontinued medicines aren't worth adding to the catalogue.
+        $statusText = Str::lower(trim($v['status'] ?? ''));
+        if ($status === 'new' && $this->options['skip_discontinued'] && in_array($statusText, self::DISCONTINUED, true)) {
+            $status = 'skipped';
+            $warnings[] = 'Discontinued: skipped.';
+        }
+
+        if ($status === 'new') {
             $key = self::key($name, $manufacturer);
-            if (isset($existing[$key])) {
+            if (isset($this->ctx['existing'][$key])) {
                 $status = 'duplicate';
                 $warnings[] = 'Already in the catalogue: skipped.';
-            } elseif (isset($seen[$key])) {
+            } elseif (isset($this->ctx['seen'][$key])) {
                 $status = 'duplicate';
-                $warnings[] = "Same as row {$seen[$key]} in this file: skipped.";
+                $warnings[] = "Same as row {$this->ctx['seen'][$key]} in this file: skipped.";
             } else {
-                $seen[$key] = $line;
+                $this->ctx['seen'][$key] = $line;
             }
+        }
+
+        if ($status === 'new' && $newCategoryKey !== null) {
+            $this->ctx['new_categories'][$newCategoryKey] ??= $categoryName;
+            $warnings[] = "New category \"{$categoryName}\" will be created.";
         }
 
         return [
@@ -371,7 +504,7 @@ class UniversalProductImport
                 'name' => $name,
                 'salt_composition' => ($v['salt_composition'] ?? '') ?: null,
                 'manufacturer' => $manufacturer,
-                'category' => $categoryId ? $categories->firstWhere('id', $categoryId)->name : null,
+                'category' => $categoryName,
                 'medicine_category_id' => $categoryId,
                 'hsn_code' => $hsn ?: null,
                 'gst_rate' => $gst,
