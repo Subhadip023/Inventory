@@ -45,16 +45,54 @@ class UniversalProductImportController extends Controller
         return redirect()->back()->with('success', $message);
     }
 
+    /**
+     * Upload limits: what the app allows and what this server's PHP accepts.
+     * The smaller one is the real limit.
+     */
+    public static function limits(): array
+    {
+        $appMb = config('imports.universal_products.max_file_mb');
+        $phpBytes = min(self::iniBytes('upload_max_filesize'), self::iniBytes('post_max_size') ?: PHP_INT_MAX);
+        $phpMb = $phpBytes === PHP_INT_MAX ? null : round($phpBytes / 1024 / 1024, 1);
+
+        return [
+            'app_mb' => $appMb,
+            'server_mb' => $phpMb,
+            'effective_mb' => $phpMb === null ? $appMb : min($appMb, $phpMb),
+            'max_rows' => config('imports.universal_products.max_rows'),
+        ];
+    }
+
+    private static function iniBytes(string $key): int
+    {
+        $v = trim((string) ini_get($key));
+        if ($v === '' || $v === '0' || $v === '-1') {
+            return PHP_INT_MAX;
+        }
+        $n = (float) $v;
+
+        return (int) match (strtolower(substr($v, -1))) {
+            'g' => $n * 1024 ** 3,
+            'm' => $n * 1024 ** 2,
+            'k' => $n * 1024,
+            default => $n,
+        };
+    }
+
     private function fileRules(): array
     {
-        return ['file' => ['required', 'file', 'mimes:csv,txt', 'max:2048']];
+        return ['file' => ['required', 'file', 'mimes:csv,txt', 'max:'.(config('imports.universal_products.max_file_mb') * 1024)]];
     }
 
     private function messages(): array
     {
+        $limits = self::limits();
+
         return [
             'file.mimes' => 'Upload a .csv file. In Excel: File → Save As → CSV UTF-8.',
-            'file.max' => 'The file is larger than 2 MB: split it into smaller files.',
+            'file.max' => 'The file is larger than '.$limits['app_mb'].' MB: split it into smaller files.',
+            // PHP rejected the upload before the app saw it (upload_max_filesize / post_max_size).
+            'file.uploaded' => 'The server refused the file. It accepts uploads up to '.($limits['server_mb'] ?? '?').' MB: raise upload_max_filesize and post_max_size in php.ini.',
         ];
     }
 }

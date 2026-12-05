@@ -16,7 +16,7 @@ const STATUS = {
 /**
  * Upload a CSV -> preview every row (nothing saved) -> import only the "new" rows.
  */
-export default function ImportModal({ show, onClose }) {
+export default function ImportModal({ show, onClose, limits }) {
     const [file, setFile] = useState(null);
     const [verified, setVerified] = useState(true);
     const [result, setResult] = useState(null);
@@ -33,10 +33,19 @@ export default function ImportModal({ show, onClose }) {
     };
 
     const pickFile = (e) => {
-        setFile(e.target.files[0] || null);
+        const f = e.target.files[0] || null;
+        setFile(f);
         setResult(null);
         setError(null);
+        // Catch files the server will refuse before uploading them.
+        if (f && limits && f.size > limits.effective_mb * 1024 * 1024) {
+            setError(serverIsLimit
+                ? `This file is ${(f.size / 1024 / 1024).toFixed(1)} MB but the server only accepts ${limits.server_mb} MB uploads. Raise upload_max_filesize and post_max_size in php.ini (and client_max_body_size in nginx), or split the file.`
+                : `This file is ${(f.size / 1024 / 1024).toFixed(1)} MB; the limit is ${limits.app_mb} MB. Split it into smaller files.`);
+        }
     };
+    const serverIsLimit = limits && limits.server_mb !== null && limits.server_mb < limits.app_mb;
+    const tooBig = file && limits && file.size > limits.effective_mb * 1024 * 1024;
 
     const runPreview = () => {
         if (!file) return;
@@ -89,11 +98,19 @@ export default function ImportModal({ show, onClose }) {
                             Columns: name, salt_composition, manufacturer, category, hsn_code, gst_rate, drug_schedule, description.
                             Leave GST blank to fill it from the HSN rule. From Excel: File → Save As → CSV UTF-8.
                         </p>
+                        {limits && (
+                            <p className="text-xs text-slate-500 mt-1">
+                                Up to <strong>{limits.effective_mb} MB</strong> and {Number(limits.max_rows).toLocaleString('en-IN')} rows per file.
+                                {serverIsLimit && (
+                                    <span className="text-amber-600"> The server's PHP upload limit ({limits.server_mb} MB) is lower than the app's ({limits.app_mb} MB): raise upload_max_filesize and post_max_size to allow bigger files.</span>
+                                )}
+                            </p>
+                        )}
                     </div>
                     <a href={route('universal-products.import.template')} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline whitespace-nowrap">
                         <HiDownload /> Download template
                     </a>
-                    <SaveButton type="button" onClick={runPreview} disabled={!file || busy}>{busy && !result ? 'Checking…' : 'Check file'}</SaveButton>
+                    <SaveButton type="button" onClick={runPreview} disabled={!file || busy || tooBig}>{busy && !result ? 'Checking… (large files take a while)' : 'Check file'}</SaveButton>
                 </div>
 
                 {error && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/30 rounded-lg p-3">{error}</div>}
@@ -113,6 +130,11 @@ export default function ImportModal({ show, onClose }) {
                             ))}
                         </div>
 
+                        {result.truncated && (
+                            <p className="text-xs text-slate-500">
+                                Showing a sample: all rows with errors first (up to 500), then examples of new and duplicate rows. The counts above cover every row.
+                            </p>
+                        )}
                         <div className="max-h-[45vh] overflow-auto border border-slate-200 dark:border-slate-700 rounded-lg">
                             <table className="w-full text-xs">
                                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">

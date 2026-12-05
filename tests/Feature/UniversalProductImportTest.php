@@ -107,6 +107,51 @@ class UniversalProductImportTest extends TestCase
         $this->assertSame(['paracetamol-500-cipla', 'paracetamol-500-cipla-2'], UniversalProduct::orderBy('id')->pluck('slug')->all());
     }
 
+    public function test_large_file_imports_in_batches_and_preview_sends_a_sample(): void
+    {
+        $lines = ['name,manufacturer,category,hsn_code,gst_rate'];
+        for ($i = 1; $i <= 3000; $i++) {
+            $lines[] = "Med {$i},Maker ".($i % 7).",Tablet,30049099,5";
+        }
+        $lines[] = 'Med 1,Maker 1,Tablet,30049099,5';   // duplicate of row 2
+        $lines[] = 'Bad Med,,Tablet,30049099,12';       // error
+        $file = fn () => $this->csv(implode("\n", $lines));
+
+        $res = $this->actingAs($this->admin)->post(route('universal-products.import.preview'), ['file' => $file()])->json();
+        $this->assertSame(['total' => 3002, 'new' => 3000, 'duplicate' => 1, 'error' => 1], $res['summary']);
+        $this->assertTrue($res['truncated']);
+        $this->assertLessThanOrEqual(1 + 200 + 1, count($res['rows']));      // sample only
+        $this->assertSame('error', collect($res['rows'])->firstWhere('line', 3003)['status']); // errors always shown
+
+        $this->actingAs($this->admin)->post(route('universal-products.import'), ['file' => $file()])->assertSessionHas('success');
+        $this->assertSame(3000, UniversalProduct::count());
+        $this->assertSame(3000, UniversalProduct::distinct()->count('slug'));
+        $this->assertNotNull(UniversalProduct::where('name', 'Med 2999')->value('created_at'));
+    }
+
+    public function test_row_limit_is_enforced_and_nothing_is_saved(): void
+    {
+        config(['imports.universal_products.max_rows' => 5]);
+        $lines = ['name,gst_rate'];
+        for ($i = 1; $i <= 6; $i++) {
+            $lines[] = "Med {$i},5";
+        }
+
+        $this->actingAs($this->admin)
+            ->post(route('universal-products.import'), ['file' => $this->csv(implode("\n", $lines))])
+            ->assertSessionHasErrors('file');
+        $this->assertSame(0, UniversalProduct::count());
+    }
+
+    public function test_page_reports_upload_limits(): void
+    {
+        $this->actingAs($this->admin)->get(route('universal-products.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('importLimits.app_mb', 50)
+                ->has('importLimits.effective_mb')
+                ->has('importLimits.server_mb'));
+    }
+
     public function test_bad_files_are_rejected_clearly(): void
     {
         $this->actingAs($this->admin)

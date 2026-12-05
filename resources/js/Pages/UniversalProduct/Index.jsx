@@ -21,7 +21,7 @@ import Checkbox from '@/Components/Form/Checkbox';
 import ImportModal from './ImportModal';
 import { HiUpload } from 'react-icons/hi';
 
-const Index = ({ universalProducts, per_page, allCategory = [], filterData = {}, gstSlabs = [0, 0.25, 3, 5, 18, 40] }) => {
+const Index = ({ universalProducts, per_page, allCategory = [], filterData = {}, gstSlabs = [0, 0.25, 3, 5, 18, 40], importLimits = null }) => {
     const [products, setProducts] = useState(universalProducts.data || []);
     const [currentPage, setCurrentPage] = useState(universalProducts.current_page || 1);
     const [totalPages, setTotalPages] = useState(universalProducts.last_page || 1);
@@ -206,7 +206,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
         <DashboardLayout>
             <ConfirmModal open={openConfirmProductDeleteModal} onCancel={() => setOpenConfirmProductDeleteModal(false)} title={'Delete Master Product'} message={`Are you sure you want to delete ${universalProductForm.data.name}?`} confirmText='Delete' onConfirm={deleteProductSubmit} />
 
-            <ImportModal show={openImportModal} onClose={() => setOpenImportModal(false)} />
+            <ImportModal show={openImportModal} onClose={() => setOpenImportModal(false)} limits={importLimits} />
 
             <DialogModal
                 show={openProductFormModal}
