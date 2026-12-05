@@ -47,6 +47,7 @@ class UniversalProductController extends Controller
             'allCategory' => $allCategory,
             'filterData' => $request->all(),
             'gstSlabs' => \App\Support\Gst::SLABS,
+            'importLimits' => \App\Http\Controllers\UniversalProductImportController::limits(),
         ]);
     }
 

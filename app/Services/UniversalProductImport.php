@@ -21,8 +21,6 @@ use Illuminate\Validation\ValidationException;
  */
 class UniversalProductImport
 {
-    public const MAX_ROWS = 5000;
-
     public const COLUMNS = ['name', 'salt_composition', 'manufacturer', 'category', 'hsn_code', 'gst_rate', 'drug_schedule', 'description'];
 
     private const SCHEDULES = ['OTC', 'H', 'H1', 'X', 'G'];
@@ -59,49 +57,75 @@ class UniversalProductImport
 
     /**
      * Check every row. Nothing is saved.
+     * The file is read row by row, so large files don't fill memory; only a sample of rows
+     * (errors first) is returned for display, with exact counts for all of them.
      *
-     * @return array{rows: array, summary: array}
+     * @return array{rows: array, summary: array, truncated: bool}
      */
     public function preview(UploadedFile $file): array
     {
-        $raw = $this->read($file);
+        $this->prepareForLargeFile();
+        $ctx = $this->context();
+        $limits = config('imports.universal_products.preview_samples');
 
-        $categories = MedicineCategory::all(['id', 'name']);
-        $rules = HsnGstRate::all();
-        $existing = UniversalProduct::query()->get(['name', 'manufacturer'])
-            ->mapWithKeys(fn ($p) => [self::key($p->name, $p->manufacturer) => true])
-            ->all();
-        $seen = [];
+        $summary = ['total' => 0, 'new' => 0, 'duplicate' => 0, 'error' => 0];
+        $samples = ['error' => [], 'new' => [], 'duplicate' => []];
 
-        $rows = [];
-        foreach ($raw as $line => $values) {
-            $rows[] = $this->checkRow($line, $values, $categories, $rules, $existing, $seen);
-        }
+        $this->eachRow($file, function (int $line, array $values) use (&$ctx, &$summary, &$samples, $limits) {
+            $row = $this->checkRow($line, $values, $ctx['categories'], $ctx['rules'], $ctx['existing'], $ctx['seen']);
+            $summary['total']++;
+            $summary[$row['status']]++;
+            if (count($samples[$row['status']]) < $limits[$row['status']]) {
+                $samples[$row['status']][] = $row;
+            }
+        });
 
-        $summary = ['total' => count($rows), 'new' => 0, 'duplicate' => 0, 'error' => 0];
-        foreach ($rows as $r) {
-            $summary[$r['status']]++;
-        }
+        $rows = array_merge($samples['error'], $samples['new'], $samples['duplicate']);
+        usort($rows, fn ($a, $b) => $a['line'] <=> $b['line']);
 
-        return ['rows' => $rows, 'summary' => $summary];
+        return [
+            'rows' => $rows,
+            'summary' => $summary,
+            'truncated' => count($rows) < $summary['total'],
+        ];
     }
 
     /**
-     * Save the rows that preview() marks "new".
+     * Save the rows that preview() marks "new", in batches.
      *
      * @return array{created: int, duplicate: int, error: int}
      */
     public function import(UploadedFile $file, bool $verified): array
     {
-        $result = $this->preview($file);
-        $new = array_values(array_filter($result['rows'], fn ($r) => $r['status'] === 'new'));
+        $this->prepareForLargeFile();
+        $ctx = $this->context();
+        $slugs = UniversalProduct::query()->whereNotNull('slug')->pluck('slug')->flip()->all();
+        $chunkSize = config('imports.universal_products.chunk');
 
-        DB::transaction(function () use ($new, $verified) {
-            foreach ($new as $r) {
-                $d = $r['data'];
-                UniversalProduct::create([
+        $counts = ['created' => 0, 'duplicate' => 0, 'error' => 0];
+        $buffer = [];
+        $now = now();
+
+        DB::transaction(function () use ($file, $verified, &$ctx, &$slugs, &$counts, &$buffer, $chunkSize, $now) {
+            $flush = function () use (&$buffer) {
+                if ($buffer) {
+                    UniversalProduct::insert($buffer);
+                    $buffer = [];
+                }
+            };
+
+            $this->eachRow($file, function (int $line, array $values) use (&$ctx, &$slugs, &$counts, &$buffer, $flush, $chunkSize, $verified, $now) {
+                $row = $this->checkRow($line, $values, $ctx['categories'], $ctx['rules'], $ctx['existing'], $ctx['seen']);
+                if ($row['status'] !== 'new') {
+                    $counts[$row['status']]++;
+
+                    return;
+                }
+
+                $d = $row['data'];
+                $buffer[] = [
                     'name' => $d['name'],
-                    'slug' => UniversalProduct::uniqueSlug($d['name'], $d['manufacturer']),
+                    'slug' => $this->claimSlug($d['name'], $d['manufacturer'], $slugs),
                     'salt_composition' => $d['salt_composition'],
                     'manufacturer' => $d['manufacturer'],
                     'medicine_category_id' => $d['medicine_category_id'],
@@ -110,15 +134,71 @@ class UniversalProductImport
                     'drug_schedule' => $d['drug_schedule'],
                     'description' => $d['description'],
                     'verified' => $verified,
-                ]);
-            }
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+                $counts['created']++;
+
+                if (count($buffer) >= $chunkSize) {
+                    $flush();
+                }
+            });
+
+            $flush();
         });
 
+        return $counts;
+    }
+
+    /** Lookups shared by every row: categories, HSN rules, and products already in the catalogue. */
+    private function context(): array
+    {
         return [
-            'created' => count($new),
-            'duplicate' => $result['summary']['duplicate'],
-            'error' => $result['summary']['error'],
+            'categories' => MedicineCategory::all(['id', 'name']),
+            'rules' => HsnGstRate::all(),
+            'existing' => UniversalProduct::query()->toBase()->select(['name', 'manufacturer'])->cursor()
+                ->mapWithKeys(fn ($p) => [self::key($p->name, $p->manufacturer) => true])
+                ->all(),
+            'seen' => [],
         ];
+    }
+
+    private function prepareForLargeFile(): void
+    {
+        @set_time_limit(0);
+        if ($this->memoryLimitBytes() < 512 * 1024 * 1024) {
+            @ini_set('memory_limit', '512M');
+        }
+    }
+
+    private function memoryLimitBytes(): int
+    {
+        $v = trim((string) ini_get('memory_limit'));
+        if ($v === '-1') {
+            return PHP_INT_MAX;
+        }
+        $n = (int) $v;
+
+        return match (strtolower(substr($v, -1))) {
+            'g' => $n * 1024 ** 3,
+            'm' => $n * 1024 ** 2,
+            'k' => $n * 1024,
+            default => $n,
+        };
+    }
+
+    /** Unique slug without a query per row: $taken holds every slug in use (as keys). */
+    private function claimSlug(string $name, ?string $manufacturer, array &$taken): string
+    {
+        $base = Str::slug(trim($name.' '.$manufacturer)) ?: 'product';
+        $slug = $base;
+        $n = 2;
+        while (isset($taken[$slug])) {
+            $slug = $base.'-'.$n++;
+        }
+        $taken[$slug] = true;
+
+        return $slug;
     }
 
     /** Same product = same name + manufacturer, ignoring case, spaces and punctuation ("DOLO-650" = "Dolo 650"). */
@@ -130,50 +210,51 @@ class UniversalProductImport
     }
 
     /**
-     * @return array<int, array<string, string>> line number => column => value
+     * Call $onRow(line, [column => value]) for every non-blank row, reading the file as a stream.
      */
-    private function read(UploadedFile $file): array
+    private function eachRow(UploadedFile $file, callable $onRow): void
     {
         $handle = fopen($file->getRealPath(), 'r');
         if (! $handle) {
             throw ValidationException::withMessages(['file' => 'Could not read the file.']);
         }
 
-        $header = fgetcsv($handle);
-        if (! $header) {
-            throw ValidationException::withMessages(['file' => 'The file is empty.']);
-        }
-        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]); // Excel BOM
-
-        $map = $this->mapHeader($header);
-        if (! in_array('name', $map, true)) {
-            throw ValidationException::withMessages(['file' => 'No "name" column found. Download the template to see the expected columns.']);
-        }
-
-        $rows = [];
-        $line = 1;
-        while (($values = fgetcsv($handle)) !== false) {
-            $line++;
-            if (count(array_filter($values, fn ($v) => trim((string) $v) !== '')) === 0) {
-                continue; // blank line
+        try {
+            $header = fgetcsv($handle);
+            if (! $header) {
+                throw ValidationException::withMessages(['file' => 'The file is empty.']);
             }
-            if (count($rows) >= self::MAX_ROWS) {
-                fclose($handle);
-                throw ValidationException::withMessages(['file' => 'Too many rows: split the file into parts of '.self::MAX_ROWS.' or fewer.']);
-            }
-            $row = [];
-            foreach ($map as $i => $column) {
-                $row[$column] = $this->clean($values[$i] ?? '');
-            }
-            $rows[$line] = $row;
-        }
-        fclose($handle);
+            $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]); // Excel BOM
 
-        if (! $rows) {
-            throw ValidationException::withMessages(['file' => 'The file has a header but no rows.']);
-        }
+            $map = $this->mapHeader($header);
+            if (! in_array('name', $map, true)) {
+                throw ValidationException::withMessages(['file' => 'No "name" column found. Download the template to see the expected columns.']);
+            }
 
-        return $rows;
+            $maxRows = config('imports.universal_products.max_rows');
+            $count = 0;
+            $line = 1;
+            while (($values = fgetcsv($handle)) !== false) {
+                $line++;
+                if (count(array_filter($values, fn ($v) => trim((string) $v) !== '')) === 0) {
+                    continue; // blank line
+                }
+                if (++$count > $maxRows) {
+                    throw ValidationException::withMessages(['file' => 'Too many rows: the limit is '.number_format($maxRows).'. Split the file into smaller parts.']);
+                }
+                $row = [];
+                foreach ($map as $i => $column) {
+                    $row[$column] = $this->clean($values[$i] ?? '');
+                }
+                $onRow($line, $row);
+            }
+
+            if ($count === 0) {
+                throw ValidationException::withMessages(['file' => 'The file has a header but no rows.']);
+            }
+        } finally {
+            fclose($handle);
+        }
     }
 
     /** @return array<int, string> column index => our column name (unknown columns are ignored) */
