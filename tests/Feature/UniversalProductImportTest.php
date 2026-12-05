@@ -55,7 +55,7 @@ class UniversalProductImportTest extends TestCase
             ->json();
 
         $byLine = collect($res['rows'])->keyBy('line');
-        $this->assertSame(['total' => 8, 'new' => 2, 'duplicate' => 2, 'error' => 4], $res['summary']);
+        $this->assertSame(['total' => 8, 'new' => 2, 'duplicate' => 2, 'skipped' => 0, 'error' => 4], $res['summary']);
 
         $this->assertSame('new', $byLine[2]['status']);
         $this->assertSame(5.0, (float) $byLine[2]['data']['gst_rate']);
@@ -118,7 +118,7 @@ class UniversalProductImportTest extends TestCase
         $file = fn () => $this->csv(implode("\n", $lines));
 
         $res = $this->actingAs($this->admin)->post(route('universal-products.import.preview'), ['file' => $file()])->json();
-        $this->assertSame(['total' => 3002, 'new' => 3000, 'duplicate' => 1, 'error' => 1], $res['summary']);
+        $this->assertSame(['total' => 3002, 'new' => 3000, 'duplicate' => 1, 'skipped' => 0, 'error' => 1], $res['summary']);
         $this->assertTrue($res['truncated']);
         $this->assertLessThanOrEqual(1 + 200 + 1, count($res['rows']));      // sample only
         $this->assertSame('error', collect($res['rows'])->firstWhere('line', 3003)['status']); // errors always shown
@@ -152,11 +152,80 @@ class UniversalProductImportTest extends TestCase
                 ->has('importLimits.server_mb'));
     }
 
+    /** Header and rows as in the junioralive Indian-Medicine-Dataset (2022 snapshot). */
+    private function datasetCsv(): UploadedFile
+    {
+        return $this->csv(implode("\n", [
+            'product_id,brand_name,composition,dosage_form,pack_label,pack_type,pack_qty,case_qty,manufacturer,system,hsn_code,gst_percent,schedule,mrp_2022_reference,mrp_current,ptr,pts,nppa_ceiling_price,nrces_code,status,source',
+            'SHP000001,A 1 5mg Tablet,Amlodipine (5mg),Tablet,strip of 10 tablets,strip,10,,Patson Laboratories Pvt Ltd,allopathy,,,,12.33,,,,,,Active,junioralive/Indian-Medicine-Dataset (2022 snapshot)',
+            'SHP000002,A 250 Suspension,Paracetamol (250mg),Suspension,bottle of 60 ml Suspension,bottle,60,,Adventure Life Sciences Pvt Ltd,allopathy,,,,28.5,,,,,,Active,junioralive/Indian-Medicine-Dataset (2022 snapshot)',
+            'SHP000003,Zyx Infusion,Something (1g),Infusion,bag of 100 ml,bag,1,,Zyx Pharma,allopathy,,,Schedule H,99,,,,,,Discontinued,x',
+            'SHP000004,Old Brand Tablet,Thing (1mg),Tablet,strip,strip,10,,Old Co,allopathy,30049099,12,,10,,,,,,Active,x',
+        ]));
+    }
+
+    public function test_public_dataset_header_is_recognised_and_options_apply(): void
+    {
+        // Without options: names are found, but no HSN/GST means errors.
+        $plain = $this->actingAs($this->admin)
+            ->post(route('universal-products.import.preview'), ['file' => $this->datasetCsv(), 'skip_discontinued' => false])
+            ->assertOk()->json();
+        $this->assertSame(4, $plain['summary']['total']);
+        $this->assertSame(4, $plain['summary']['error']);
+        $this->assertStringContainsString('set a default HSN', implode(' ', $plain['rows'][0]['errors']));
+
+        // With default HSN + add categories + skip discontinued.
+        $opts = ['default_hsn' => '3004 90 99', 'create_categories' => true, 'skip_discontinued' => true];
+        $res = $this->actingAs($this->admin)
+            ->post(route('universal-products.import.preview'), ['file' => $this->datasetCsv()] + $opts)
+            ->assertOk()->json();
+        $this->assertSame(['total' => 4, 'new' => 2, 'duplicate' => 0, 'skipped' => 1, 'error' => 1], $res['summary']);
+        $rows = collect($res['rows'])->keyBy('line');
+        $this->assertSame('A 1 5mg Tablet', $rows[2]['data']['name']);
+        $this->assertSame('Amlodipine (5mg)', $rows[2]['data']['salt_composition']);
+        $this->assertSame('Patson Laboratories Pvt Ltd', $rows[2]['data']['manufacturer']);
+        $this->assertSame('30049099', $rows[2]['data']['hsn_code']);
+        $this->assertSame(5.0, (float) $rows[2]['data']['gst_rate']);
+        $this->assertSame('Syrup', MedicineCategory::find(2)->name); // "Suspension" isn't a category yet...
+        $this->assertSame(['Suspension'], $res['new_categories']);  // ...so it will be created
+        $this->assertSame('skipped', $rows[4]['status']);            // discontinued
+        $this->assertSame('error', $rows[5]['status']);              // 12% in file
+
+        $this->actingAs($this->admin)->post(route('universal-products.import'), ['file' => $this->datasetCsv()] + $opts)
+            ->assertSessionHas('success', fn ($m) => str_contains($m, '2 products added') && str_contains($m, '1 new categories'));
+        $this->assertSame(2, UniversalProduct::count());
+        $this->assertSame('Suspension', UniversalProduct::where('name', 'A 250 Suspension')->first()->medicineCategory->name);
+        $this->assertSame(0, \App\Models\MedicineCategory::where('name', 'Infusion')->count()); // only from a skipped row
+    }
+
+    public function test_semicolon_tab_utf16_and_title_line_files_are_read(): void
+    {
+        $rows = ["Name;Manufacturer;GST", "Dolo 650;Micro Labs;5"];
+        $res = $this->actingAs($this->admin)->post(route('universal-products.import.preview'), ['file' => $this->csv(implode("\n", $rows))])->json();
+        $this->assertSame(1, $res['summary']['new']);
+
+        $tab = "Medicine List December 2026\n\nItem Name\tMFR\tGST %\nCrocin\tGSK\t5\n";
+        $res = $this->actingAs($this->admin)->post(route('universal-products.import.preview'), ['file' => $this->csv($tab)])->json();
+        $this->assertSame(1, $res['summary']['new']);
+        $this->assertSame(4, $res['rows'][0]['line']);
+
+        $utf16 = "\xFF\xFE".mb_convert_encoding("Product Name\tGST\r\nBenadryl\t5\r\n", 'UTF-16LE', 'UTF-8');
+        $res = $this->actingAs($this->admin)->post(route('universal-products.import.preview'), ['file' => $this->csv($utf16)])->json();
+        $this->assertSame('Benadryl', $res['rows'][0]['data']['name']);
+    }
+
+    public function test_bad_default_hsn_is_rejected(): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson(route('universal-products.import.preview'), ['file' => $this->datasetCsv(), 'default_hsn' => '12'])
+            ->assertStatus(422)->assertJsonValidationErrors('default_hsn');
+    }
+
     public function test_bad_files_are_rejected_clearly(): void
     {
         $this->actingAs($this->admin)
             ->postJson(route('universal-products.import.preview'), ['file' => $this->csv("Medicine Brand,Price\nDolo,30")])
-            ->assertStatus(422)->assertJsonPath('errors.file.0', fn ($m) => str_contains($m, 'No "name" column'));
+            ->assertStatus(422)->assertJsonPath('errors.file.0', fn ($m) => str_contains($m, 'No product name column') && str_contains($m, 'Medicine Brand, Price'));
 
         $this->actingAs($this->admin)
             ->postJson(route('universal-products.import.preview'), ['file' => $this->csv("name,gst_rate\n")])
