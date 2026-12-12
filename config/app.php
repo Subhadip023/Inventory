@@ -68,6 +68,12 @@ return [
     'timezone' => 'UTC',
 
     /*
+    | Timezone the pharmacy operates in. Timestamps are still stored in UTC
+    | ('timezone' above); this decides what "today" means for expiry checks.
+    */
+    'business_timezone' => env('BUSINESS_TIMEZONE', 'Asia/Kolkata'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

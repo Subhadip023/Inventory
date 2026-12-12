@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BatchController;
 use App\Http\Controllers\CountryStateCityController;
+use App\Http\Controllers\ExpiryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\OrderController;
@@ -56,6 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('store')->group(function () {
         Route::resource('products', ProductController::class)->except(['show']);
         Route::resource('batches', BatchController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('expiry', [ExpiryController::class, 'index'])->name('expiry.index');
     });
 
     Route::prefix('user')->group(function () {

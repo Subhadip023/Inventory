@@ -4,13 +4,15 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use App\Models\Batch;
 use App\Models\Shop;
+use App\Services\ExpiryReportService;
 class StoreDashboardController extends Controller
 {
     /**
      * Handle the incoming request.
      */
-    public function __invoke(Request $request)
+    public function __invoke(Request $request, ExpiryReportService $expiry)
     {
         $curent_shop_id=session()->get('current_shop');
         if(empty($curent_shop_id) || !$request->user()->belongsToShop((int) $curent_shop_id)){
@@ -18,8 +20,20 @@ class StoreDashboardController extends Controller
             return redirect()->route('home');
         }
         $curent_shop = Shop::findOrFail($curent_shop_id);
+        $shopId = (int) $curent_shop->id;
+        $summary = $expiry->summary($shopId);
+
         return Inertia::render('Shop/DashBoard', [
             'curent_shop' => $curent_shop,
+            'expiry' => [
+                'summary' => $summary,
+                'missing' => $expiry->missingExpiryCount($shopId),
+                // Expired and next-30-days batches, soonest first.
+                'soonest' => $expiry->batches($shopId, null, null, 10)
+                    ->filter(fn ($b) => $b['days_left'] <= Batch::EXPIRY_BUCKETS['30'][1])
+                    ->take(10)
+                    ->values(),
+            ],
         ]);
     }
 }

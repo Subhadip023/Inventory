@@ -12,6 +12,9 @@ import FormInput from '@/Components/Form/FormInput';
 import CancelButton from '@/Components/Buttons/CancelButton';
 import SaveButton from '@/Components/Buttons/SaveButton';
 import Modal from '@/Components/Modal/Modal';
+import ExpiryBadge from '@/Components/UI/ExpiryBadge';
+import { daysUntil } from '@/utils/expiry';
+import { formatDate } from '@/utils/formatCurrency';
 
 function Index({ batches = [], products = [], filters = {} }) {
     const [openBatchModal, setOpenBatchModal] = useState(false);
@@ -263,7 +266,8 @@ function Index({ batches = [], products = [], filters = {} }) {
                                         </div>
                                     </TableCell>
                                     <TableCell className="py-3 text-xs font-mono">
-                                        {b.expiry_date ? new Date(b.expiry_date).toLocaleDateString() : 'N/A'}
+                                        <div>{formatDate(b.expiry_date)}</div>
+                                        {b.quantity > 0 && <div className="mt-1"><ExpiryBadge daysLeft={daysUntil(b.expiry_date)} /></div>}
                                     </TableCell>
                                     <TableCell className="py-3 font-bold font-mono">
                                         <span className={b.quantity > 10 ? 'text-green-600' : b.quantity > 0 ? 'text-amber-600' : 'text-red-600'}>

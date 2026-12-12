@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\ExpiryReportService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use App\Models\UserStatus;
@@ -44,6 +45,16 @@ class HandleInertiaRequests extends Middleware
                 
             ],
             'current_shop'=>session()->get('current_shop') ?? null,
+            // Expired + expiring-within-30-days batch count for the store sidebar.
+            'expiry_alert_count' => function () use ($request) {
+                $shopId = (int) session()->get('current_shop');
+                $user = $request->user();
+                if (!$shopId || !$user || !$user->belongsToShop($shopId)) {
+                    return null;
+                }
+
+                return app(ExpiryReportService::class)->attentionCount($shopId);
+            },
             'theme_mode'=>session()->get('theme_mode') ?? 'light',
             // Rarely changes; don't query it on every request.
             'user_status'=>fn () => Cache::remember('user_statuses', 600, fn () => UserStatus::all()),

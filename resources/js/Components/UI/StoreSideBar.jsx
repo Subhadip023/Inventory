@@ -3,12 +3,13 @@ import { Sidebar, SidebarCollapse, SidebarItem, SidebarItemGroup, SidebarItems }
 import {
     HiArrowSmRight,
     HiChartPie,
+    HiClock,
     HiOutlineMinusSm,
     HiOutlinePlusSm,
     HiShoppingBag,
     HiUser,
 } from "react-icons/hi";
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { twMerge } from "tailwind-merge";
 import { IoSettingsSharp } from "react-icons/io5";
 
@@ -19,6 +20,8 @@ const customSidebarTheme = {
 };
 
 const StoreSideBar = ({ classNames = '', signOut }) => {
+    const expiryAlerts = usePage().props.expiry_alert_count || 0;
+
     return (
         <section className={`h-full ${classNames}`}>
             <Sidebar aria-label="Store Sidebar Navigation" theme={customSidebarTheme} className="h-full w-full">
@@ -59,6 +62,18 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                                 Orders
                             </SidebarItem>
                         </SidebarCollapse>
+
+                        <SidebarItem
+                            as={Link}
+                            href={route('expiry.index')}
+                            active={route().current('expiry.index')}
+                            icon={HiClock}
+                            label={expiryAlerts > 0 ? String(expiryAlerts) : undefined}
+                            labelColor="red"
+                            title={expiryAlerts > 0 ? `${expiryAlerts} batch(es) expired or expiring within 30 days` : undefined}
+                        >
+                            Expiry Alerts
+                        </SidebarItem>
 
                         <SidebarItem as={Link} href={route('users.index')} active={route().current('users.index')} icon={HiUser}>
                             Users
