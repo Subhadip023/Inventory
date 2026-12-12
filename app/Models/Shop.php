@@ -44,6 +44,15 @@ class Shop extends Model
         return (int) $this->type === self::TYPE_RETAIL;
     }
 
+    /**
+     * Retail shops sell at GST-inclusive prices (MRP-style); wholesale shops
+     * quote GST-exclusive rates and add GST on top.
+     */
+    public function pricesIncludeTax(): bool
+    {
+        return !$this->isWholesale();
+    }
+
     public function isWholesale(): bool
     {
         return (int) $this->type === self::TYPE_WHOLESALE;

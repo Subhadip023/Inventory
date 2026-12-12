@@ -1,234 +1,308 @@
-"use client";
-import React, { useState } from "react";
-import DashboardLayout from "@/Layouts/DashboardLayout";
-import Select from "react-select";
-import { TextInput, Button } from "flowbite-react";
-import { useForm } from "@inertiajs/react";
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useForm } from '@inertiajs/react';
+import Select from 'react-select';
+import { Button, TextInput } from 'flowbite-react';
+import { HiPlus, HiTrash } from 'react-icons/hi';
+import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
-const Create = ({ products, customers }) => {
-  // order items
-  // const [items, setItems] = useState([{ product: null, quantity: 1 }]);
-  const [tax, setTax] = useState(12);
-  const orderForm = useForm({
-    customer_id: null,
-    tax: tax,
-    items: [{ product: null, quantity: 1 }],
-    discount: 0,
-  });
+import FormSelect from '@/Components/Form/FormSelect';
+import { allocate, billTotals, lineAmounts, round2 } from '@/utils/billing';
+import { formatCurrency } from '@/utils/formatCurrency';
 
-  const handleKeyDown = (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault(); //pr event accidental form submit if inside <form>
-    handleAddItem();        // call your button logic
-  }
-};
+const emptyRow = () => ({ productId: null, quantity: 1 });
 
+const expiryShort = (date) => (date ? `${date.slice(5, 7)}/${date.slice(2, 4)}` : 'no exp');
 
+const SummaryRow = ({ label, value, strong = false, tone = '' }) => (
+    <div className={`flex justify-between py-1 ${strong ? 'text-lg font-bold border-t border-slate-300 dark:border-slate-600 mt-1 pt-2' : 'text-sm'} ${tone}`}>
+        <span>{label}</span>
+        <span className="font-mono">{value}</span>
+    </div>
+);
 
-  // original product options (don't mutate)  
-  const coustomerOptions = [
-    { label: "Guest", value: null },
+const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
+    const [rows, setRows] = useState([emptyRow()]);
+    const [customerId, setCustomerId] = useState(null);
+    const [discount, setDiscount] = useState('0');
+    const [paid, setPaid] = useState('');
+    const [paidTouched, setPaidTouched] = useState(false);
+    const [mode, setMode] = useState('cash');
+    const [reference, setReference] = useState('');
 
-    ...customers.map((customer) => ({
-      label: customer.name,
-      value: customer.id,
-    })),
-  ];
+    const form = useForm({});
 
+    const productById = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
+    const customer = customers.find((c) => c.id === customerId) || null;
+    const discountPct = Math.min(90, Math.max(0, Number(discount) || 0));
 
-  const productOptions = products.map((product) => ({
-    label: product.name,
-    value: product.id,
-    price: product.price,
-    stock: product.quantity,
-  }));
+    // Price every row the way the server will: FEFO batches, each at its own rate.
+    const priced = rows.map((row) => {
+        const product = productById[row.productId];
+        if (!product) return { row, product: null, parts: [], lines: [], shortBy: 0, missingPrice: false };
+        const qty = Math.max(0, Math.floor(Number(row.quantity) || 0));
+        const { parts, shortBy } = allocate(product.batches, qty);
+        const missingPrice = parts.some((p) => p.batch.rate === null);
+        const lines = missingPrice
+            ? []
+            : parts.map((p) => lineAmounts(p.batch.rate, p.quantity, product.gst_rate, discountPct, pricesIncludeTax));
+        return { row, product, parts, lines, shortBy, missingPrice, qty };
+    });
 
-  // handle product change
-  const handleProductChange = (index, selectedProduct) => {
-    const newItems = [...orderForm.data.items];
-    newItems[index].product = selectedProduct;
-    orderForm.setData('items',newItems);
-  };
+    const totals = billTotals(priced.flatMap((p) => p.lines));
+    const paidAmount = paidTouched ? round2(Number(paid) || 0) : totals.net;
+    const due = round2(totals.net - paidAmount);
 
-  // handle quantity change
-  const handleQuantityChange = (index, value) => {
-    const newItems = [...orderForm.data.items];
-    newItems[index].quantity = Number(value);
-    orderForm.setData('items',newItems);
-  };
+    // Keep "paid" following the total until the cashier edits it.
+    useEffect(() => {
+        if (!paidTouched) setPaid(totals.net ? totals.net.toFixed(2) : '');
+    }, [totals.net, paidTouched]);
 
-  // add a new row
-  const handleAddItem = () => {
-    orderForm.setData("items", ([...orderForm.data.items, { product: null, quantity: 1 }]));
-  };
+    const problems = [];
+    priced.forEach(({ product, shortBy, missingPrice }) => {
+        if (product && shortBy > 0) problems.push(`${product.name}: only ${product.batches.reduce((s, b) => s + b.quantity, 0)} in stock.`);
+        if (product && missingPrice) problems.push(`${product.name}: a batch has no selling price or MRP.`);
+    });
+    if (paidAmount > totals.net) problems.push('Paid amount is more than the bill total.');
+    if (!customer && due > 0) problems.push('Select a customer to bill on credit. Guest bills must be paid in full.');
+    const filledRows = priced.filter((p) => p.product && p.qty > 0);
+    const canSave = filledRows.length > 0 && problems.length === 0 && !form.processing;
 
-  // remove a row
-  const handleRemoveItem = (index) => {
-    orderForm.setData("items", (orderForm.data.items.filter((_, i) => i !== index)));
-  };
+    const newBalance = customer ? round2(customer.balance + due) : 0;
+    const overCredit = customer && customer.credit_limit > 0 && due > 0 && newBalance > customer.credit_limit;
 
-  // compute grand total
-  const grandTotal = orderForm.data.items.reduce(
-    (sum, item) => sum + (item.product?.price || 0) * item.quantity,
-    0
-  );
+    const setRow = (index, patch) => setRows((rs) => rs.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+    const addRow = () => setRows((rs) => [...rs, emptyRow()]);
+    const removeRow = (index) => setRows((rs) => (rs.length === 1 ? [emptyRow()] : rs.filter((_, i) => i !== index)));
 
-  // filter out already selected products
-  const getAvailableOptions = (index) => {
-    const selectedValues = orderForm.data.items
-      .map((item) => item.product?.value)
-      .filter(Boolean);
-    return productOptions.filter(
-      (p) => !selectedValues.includes(p.value) || p.value === orderForm.data.items[index].product?.value
+    const usedIds = rows.map((r) => r.productId).filter(Boolean);
+    const optionsFor = (row) =>
+        products
+            .filter((p) => !usedIds.includes(p.id) || p.id === row.productId)
+            .map((p) => ({
+                value: p.id,
+                label: `${p.name}${p.manufacturer ? ` · ${p.manufacturer}` : ''}`,
+                stock: p.batches.reduce((s, b) => s + b.quantity, 0),
+            }));
+
+    const customerOptions = [
+        { value: null, label: 'Guest (cash sale)' },
+        ...customers.map((c) => ({ value: c.id, label: c.phone ? `${c.name} · ${c.phone}` : c.name })),
+    ];
+
+    const save = () => {
+        form.transform(() => ({
+            customer_id: customerId,
+            items: filledRows.map(({ row, qty }) => ({ product: { value: row.productId }, quantity: qty })),
+            discount: discountPct,
+            paid_amount: paidAmount,
+            payment_mode: mode,
+            payment_reference: reference || null,
+        }));
+        form.post(route('orders.store'), { preserveScroll: true });
+    };
+
+    return (
+        <DashboardLayout head="New Bill">
+            <CardContainer className="w-full">
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-4 mb-6">
+                    <div>
+                        <h1 className="text-3xl font-bold text-mainColor">New Bill</h1>
+                        <div className="text-sm text-slate-500 dark:text-slate-400">
+                            {shopType} shop · prices {pricesIncludeTax ? 'include GST' : 'exclude GST (GST added on top)'} · stock is taken from the earliest-expiring batch first
+                        </div>
+                    </div>
+                    <Link href={route('orders.index')} className="text-sm text-blue-600 hover:underline">Back to orders</Link>
+                </div>
+
+                {/* Customer */}
+                <div className="mb-6 max-w-md">
+                    <label className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Customer</label>
+                    <Select
+                        options={customerOptions}
+                        value={customerOptions.find((o) => o.value === customerId)}
+                        onChange={(o) => setCustomerId(o.value)}
+                        placeholder="Search customer..."
+                        classNamePrefix="react-select"
+                    />
+                    {customer && (
+                        <div className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                            Current balance:{' '}
+                            <span className={customer.balance > 0 ? 'font-semibold text-red-600' : 'font-semibold text-green-600'}>
+                                {formatCurrency(Math.abs(customer.balance))} {customer.balance > 0 ? 'due' : customer.balance < 0 ? 'advance' : ''}
+                            </span>
+                            {customer.credit_limit > 0 && <> · Credit limit {formatCurrency(customer.credit_limit)}</>}
+                        </div>
+                    )}
+                    {products.length === 0 && (
+                        <div className="mt-3 text-sm text-amber-700">
+                            No sellable stock. <Link href={route('batches.index')} className="underline">Add stock batches</Link> first.
+                        </div>
+                    )}
+                </div>
+
+                {/* Items */}
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                        <thead>
+                            <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs uppercase text-slate-500 dark:text-slate-400">
+                                <th className="py-2 pr-2 w-[34%]">Product</th>
+                                <th className="py-2 px-2 w-24">Qty</th>
+                                <th className="py-2 px-2">Batch · Exp · Rate</th>
+                                <th className="py-2 px-2 text-right">GST</th>
+                                <th className="py-2 px-2 text-right">Amount</th>
+                                <th className="py-2 pl-2 w-10" />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {priced.map(({ row, product, parts, lines, shortBy }, index) => {
+                                const stock = product ? product.batches.reduce((s, b) => s + b.quantity, 0) : 0;
+                                const amount = lines.reduce((s, l) => s + l.total, 0);
+                                return (
+                                    <tr key={index} className="border-b border-slate-100 dark:border-slate-700 align-top">
+                                        <td className="py-2 pr-2">
+                                            <Select
+                                                options={optionsFor(row)}
+                                                value={optionsFor(row).find((o) => o.value === row.productId) || null}
+                                                onChange={(o) => setRow(index, { productId: o.value })}
+                                                formatOptionLabel={(o, { context }) =>
+                                                    context === 'menu' ? (
+                                                        <div className="flex justify-between gap-2">
+                                                            <span>{o.label}</span>
+                                                            <span className="text-xs text-slate-500">{o.stock} in stock</span>
+                                                        </div>
+                                                    ) : (
+                                                        o.label
+                                                    )
+                                                }
+                                                placeholder="Search product..."
+                                                classNamePrefix="react-select"
+                                                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                                                styles={{ menuPortal: (base) => ({ ...base, zIndex: 50 }) }}
+                                            />
+                                        </td>
+                                        <td className="py-2 px-2">
+                                            <TextInput
+                                                type="number"
+                                                min={1}
+                                                max={stock || undefined}
+                                                value={row.quantity}
+                                                color={shortBy > 0 ? 'failure' : 'gray'}
+                                                onChange={(e) => setRow(index, { quantity: e.target.value })}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') {
+                                                        e.preventDefault();
+                                                        addRow();
+                                                    }
+                                                }}
+                                            />
+                                            {product && <div className={`mt-1 text-xs ${shortBy > 0 ? 'text-red-600' : 'text-slate-500'}`}>of {stock}</div>}
+                                        </td>
+                                        <td className="py-2 px-2 font-mono text-xs leading-6">
+                                            {parts.length === 0 && <span className="text-slate-400">—</span>}
+                                            {parts.map(({ batch, quantity }) => (
+                                                <div key={batch.id}>
+                                                    {batch.batch_no} · {expiryShort(batch.expiry_date)} · {quantity} ×{' '}
+                                                    {batch.rate === null ? <span className="text-red-600">no price</span> : formatCurrency(batch.rate)}
+                                                </div>
+                                            ))}
+                                        </td>
+                                        <td className="py-2 px-2 text-right font-mono text-xs leading-6">{product ? `${product.gst_rate}%` : ''}</td>
+                                        <td className="py-2 px-2 text-right font-mono font-semibold leading-6">{lines.length ? formatCurrency(amount) : ''}</td>
+                                        <td className="py-2 pl-2">
+                                            <button type="button" onClick={() => removeRow(index)} title="Remove line" className="mt-2 text-slate-400 hover:text-red-600">
+                                                <HiTrash className="h-5 w-5" />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+
+                {usedIds.length < products.length && (
+                    <Button color="light" size="sm" className="mt-3" onClick={addRow}>
+                        <HiPlus className="mr-1 h-4 w-4" /> Add product
+                    </Button>
+                )}
+
+                {/* Totals & payment */}
+                <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Bill discount (%)</label>
+                                <TextInput type="number" min={0} max={90} value={discount} onChange={(e) => setDiscount(e.target.value)} />
+                            </div>
+                            <div>
+                                <label className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Amount paid now (₹)</label>
+                                <TextInput
+                                    type="number"
+                                    min={0}
+                                    value={paid}
+                                    onChange={(e) => {
+                                        setPaidTouched(true);
+                                        setPaid(e.target.value);
+                                    }}
+                                />
+                                {paidTouched && (
+                                    <button type="button" className="mt-1 text-xs text-blue-600 hover:underline" onClick={() => setPaidTouched(false)}>
+                                        Pay full amount
+                                    </button>
+                                )}
+                            </div>
+                            <FormSelect
+                                id="payment_mode"
+                                label="Payment mode"
+                                options={[{ id: 'cash', name: 'Cash' }, { id: 'online', name: 'Online / UPI' }]}
+                                value={mode}
+                                onChange={(e) => setMode(e.target.value)}
+                            />
+                            <div className="my-2">
+                                <label className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Reference (optional)</label>
+                                <TextInput value={reference} placeholder="UPI / txn ID" onChange={(e) => setReference(e.target.value)} />
+                            </div>
+                        </div>
+
+                        {problems.length > 0 && (
+                            <ul className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300 list-disc list-inside">
+                                {problems.map((p) => <li key={p}>{p}</li>)}
+                            </ul>
+                        )}
+                        {overCredit && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                                This bill takes {customer.name} to {formatCurrency(newBalance)}, over their credit limit of {formatCurrency(customer.credit_limit)}.
+                            </div>
+                        )}
+                        {Object.values(form.errors).length > 0 && (
+                            <ul className="text-sm text-red-600 list-disc list-inside">
+                                {Object.values(form.errors).map((e) => <li key={e}>{e}</li>)}
+                            </ul>
+                        )}
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 text-slate-800 dark:text-slate-100">
+                        <SummaryRow label="Sub total" value={formatCurrency(totals.subTotal)} />
+                        {totals.discount > 0 && <SummaryRow label={`Discount (${discountPct}%)`} value={`− ${formatCurrency(totals.discount)}`} />}
+                        <SummaryRow label="Taxable value" value={formatCurrency(totals.taxable)} tone="text-slate-500 dark:text-slate-400" />
+                        <SummaryRow
+                            label={pricesIncludeTax ? 'GST (included)' : 'GST'}
+                            value={formatCurrency(totals.tax)}
+                            tone="text-slate-500 dark:text-slate-400"
+                        />
+                        {totals.roundOff !== 0 && <SummaryRow label="Round off" value={formatCurrency(totals.roundOff)} />}
+                        <SummaryRow label="Net total" value={formatCurrency(totals.net)} strong />
+                        <SummaryRow label="Paid now" value={formatCurrency(paidAmount)} tone="text-green-600" />
+                        {due > 0 && <SummaryRow label="Due (added to customer balance)" value={formatCurrency(due)} tone="text-red-600 font-semibold" />}
+
+                        <Button color="green" className="mt-4 w-full" size="lg" disabled={!canSave} onClick={save}>
+                            {form.processing ? 'Saving…' : `Save bill · ${formatCurrency(totals.net)}`}
+                        </Button>
+                    </div>
+                </div>
+            </CardContainer>
+        </DashboardLayout>
     );
-  };
-
-
-  const saveOrder = () => {
-    // console.log(orderForm.data);
-    orderForm.post(route("orders.store"));
-  };
-
-  return (
-    <DashboardLayout head={"Dashboard | Create Order"}>
-      <div className="flex items-center justify-between ">
-        <h2 className="text-2xl font-semibold my-4 mx-10">Create Order</h2>
-
-      </div>
-        <CardContainer>
-      <div className="flex items-center justify-between ">
-        <div className="mx-10 my-6 w-72">Customer <Select 
-            value={coustomerOptions.find(opt => opt.value === orderForm.data.customer_id) || null}
-            placeholder="Search & select customer..." 
-        options={coustomerOptions} onChange={(c) => orderForm.setData("customer_id", c.value)} /> </div>
-        <div className=" font-semibold text-lg">
-          Total Amount: {((grandTotal + (grandTotal * tax) / 100) - (grandTotal * orderForm.data.discount)/100).toFixed(2)} Rs
-        </div>
-      </div>
-    
- <div className="mx-10 my-6 space-y-6">
-        {orderForm.data.items.map((item, index) => {
-          const rate = item.product?.price || 0;
-          const total = rate * item.quantity;
-
-          return (
-            <div
-              key={index}
-              className="flex flex-wrap items-end gap-6 border-b pb-4"
-            >
-              {/* Product Select */}
-              <div className="w-80">
-                <label className="block mb-2 text-sm font-medium text-gray-900">
-                  Select Product
-                </label>
-                <Select
-                  options={getAvailableOptions(index)}
-                  value={item.product}
-                  onChange={(p) => handleProductChange(index, p)}
-                  placeholder="Search & select product..."
-                  className="text-sm"
-                  classNamePrefix="react-select"
-                />
-              </div>
-
-              {/* Quantity */}
-              <div className="w-32">
-                <label className="block mb-2 text-sm font-medium text-gray-900">
-                  Quantity (max {item.product?.stock || 0})
-                </label>
-                <TextInput
-                  type="number"
-                  value={item.quantity}
-                  min="1"
-                  onKeyDown={handleKeyDown}
-                  max={item.product?.stock || 0}
-                  onChange={(e) =>
-                    handleQuantityChange(index, e.target.value)
-                  }
-                />
-              </div>
-
-              {/* Rate */}
-              <div className="w-32">
-                <label className="block mb-2 text-sm font-medium text-gray-900">
-                  Rate
-                </label>
-                <p className="py-2">{rate}</p>
-              </div>
-
-              {/* Total */}
-              <div className="w-32">
-                <label className="block mb-2 text-sm font-medium text-gray-900">
-                  Total
-                </label>
-                <p className="py-2">{total}</p>
-              </div>
-
-              {/* Remove */}
-              {orderForm.data.items.length > 1 && (
-                <Button
-                  color="failure"
-                  size="xs"
-                  onClick={() => handleRemoveItem(index)}
-                >
-                  Remove
-                </Button>
-              )}
-
-            </div>
-          );
-        })}
-
-        <div className="flex items-center justify-start gap-x-5"> {/* Add Product */}
-          {getAvailableOptions(0).length > 1 && <Button color="blue" onClick={handleAddItem}>
-            + Add Product
-          </Button>}
-          {grandTotal > 0 && <Button onClick={saveOrder} color="green">Save
-          </Button>}</div>
-
-
-
-        <div className="flex items-center justify-start gap-x-3">
-          <div className="w-16">
-          <label className="block mb-2 text-sm font-medium text-gray-900">
-            Tax (%)
-          </label>
-          <TextInput
-            type="number"
-            value={tax}
-
-            onChange={(e) =>
-              setTax(e.target.value)
-            }
-          />
-          </div>
-
-          <div className="w-32">
-          <label className="block mb-2 text-sm font-medium text-gray-900">
-            discount (%)
-          </label>
-          <TextInput
-            type="number"
-            value={orderForm.data.discount}
-            min={0}
-            max={90}
-            onChange={(e) =>
-              orderForm.setData("discount", e.target.value)
-            }
-          />
-          </div>
-
-
-
-        </div>
-
-
-
-      </div>
-      </CardContainer>
-     
-    </DashboardLayout>
-  );
 };
 
 export default Create;

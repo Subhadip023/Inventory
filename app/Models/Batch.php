@@ -41,6 +41,20 @@ class Batch extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /**
+     * Price this batch is billed at: its selling price, else its MRP, else the
+     * product's price. Null when none is set.
+     */
+    public function billingRate(?Product $product = null): ?float
+    {
+        foreach ([$this->selling_price, $this->mrp, ($product ?? $this->product)?->price] as $price) {
+            if ($price !== null && (float) $price > 0) {
+                return round((float) $price, 2);
+            }
+        }
+
+        return null;
+    }
 
     /**
      * Expiry buckets used by alerts, the dashboard and the expiry report.

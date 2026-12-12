@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BatchController;
 use App\Http\Controllers\CountryStateCityController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\ExpiryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IssueReportController;
@@ -42,6 +43,11 @@ Route::middleware('auth')->group(function () {
 
     // Orders are created and deleted; there is no edit screen.
     Route::resource('orders', OrderController::class)->except(['edit', 'update']);
+    Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
+
+    // Customers of the active shop, with purchase/payment history.
+    Route::resource('customers', CustomerController::class)->except(['create', 'edit']);
+    Route::post('customers/{customer}/payments', [CustomerController::class, 'storePayment'])->name('customers.payments.store');
 
     Route::resource('users', UserController::class)->except(['create', 'show']);
     Route::post('users-add-profile', [UserController::class, 'addProfile'])->name('user.profile.add');

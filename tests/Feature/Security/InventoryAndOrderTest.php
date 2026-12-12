@@ -125,19 +125,24 @@ class InventoryAndOrderTest extends TestCase
         $this->assertSame(0, Order::count());
     }
 
-    public function test_tax_and_overpayment_are_bounded(): void
+    public function test_discount_and_overpayment_are_bounded_and_tax_is_not_client_controlled(): void
     {
         $product = $this->productWithStock(10, 10);
         $item = [['product' => ['value' => $product->id], 'quantity' => 1]];
 
-        $this->actingInShop()->post('/orders', ['items' => $item, 'tax' => 5000, 'discount' => 0])
-            ->assertSessionHasErrors('tax');
+        $this->actingInShop()->post('/orders', ['items' => $item, 'discount' => 95])
+            ->assertSessionHasErrors('discount');
 
-        $this->actingInShop()->post('/orders', ['items' => $item, 'tax' => 0, 'discount' => 0, 'paid_amount' => 999])
+        $this->actingInShop()->post('/orders', ['items' => $item, 'discount' => 0, 'paid_amount' => 999])
             ->assertSessionHas('error');
 
         $this->assertSame(0, Order::count());
         $this->assertSame(10, $product->fresh()->quantity);
+
+        // A client-sent tax rate is ignored; GST comes from the catalogue (none here).
+        $this->actingInShop()->post('/orders', ['items' => $item, 'tax' => 5000, 'discount' => 0])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('10.00', Order::firstOrFail()->net_amount);
     }
 
     public function test_deleting_order_restores_stock_and_removes_ledger(): void

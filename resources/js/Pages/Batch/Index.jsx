@@ -30,6 +30,7 @@ function Index({ batches = [], products = [], filters = {} }) {
         quantity: 0,
         purchase_price: '',
         mrp: '',
+        selling_price: '',
     });
 
     const productOptions = [
@@ -82,6 +83,7 @@ function Index({ batches = [], products = [], filters = {} }) {
             quantity: 0,
             purchase_price: '',
             mrp: '',
+            selling_price: '',
         });
         setOpenBatchModal(true);
     };
@@ -96,6 +98,7 @@ function Index({ batches = [], products = [], filters = {} }) {
             quantity: b.quantity,
             purchase_price: b.purchase_price || '',
             mrp: b.mrp || '',
+            selling_price: b.selling_price || '',
         });
         setOpenBatchModal(true);
     };
@@ -188,15 +191,27 @@ function Index({ batches = [], products = [], filters = {} }) {
                             />
                         </div>
 
-                        <div className="col-span-2 md:col-span-1">
+                        <div>
                             <FormInput
                                 id='mrp'
-                                label='M.R.P. (Selling Price)'
+                                label='M.R.P.'
                                 type='number'
                                 placeholder='0.00'
                                 value={batchForm.data.mrp}
                                 onChange={(e) => batchForm.setData('mrp', e.target.value)}
                                 error={batchForm.errors.mrp}
+                            />
+                        </div>
+
+                        <div>
+                            <FormInput
+                                id='selling_price'
+                                label='Selling Price (blank = MRP)'
+                                type='number'
+                                placeholder='Billed at this rate'
+                                value={batchForm.data.selling_price}
+                                onChange={(e) => batchForm.setData('selling_price', e.target.value)}
+                                error={batchForm.errors.selling_price}
                             />
                         </div>
                     </div>
@@ -243,6 +258,7 @@ function Index({ batches = [], products = [], filters = {} }) {
                                 <TableHeadCell>Quantity</TableHeadCell>
                                 <TableHeadCell>Purchase Price</TableHeadCell>
                                 <TableHeadCell>M.R.P.</TableHeadCell>
+                                <TableHeadCell>Selling Price</TableHeadCell>
                                 <TableHeadCell>
                                     <span className="sr-only">Actions</span>
                                 </TableHeadCell>
@@ -279,6 +295,9 @@ function Index({ batches = [], products = [], filters = {} }) {
                                     </TableCell>
                                     <TableCell className="py-3 font-semibold font-mono text-slate-800 dark:text-white">
                                         {b.mrp ? `₹${parseFloat(b.mrp).toFixed(2)}` : 'N/A'}
+                                    </TableCell>
+                                    <TableCell className="py-3 font-mono text-slate-800 dark:text-white">
+                                        {b.selling_price ? `₹${parseFloat(b.selling_price).toFixed(2)}` : <span className="text-xs text-slate-400">= MRP</span>}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap py-3 space-x-2">
                                         <button onClick={() => openEdit(b)} title="Edit Batch">

@@ -209,6 +209,24 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
                                     onChange={(e) => createForm.setData('pan_number', e.target.value)}
                                     error={createForm.errors.pan_number}
                                 />
+                                <FormInput
+                                    id="registration_number"
+                                    label="Drug Licence No."
+                                    type="text"
+                                    placeholder="e.g. WB/KOL/20B-12345, 21B-12346"
+                                    value={createForm.data.registration_number}
+                                    onChange={(e) => createForm.setData('registration_number', e.target.value)}
+                                    error={createForm.errors.registration_number}
+                                />
+                                <FormInput
+                                    id="reg_upi_id"
+                                    label="UPI ID (printed on invoices)"
+                                    type="text"
+                                    placeholder="e.g. shopname@okaxis"
+                                    value={createForm.data.reg_upi_id}
+                                    onChange={(e) => createForm.setData('reg_upi_id', e.target.value)}
+                                    error={createForm.errors.reg_upi_id}
+                                />
                             </div>
                         </div>
 

@@ -5,10 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Batch;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Shop;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\CustomerLedger;
 use App\Http\Requests\StoreOrderRequest;
+use App\Repositories\CityRepository;
+use App\Repositories\StateRepository;
+use App\Services\BillCalculator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -26,7 +30,7 @@ class OrderController extends Controller
 
     /**
      * Take $quantity units of a product from its batches, earliest expiry first
-     * (FEFO), skipping expired stock. Returns [[batch_id, qty], ...].
+     * (FEFO), skipping expired stock. Returns [[Batch, qty], ...].
      *
      * @throws \RuntimeException when there is not enough sellable stock
      */
@@ -34,10 +38,8 @@ class OrderController extends Controller
     {
         $batches = Batch::where('product_id', $product->id)
             ->where('shop_id', $product->shop_id)
-            ->where('quantity', '>', 0)
-            ->where(function ($q) {
-                $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', now()->toDateString());
-            })
+            ->inStock()
+            ->notExpired()
             ->orderByRaw('expiry_date IS NULL, expiry_date ASC')
             ->lockForUpdate()
             ->get();
@@ -55,7 +57,7 @@ class OrderController extends Controller
             }
             $take = min($remaining, $batch->quantity);
             $batch->decrement('quantity', $take);
-            $allocations[] = [$batch->id, $take];
+            $allocations[] = [$batch, $take];
             $remaining -= $take;
         }
 
@@ -88,17 +90,52 @@ class OrderController extends Controller
 
         $currentShopId = $this->getCurrentShopId();
 
-        // Scope products strictly to the current store
-        $products = Product::with(['universal_product', 'batches'])
-            ->where('shop_id', $currentShopId)
-            ->get();
+        $shop = Shop::findOrFail($currentShopId);
 
-        // Scope customers strictly to the current store
-        $customers = Customer::where('shop_id', $currentShopId)->get();
+        // Only stock that can be sold: in stock, not expired, earliest expiry
+        // first (the same order allocateStock() uses), with each batch's price.
+        $products = Product::with([
+                'universalProduct',
+                'batches' => fn ($q) => $q->inStock()->notExpired()->orderByRaw('expiry_date IS NULL, expiry_date ASC')->orderBy('id'),
+            ])
+            ->where('shop_id', $currentShopId)
+            ->where('is_active', true)
+            ->get()
+            ->filter(fn (Product $p) => $p->batches->isNotEmpty())
+            ->map(fn (Product $p) => [
+                'id' => $p->id,
+                'name' => optional($p->universalProduct)->name ?? ('Product #'.$p->id),
+                'manufacturer' => optional($p->universalProduct)->manufacturer,
+                'gst_rate' => (float) (optional($p->universalProduct)->gst_rate ?? 0),
+                'batches' => $p->batches->map(fn ($b) => [
+                    'id' => $b->id,
+                    'batch_no' => $b->batch_no,
+                    'expiry_date' => $b->expiry_date?->toDateString(),
+                    'quantity' => $b->quantity,
+                    'rate' => $b->billingRate($p),
+                    'mrp' => $b->mrp !== null ? (float) $b->mrp : null,
+                ])->values(),
+            ])
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+
+        $customers = Customer::forShop($currentShopId)
+            ->withSum('ledgerEntries', 'amount')
+            ->orderBy('name')
+            ->get(['id', 'name', 'phone', 'credit_limit'])
+            ->map(fn (Customer $c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'phone' => $c->phone,
+                'credit_limit' => (float) $c->credit_limit,
+                'balance' => $c->current_balance,
+            ]);
 
         return Inertia::render('Orders/Create', [
             'products' => $products,
-            'customers' => $customers
+            'customers' => $customers,
+            'pricesIncludeTax' => $shop->pricesIncludeTax(),
+            'shopType' => $shop->type_name,
         ]);
     }
 
@@ -130,8 +167,12 @@ class OrderController extends Controller
      */
     private function createOrder(int $currentShopId, array $validated, array $itemsInput): void
     {
-        $grandTotal = 0;
+        $shop = Shop::findOrFail($currentShopId);
+        $pricesIncludeTax = $shop->pricesIncludeTax();
+        $discount = (float) ($validated['discount'] ?? 0);
+
         $orderItems = [];
+        $lines = [];
 
         foreach ($itemsInput as $item) {
             if (empty($item['product']) || empty($item['product']['value'])) {
@@ -145,7 +186,8 @@ class OrderController extends Controller
             }
 
             // Security Guard: Verify product belongs strictly to current shop
-            $productModel = Product::where('id', $productId)
+            $productModel = Product::with('universalProduct')
+                ->where('id', $productId)
                 ->where('shop_id', $currentShopId)
                 ->first();
 
@@ -153,26 +195,41 @@ class OrderController extends Controller
                 abort(403, 'Unauthorized product selection from another store.');
             }
 
-            // Price always comes from the server, never from the client payload.
-            $price = (float) $productModel->price;
-            foreach ($this->allocateStock($productModel, $quantity) as [$batchId, $qty]) {
+            $gstRate = (float) (optional($productModel->universalProduct)->gst_rate ?? 0);
+
+            // Prices always come from the server, never from the client payload:
+            // each batch is billed at its own selling price (falling back to MRP,
+            // then the product's price).
+            foreach ($this->allocateStock($productModel, $quantity) as [$batch, $qty]) {
+                $rate = $batch->billingRate($productModel);
+                if ($rate === null) {
+                    $name = optional($productModel->universalProduct)->name ?? ('#'.$productModel->id);
+                    throw new \RuntimeException("No price set for {$name} (batch {$batch->batch_no}). Add a selling price or MRP to the batch.");
+                }
+
+                $line = BillCalculator::line($rate, $qty, $gstRate, $discount, $pricesIncludeTax);
+                $lines[] = $line;
                 $orderItems[] = [
                     'product_id' => $productId,
-                    'batch_id' => $batchId,
+                    'batch_id' => $batch->id,
                     'quantity' => $qty,
-                    'price' => $price,
+                    'price' => $rate,
+                    'mrp' => $batch->mrp,
+                    'gst_rate' => $gstRate,
+                    'discount_amount' => $line['discount_amount'],
+                    'taxable_amount' => $line['taxable_amount'],
+                    'tax_amount' => $line['tax_amount'],
+                    'total' => $line['total'],
                 ];
             }
-            $grandTotal += $price * $quantity;
         }
 
         if (empty($orderItems)) {
             throw new \RuntimeException('Add at least one product to the order.');
         }
 
-        $tax = (float) ($validated['tax'] ?? 0);
-        $discount = (float) ($validated['discount'] ?? 0);
-        $netAmount = $grandTotal + ($grandTotal * $tax / 100) - ($grandTotal * $discount / 100);
+        $totals = BillCalculator::totals($lines);
+        $netAmount = $totals['net_amount'];
 
         $customerId = !empty($validated['customer_id']) ? (int) $validated['customer_id'] : null;
 
@@ -191,9 +248,13 @@ class OrderController extends Controller
             'shop_id' => $currentShopId,
             'customer_id' => $customerId,
             'created_by' => auth()->id(),
-            'grand_total' => $grandTotal,
+            'grand_total' => $totals['sub_total'],
             'discount' => $discount,
-            'tax' => $tax,
+            'prices_include_tax' => $pricesIncludeTax,
+            'discount_amount' => $totals['discount_amount'],
+            'taxable_amount' => $totals['taxable_amount'],
+            'tax_amount' => $totals['tax_amount'],
+            'round_off' => $totals['round_off'],
             'net_amount' => $netAmount,
             'paid_amount' => 0,
             'payment_status' => 'unpaid',
@@ -205,9 +266,13 @@ class OrderController extends Controller
         }
 
         // Payment Handling
-        $initialPaidAmount = isset($validated['paid_amount']) ? (float) $validated['paid_amount'] : $netAmount;
-        if ($initialPaidAmount > round($netAmount, 2)) {
+        $initialPaidAmount = isset($validated['paid_amount']) ? round((float) $validated['paid_amount'], 2) : $netAmount;
+        if ($initialPaidAmount > $netAmount) {
             throw new \RuntimeException('Paid amount cannot exceed the bill total.');
+        }
+        // A guest bill has no ledger to carry a balance, so it must be settled now.
+        if (!$customerId && $initialPaidAmount < $netAmount) {
+            throw new \RuntimeException('Select a customer to bill on credit. Guest bills must be paid in full (₹'.number_format($netAmount, 2).').');
         }
 
         if ($initialPaidAmount > 0) {
@@ -260,6 +325,101 @@ class OrderController extends Controller
         $order->load(['createdBy', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product']);
 
         return Inertia::render('Orders/Show', ['order' => $order]);
+    }
+
+    /**
+     * Printable tax invoice for an order.
+     */
+    public function invoice(Order $order)
+    {
+        Gate::authorize('view', $order);
+
+        $order->load(['shop', 'customer', 'createdBy', 'payments', 'orderItems.product.universalProduct', 'orderItems.batch']);
+        $shop = $order->shop;
+
+        $address = collect([
+            trim(($shop->street_number ?? '').' '.($shop->street_name ?? '')),
+            $shop->landmark,
+            CityRepository::get_city_name($shop->city),
+            trim(StateRepository::get_state_name($shop->state).' '.($shop->pincode ?? '')),
+        ])->map(fn ($p) => trim((string) $p))->filter()->implode(', ');
+
+        $items = $order->orderItems->map(function ($item) {
+            $up = optional($item->product)->universalProduct;
+            $batch = $item->batch;
+
+            return [
+                'id' => $item->id,
+                'name' => $up->name ?? ('Product #'.$item->product_id),
+                'manufacturer' => $up->manufacturer ?? null,
+                'hsn' => $up->hsn_code ?? null,
+                'schedule' => ($up && $up->drug_schedule !== 'OTC') ? $up->drug_schedule : null,
+                'batch_no' => $batch->batch_no ?? null,
+                'expiry' => optional($batch?->expiry_date)->format('m/y'),
+                'mrp' => $item->mrp !== null ? (float) $item->mrp : ($batch?->mrp !== null ? (float) $batch->mrp : null),
+                'quantity' => (int) $item->quantity,
+                'rate' => (float) $item->price,
+                'gst_rate' => (float) $item->gst_rate,
+                'taxable' => (float) $item->taxable_amount,
+                'tax' => (float) $item->tax_amount,
+                'amount' => (float) $item->total,
+            ];
+        })->values();
+
+        // GST summary per rate. Intra-state supply assumed: split equally into CGST + SGST.
+        $gstSummary = $items->groupBy('gst_rate')->map(function ($rows, $rate) {
+            $tax = round($rows->sum('tax'), 2);
+            $cgst = round($tax / 2, 2);
+
+            return [
+                'rate' => (float) $rate,
+                'taxable' => round($rows->sum('taxable'), 2),
+                'cgst' => $cgst,
+                'sgst' => round($tax - $cgst, 2),
+                'tax' => $tax,
+            ];
+        })->sortBy('rate')->values();
+
+        $net = (float) $order->net_amount;
+        $paid = (float) $order->paid_amount;
+
+        return Inertia::render('Orders/Invoice', [
+            'invoice' => [
+                'number' => 'INV-'.str_pad((string) $order->id, 6, '0', STR_PAD_LEFT),
+                'order_id' => $order->id,
+                'date' => $order->created_at,
+                'billed_by' => optional($order->createdBy)->name,
+                'payment_status' => $order->payment_status,
+                'payment_modes' => $order->payments->pluck('mode')->unique()->values(),
+            ],
+            'shop' => [
+                'name' => $shop->name,
+                'type' => $shop->type_name,
+                'address' => $address,
+                'phone' => $shop->shop_phone_number,
+                'email' => $shop->shop_email,
+                'gst_number' => $shop->gst_number,
+                'dl_number' => $shop->registration_number,
+                'upi_id' => $shop->reg_upi_id,
+                'logo' => $shop->logo ? '/storage/'.$shop->logo : null,
+            ],
+            'customer' => $order->customer ? $order->customer->only(['id', 'name', 'phone', 'address', 'gst_number', 'dl_number']) : null,
+            'items' => $items,
+            'gst_summary' => $gstSummary,
+            'totals' => [
+                'prices_include_tax' => (bool) $order->prices_include_tax,
+                'subtotal' => (float) $order->grand_total,
+                'discount_percent' => (float) $order->discount,
+                'discount' => (float) $order->discount_amount,
+                'taxable' => (float) $order->taxable_amount,
+                'tax' => (float) $order->tax_amount,
+                'round_off' => (float) $order->round_off,
+                'net' => $net,
+                'paid' => $paid,
+                'due' => max(0, round($net - $paid, 2)),
+                'total_quantity' => $items->sum('quantity'),
+            ],
+        ]);
     }
 
     /**

@@ -6,6 +6,7 @@ import timeAgo from '@/utils/timeAgo';
 import CardContainer from '@/Components/UI/CardContainer';
 import AddButton from '@/Components/Buttons/AddButton';
 import Icons from '@/Components/UI/Icons';
+import { HiPrinter } from 'react-icons/hi';
 const Index = ({ allOrder }) => {
     return (
         <DashboardLayout>
@@ -25,7 +26,7 @@ const Index = ({ allOrder }) => {
                            <TableHeadCell>Time</TableHeadCell>
                            <TableHeadCell>Status</TableHeadCell>
                            <TableHeadCell>Total</TableHeadCell>
-                           <TableHeadCell>Tax</TableHeadCell>
+                           <TableHeadCell>GST</TableHeadCell>
                            <TableHeadCell>Discount</TableHeadCell>
                            <TableHeadCell>Net Amount</TableHeadCell>
                            <TableHeadCell>
@@ -40,7 +41,9 @@ const Index = ({ allOrder }) => {
                                <div className="text-sm text-gray-900">{order.created_by.name}</div>
                              </TableCell>
                              <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-md text-gray-900">{order.customer?.name || "Guest"}</div>
+                               <div className="text-md text-gray-900">{order.customer
+                                 ? <Link href={route('customers.show', order.customer.id)} className="text-blue-600 hover:underline">{order.customer.name}</Link>
+                                 : "Guest"}</div>
                              </TableCell>
                              <TableCell className="whitespace-nowrap py-4">
                                <div className={`text-sm ${timeAgo(order.created_at).isToday ? "text-green-500" : "text-blue-500"} `}>
@@ -54,10 +57,10 @@ const Index = ({ allOrder }) => {
                                <div className="text-sm text-gray-900">{order.grand_total}</div>
                              </TableCell>
                              <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-sm text-red-500">{order.grand_total*order.tax/100} ({order.tax}%)</div>
+                               <div className="text-sm text-red-500">{order.tax_amount}{order.prices_include_tax ? ' (incl.)' : ''}</div>
                              </TableCell>
                              <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-sm text-blue-500">{order.grand_total*order.discount/100} {order.discount > 0 && (`(${order.discount}%)`)}</div>
+                               <div className="text-sm text-blue-500">{order.discount_amount} {order.discount > 0 && (`(${order.discount}%)`)}</div>
                              </TableCell>
                              <TableCell className="whitespace-nowrap py-4">
                                <div className="text-sm text-green-500">{order.net_amount}</div>
@@ -65,7 +68,7 @@ const Index = ({ allOrder }) => {
                              <TableCell className="whitespace-nowrap py-4">
                                <div className="flex gap-x-2">
                                 <div className='text-green-400 '><Link href={route('orders.show',order.id)}><Icons name="view" /></Link></div>
-                                <div><Icons name="edit" /></div>
+                                <div><Link href={route('orders.invoice', order.id)} title="Print invoice"><HiPrinter className="text-xl text-slate-600 hover:text-slate-900" /></Link></div>
                                 <div><Icons name="delete" /></div>
                                </div>
                              </TableCell>

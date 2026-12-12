@@ -8,6 +8,7 @@ import {
     HiOutlinePlusSm,
     HiShoppingBag,
     HiUser,
+    HiUserGroup,
 } from "react-icons/hi";
 import { Link, usePage } from '@inertiajs/react';
 import { twMerge } from "tailwind-merge";
@@ -73,6 +74,10 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                             title={expiryAlerts > 0 ? `${expiryAlerts} batch(es) expired or expiring within 30 days` : undefined}
                         >
                             Expiry Alerts
+                        </SidebarItem>
+
+                        <SidebarItem as={Link} href={route('customers.index')} active={route().current('customers.*')} icon={HiUserGroup}>
+                            Customers
                         </SidebarItem>
 
                         <SidebarItem as={Link} href={route('users.index')} active={route().current('users.index')} icon={HiUser}>

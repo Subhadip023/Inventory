@@ -13,7 +13,6 @@ class Customer extends Model
 
     protected $fillable = [
         'shop_id',
-        'customer_type',
         'name',
         'phone',
         'address',
@@ -56,6 +55,17 @@ class Customer extends Model
      */
     public function getCurrentBalanceAttribute(): float
     {
-        return (float) $this->ledgerEntries()->sum('amount');
+        // Use the pre-loaded sum (withSum('ledgerEntries', 'amount')) when present
+        // to avoid one query per customer in listings.
+        if (array_key_exists('ledger_entries_sum_amount', $this->attributes)) {
+            return round((float) $this->attributes['ledger_entries_sum_amount'], 2);
+        }
+
+        return round((float) $this->ledgerEntries()->sum('amount'), 2);
+    }
+
+    public function scopeForShop($query, int $shopId)
+    {
+        return $query->where('shop_id', $shopId);
     }
 }
