@@ -7,6 +7,7 @@ import AddButton from '@/Components/Buttons/AddButton';
 import { FaSearch } from "react-icons/fa";
 import { HiPlusCircle, HiPencilAlt } from 'react-icons/hi';
 import axios from 'axios';
+import Select from 'react-select';
 import FormSelect from '@/Components/Form/FormSelect';
 import { Link, useForm } from '@inertiajs/react';
 import Icons from '@/Components/UI/Icons';
@@ -71,10 +72,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
         ...allCategory.map(cat => ({ id: cat.id, name: cat.name }))
     ];
 
-    const manufacturerOptions = [
-        { id: 'all', name: 'All Manufacturers' },
-        ...manufacturers.map(m => ({ id: m, name: m }))
-    ];
+    const manufacturerOptions = manufacturers.map(m => ({ value: m, label: m }));
 
     // Current filters merged with any overrides, so every filter keeps the others.
     const applyFilters = (overrides = {}) => {
@@ -87,10 +85,11 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
         }));
     };
 
-    const filterManufacturer = (e) => {
-        e.preventDefault();
-        setManufacturer(e.target.value);
-        applyFilters({ manufacturer: e.target.value });
+    // Cleared (null) means every manufacturer.
+    const filterManufacturer = (option) => {
+        const value = option?.value ?? 'all';
+        setManufacturer(value);
+        applyFilters({ manufacturer: value });
     };
 
     const drugScheduleOptions = [
@@ -340,7 +339,25 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
                             ]
                         } value={filterVarified} id="Verified" label="Verified" width='w-44' />
 
-                        <FormSelect onChange={filterManufacturer} options={manufacturerOptions} value={manufacturer} id="manufacturer" label="Manufacturer" width='w-56' />
+                        <div className='my-2 w-64'>
+                            <label htmlFor='manufacturer' className='mb-2 block text-sm font-medium text-gray-900 dark:text-white'>Manufacturer</label>
+                            <Select
+                                inputId='manufacturer'
+                                options={manufacturerOptions}
+                                value={manufacturerOptions.find(o => o.value === manufacturer) || null}
+                                onChange={filterManufacturer}
+                                isClearable
+                                placeholder='All Manufacturers'
+                                noOptionsMessage={() => 'No manufacturer found'}
+                                classNamePrefix='react-select'
+                                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                                styles={{
+                                    control: (base) => ({ ...base, minHeight: '42px', borderRadius: '0.5rem', fontSize: '0.875rem' }),
+                                    menu: (base) => ({ ...base, fontSize: '0.875rem' }),
+                                    menuPortal: (base) => ({ ...base, zIndex: 50 }),
+                                }}
+                            />
+                        </div>
 
                         <FormSelect onChange={filterCategory} options={categoryOptions} value={categoryId || 'all'} id="category" label="Category" width='w-44' />
 
