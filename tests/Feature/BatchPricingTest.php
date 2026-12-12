@@ -88,8 +88,10 @@ class BatchPricingTest extends TestCase
         $shop = $this->shop(Shop::TYPE_WHOLESALE);
         $product = $this->product($shop, 12, 999);
         $this->batch($product, 'W1', ['selling_price' => 100, 'mrp' => 150]);
+        // Wholesale bills need a licensed buyer.
+        $buyer = Customer::create(['shop_id' => $shop->id, 'name' => 'Licensed Buyer', 'dl_number' => 'DL-1']);
 
-        $this->bill($shop, $product, 2)->assertSessionHasNoErrors();
+        $this->bill($shop, $product, 2, ['customer_id' => $buyer->id])->assertSessionHasNoErrors();
 
         $order = Order::with('orderItems')->firstOrFail();
         $this->assertFalse($order->prices_include_tax);

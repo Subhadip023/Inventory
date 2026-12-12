@@ -20,7 +20,7 @@ const SummaryRow = ({ label, value, strong = false, tone = '' }) => (
     </div>
 );
 
-const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
+const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale = false, wholesaleMargin = 0, canOverrideCredit = false }) => {
     const [rows, setRows] = useState([emptyRow()]);
     const [customerId, setCustomerId] = useState(null);
     const [discount, setDiscount] = useState('0');
@@ -28,6 +28,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
     const [paidTouched, setPaidTouched] = useState(false);
     const [mode, setMode] = useState('cash');
     const [reference, setReference] = useState('');
+    const [overrideCredit, setOverrideCredit] = useState(false);
 
     const form = useForm({});
 
@@ -60,15 +61,27 @@ const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
     const problems = [];
     priced.forEach(({ product, shortBy, missingPrice }) => {
         if (product && shortBy > 0) problems.push(`${product.name}: only ${product.batches.reduce((s, b) => s + b.quantity, 0)} in stock.`);
-        if (product && missingPrice) problems.push(`${product.name}: a batch has no selling price or MRP.`);
+        if (product && missingPrice) problems.push(`${product.name}: a batch has no ${isWholesale ? 'wholesale rate or ' : 'selling price or '}MRP.`);
     });
     if (paidAmount > totals.net) problems.push('Paid amount is more than the bill total.');
-    if (!customer && due > 0) problems.push('Select a customer to bill on credit. Guest bills must be paid in full.');
+    if (isWholesale && !customer) problems.push('Wholesale bills need a customer. Select the buyer.');
+    if (isWholesale && customer && !customer.dl_number) problems.push(`${customer.name} has no drug licence number. Add it on their customer page first.`);
+    if (!isWholesale && !customer && due > 0) problems.push('Select a customer to bill on credit. Guest bills must be paid in full.');
+
+    // Same rule as the server: credit_ceiling is null when credit is unlimited.
+    const newBalance = customer ? round2(customer.balance + due) : 0;
+    const ceiling = customer ? customer.credit_ceiling : null;
+    const overCredit = Boolean(customer) && due > 0 && ceiling !== null && newBalance > ceiling;
+    if (overCredit && !(canOverrideCredit && overrideCredit)) {
+        problems.push(
+            ceiling > 0
+                ? `Over ${customer.name}'s credit limit. Take more payment now${canOverrideCredit ? ', or approve below' : ', or ask the owner to approve'}.`
+                : `${customer.name} has no credit. Take full payment${canOverrideCredit ? ', or approve below' : ', or ask the owner to approve'}.`
+        );
+    }
+
     const filledRows = priced.filter((p) => p.product && p.qty > 0);
     const canSave = filledRows.length > 0 && problems.length === 0 && !form.processing;
-
-    const newBalance = customer ? round2(customer.balance + due) : 0;
-    const overCredit = customer && customer.credit_limit > 0 && due > 0 && newBalance > customer.credit_limit;
 
     const setRow = (index, patch) => setRows((rs) => rs.map((r, i) => (i === index ? { ...r, ...patch } : r)));
     const addRow = () => setRows((rs) => [...rs, emptyRow()]);
@@ -84,9 +97,13 @@ const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
                 stock: p.batches.reduce((s, b) => s + b.quantity, 0),
             }));
 
+    // Wholesalers may only supply licensed buyers, so there is no guest sale.
     const customerOptions = [
-        { value: null, label: 'Guest (cash sale)' },
-        ...customers.map((c) => ({ value: c.id, label: c.phone ? `${c.name} · ${c.phone}` : c.name })),
+        ...(isWholesale ? [] : [{ value: null, label: 'Guest (cash sale)' }]),
+        ...customers.map((c) => ({
+            value: c.id,
+            label: [c.name, c.phone, isWholesale ? (c.dl_number ? `DL ${c.dl_number}` : 'no DL') : null].filter(Boolean).join(' · '),
+        })),
     ];
 
     const save = () => {
@@ -97,6 +114,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
             paid_amount: paidAmount,
             payment_mode: mode,
             payment_reference: reference || null,
+            override_credit: overCredit && overrideCredit,
         }));
         form.post(route('orders.store'), { preserveScroll: true });
     };
@@ -109,6 +127,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
                         <h1 className="text-3xl font-bold text-mainColor">New Bill</h1>
                         <div className="text-sm text-slate-500 dark:text-slate-400">
                             {shopType} shop · prices {pricesIncludeTax ? 'include GST' : 'exclude GST (GST added on top)'} · stock is taken from the earliest-expiring batch first
+                            {isWholesale && <> · batches without a wholesale rate are billed at MRP less GST and {wholesaleMargin}%</>}
                         </div>
                     </div>
                     <Link href={route('orders.index')} className="text-sm text-blue-600 hover:underline">Back to orders</Link>
@@ -119,18 +138,32 @@ const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
                     <label className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Customer</label>
                     <Select
                         options={customerOptions}
-                        value={customerOptions.find((o) => o.value === customerId)}
+                        value={customerOptions.find((o) => o.value === customerId) || null}
                         onChange={(o) => setCustomerId(o.value)}
-                        placeholder="Search customer..."
+                        placeholder={isWholesale ? 'Search buyer (required)...' : 'Search customer...'}
                         classNamePrefix="react-select"
                     />
+                    {customer && isWholesale && (
+                        <div className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                            Drug licence:{' '}
+                            {customer.dl_number ? (
+                                <span className="font-mono font-semibold">{customer.dl_number}</span>
+                            ) : (
+                                <Link href={route('customers.show', customer.id)} className="font-semibold text-red-600 underline">missing, add it</Link>
+                            )}
+                        </div>
+                    )}
                     {customer && (
                         <div className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                             Current balance:{' '}
                             <span className={customer.balance > 0 ? 'font-semibold text-red-600' : 'font-semibold text-green-600'}>
                                 {formatCurrency(Math.abs(customer.balance))} {customer.balance > 0 ? 'due' : customer.balance < 0 ? 'advance' : ''}
                             </span>
-                            {customer.credit_limit > 0 && <> · Credit limit {formatCurrency(customer.credit_limit)}</>}
+                            {customer.credit_ceiling === null
+                                ? null
+                                : customer.credit_ceiling > 0
+                                  ? <> · Credit limit {formatCurrency(customer.credit_ceiling)}</>
+                                  : <> · No credit (pay in full)</>}
                         </div>
                     )}
                     {products.length === 0 && (
@@ -203,6 +236,9 @@ const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
                                                 <div key={batch.id}>
                                                     {batch.batch_no} · {expiryShort(batch.expiry_date)} · {quantity} ×{' '}
                                                     {batch.rate === null ? <span className="text-red-600">no price</span> : formatCurrency(batch.rate)}
+                                                    {batch.rate_source === 'mrp_less_margin' && (
+                                                        <span className="ml-1 text-amber-600" title={`No wholesale rate on this batch: MRP without GST, less ${wholesaleMargin}%`}>est.</span>
+                                                    )}
                                                 </div>
                                             ))}
                                         </td>
@@ -271,7 +307,22 @@ const Create = ({ products, customers, pricesIncludeTax, shopType }) => {
                         )}
                         {overCredit && (
                             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-                                This bill takes {customer.name} to {formatCurrency(newBalance)}, over their credit limit of {formatCurrency(customer.credit_limit)}.
+                                {ceiling > 0
+                                    ? <>This bill takes {customer.name} to {formatCurrency(newBalance)}, over their credit limit of {formatCurrency(ceiling)}.</>
+                                    : <>{customer.name} has no credit limit, so this bill must be paid in full ({formatCurrency(due)} is unpaid).</>}
+                                {canOverrideCredit ? (
+                                    <label className="mt-2 flex items-center gap-2 font-semibold">
+                                        <input
+                                            type="checkbox"
+                                            className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                            checked={overrideCredit}
+                                            onChange={(e) => setOverrideCredit(e.target.checked)}
+                                        />
+                                        Approve going over the limit (recorded on the bill)
+                                    </label>
+                                ) : (
+                                    <div className="mt-1">Only the shop owner can approve this.</div>
+                                )}
                             </div>
                         )}
                         {Object.values(form.errors).length > 0 && (

@@ -18,6 +18,11 @@ const Show = ({ order }) => {
             <div className='grid grid-cols-3 gap-4 my-10 mx-10 '>
                 <h3><span className='font-bold text-blue-600'>Order ID: </span>  {order.id}</h3>
                 <h3><span className='font-bold text-blue-600'>Order Created By: </span> {order.created_by?.name??""}</h3>
+                {order.credit_override_by && (
+                    <h3 className='text-amber-700 dark:text-amber-400'>
+                        <span className='font-bold'>Credit limit override approved by: </span> {order.credit_override_by?.name ?? 'a removed user'}
+                    </h3>
+                )}
                 <h3><span className='font-bold text-blue-600'>Customer Name : </span>  {order.customer
                     ? <Link href={route('customers.show', order.customer.id)} className='text-blue-600 hover:underline'>{order.customer.name}</Link>
                     : "Guest"}</h3>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreCustomerPaymentRequest;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Models\Customer;
+use App\Models\Shop;
 use App\Services\CustomerPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +20,11 @@ class CustomerController extends Controller
     private function currentShopId(): int
     {
         return (int) session()->get('current_shop');
+    }
+
+    private function isWholesaleShop(): bool
+    {
+        return (bool) optional(Shop::find($this->currentShopId()))->isWholesale();
     }
 
     public function index(Request $request)
@@ -46,6 +52,7 @@ class CustomerController extends Controller
         return Inertia::render('Customers/Index', [
             'customers' => $customers,
             'filters' => ['search' => $search],
+            'isWholesale' => $this->isWholesaleShop(),
         ]);
     }
 
@@ -88,6 +95,7 @@ class CustomerController extends Controller
 
         return Inertia::render('Customers/Show', [
             'customer' => $customer->only(['id', 'name', 'phone', 'address', 'gst_number', 'dl_number', 'credit_limit', 'created_at']),
+            'isWholesale' => $this->isWholesaleShop(),
             'summary' => [
                 'total_billed' => round($sales, 2),
                 'total_paid' => round($paid, 2),

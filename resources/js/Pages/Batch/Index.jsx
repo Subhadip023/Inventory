@@ -16,7 +16,15 @@ import ExpiryBadge from '@/Components/UI/ExpiryBadge';
 import { daysUntil } from '@/utils/expiry';
 import { formatDate } from '@/utils/formatCurrency';
 
-function Index({ batches = [], products = [], filters = {} }) {
+/** Wholesale rate worked out from MRP: GST taken out, less the shop's margin (mirrors Batch::priceFor). */
+const wholesaleFromMrp = (mrp, gstRate, margin) => {
+    const value = (Number(mrp) * 100) / (100 + (Number(gstRate) || 0)) * (100 - margin) / 100;
+    return Math.round(value * 100) / 100;
+};
+
+function Index({ batches = [], products = [], filters = {}, shop = { is_wholesale: false, wholesale_margin: 20 } }) {
+    const wholesale = shop.is_wholesale;
+    const margin = Number(shop.wholesale_margin) || 0;
     const [openBatchModal, setOpenBatchModal] = useState(false);
     const [isEdit, setIsEdit] = useState(false);
     const [confirmDeleteModal, setConfirmDeleteModal] = useState(false);
@@ -206,9 +214,9 @@ function Index({ batches = [], products = [], filters = {} }) {
                         <div>
                             <FormInput
                                 id='selling_price'
-                                label='Selling Price (blank = MRP)'
+                                label={wholesale ? 'Wholesale rate, excl. GST' : 'Selling Price (blank = MRP)'}
                                 type='number'
-                                placeholder='Billed at this rate'
+                                placeholder={wholesale ? `Blank = MRP − GST − ${margin}%` : 'Billed at this rate'}
                                 value={batchForm.data.selling_price}
                                 onChange={(e) => batchForm.setData('selling_price', e.target.value)}
                                 error={batchForm.errors.selling_price}
@@ -258,7 +266,7 @@ function Index({ batches = [], products = [], filters = {} }) {
                                 <TableHeadCell>Quantity</TableHeadCell>
                                 <TableHeadCell>Purchase Price</TableHeadCell>
                                 <TableHeadCell>M.R.P.</TableHeadCell>
-                                <TableHeadCell>Selling Price</TableHeadCell>
+                                <TableHeadCell>{wholesale ? 'Wholesale rate' : 'Selling Price'}</TableHeadCell>
                                 <TableHeadCell>
                                     <span className="sr-only">Actions</span>
                                 </TableHeadCell>
@@ -297,7 +305,16 @@ function Index({ batches = [], products = [], filters = {} }) {
                                         {b.mrp ? `₹${parseFloat(b.mrp).toFixed(2)}` : 'N/A'}
                                     </TableCell>
                                     <TableCell className="py-3 font-mono text-slate-800 dark:text-white">
-                                        {b.selling_price ? `₹${parseFloat(b.selling_price).toFixed(2)}` : <span className="text-xs text-slate-400">= MRP</span>}
+                                        {b.selling_price ? (
+                                            `₹${parseFloat(b.selling_price).toFixed(2)}`
+                                        ) : wholesale && b.mrp ? (
+                                            <span title={`Worked out: MRP without GST, less ${margin}%. Set a rate to override.`}>
+                                                ₹{wholesaleFromMrp(b.mrp, b.product?.universal_product?.gst_rate, margin).toFixed(2)}{' '}
+                                                <span className="text-xs text-amber-600">est.</span>
+                                            </span>
+                                        ) : (
+                                            <span className="text-xs text-slate-400">{wholesale ? 'no rate' : '= MRP'}</span>
+                                        )}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap py-3 space-x-2">
                                         <button onClick={() => openEdit(b)} title="Edit Batch">

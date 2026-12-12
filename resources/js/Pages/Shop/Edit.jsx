@@ -21,7 +21,7 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
         pan_number:store.pan_number || '',
         registration_number:  store.registration_number || '',
         reg_upi_id:store.reg_upi_id || '',
-        status: store.status || '',
+        wholesale_margin: store.wholesale_margin ?? 20,
         pincode: store.pincode || '',
         city: store.city || '',
         state:store.state ||  defult_selected_state_id,
@@ -124,6 +124,12 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
                             <FormInput id='pan_number' label='PAN Number' type='text' placeholder='Enter PAN Number' error={createForm.errors.pan_number} value={createForm.data.pan_number} onChange={(e) => createForm.setData('pan_number', e.target.value)} />
                             <FormInput id='registration_number' label='Drug Licence No.' type='text' placeholder='e.g. WB/KOL/20B-12345, 21B-12346' error={createForm.errors.registration_number} value={createForm.data.registration_number} onChange={(e) => createForm.setData('registration_number', e.target.value)} />
                             <FormInput id='reg_upi_id' label='UPI ID (printed on invoices)' type='text' placeholder='e.g. shopname@okaxis' error={createForm.errors.reg_upi_id} value={createForm.data.reg_upi_id} onChange={(e) => createForm.setData('reg_upi_id', e.target.value)} />
+                            {Number(store.type) === 2 && (
+                                <div>
+                                    <FormInput id='wholesale_margin' label='Wholesale margin (%)' type='number' placeholder='20' error={createForm.errors.wholesale_margin} value={createForm.data.wholesale_margin} onChange={(e) => createForm.setData('wholesale_margin', e.target.value)} />
+                                    <p className='-mt-1 text-xs text-slate-500 dark:text-slate-400'>Used when a batch has no wholesale rate: billed at MRP without GST, less this %.</p>
+                                </div>
+                            )}
                         </div>
                     </div>
 

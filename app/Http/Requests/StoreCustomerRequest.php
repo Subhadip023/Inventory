@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Shop;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -31,6 +32,8 @@ class StoreCustomerRequest extends FormRequest
     {
         $shopId = (int) session()->get('current_shop');
         $customer = $this->route('customer');
+        // Wholesalers may only supply licensed buyers.
+        $wholesale = (bool) Shop::whereKey($shopId)->where('type', Shop::TYPE_WHOLESALE)->exists();
 
         return [
             'name' => ['required', 'string', 'max:255'],
@@ -42,7 +45,7 @@ class StoreCustomerRequest extends FormRequest
             ],
             'address' => ['nullable', 'string', 'max:1000'],
             'gst_number' => ['nullable', 'string', 'regex:/^[0-9]{2}[A-Z0-9]{13}$/'],
-            'dl_number' => ['nullable', 'string', 'max:50'],
+            'dl_number' => [$wholesale ? 'required' : 'nullable', 'string', 'max:50'],
             'credit_limit' => ['numeric', 'min:0', 'max:9999999999'],
         ];
     }
@@ -52,6 +55,7 @@ class StoreCustomerRequest extends FormRequest
         return [
             'phone.regex' => 'Enter a valid phone number (7–15 digits, optional leading +).',
             'phone.unique' => 'Another customer in this shop already has this phone number.',
+            'dl_number.required' => 'Wholesale buyers need a drug licence number.',
             'gst_number.regex' => 'GSTIN must be 15 characters, e.g. 19ABCDE1234F1Z5.',
         ];
     }

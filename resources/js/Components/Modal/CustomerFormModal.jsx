@@ -17,8 +17,10 @@ const emptyCustomer = {
 
 /**
  * Add / edit a customer. Pass `customer` to edit, or null to add.
+ * In a wholesale shop the drug licence number is required and a credit limit
+ * of 0 means the buyer gets no credit.
  */
-const CustomerFormModal = ({ show, onClose, customer = null }) => {
+const CustomerFormModal = ({ show, onClose, customer = null, isWholesale = false }) => {
     const isEdit = Boolean(customer?.id);
     const form = useForm(emptyCustomer);
 
@@ -77,9 +79,16 @@ const CustomerFormModal = ({ show, onClose, customer = null }) => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
                     <div className="md:col-span-2">{field('name', 'Name *', { placeholder: 'Customer or business name' })}</div>
                     {field('phone', 'Phone', { type: 'tel', placeholder: 'e.g. 9876543210' })}
-                    {field('credit_limit', 'Credit Limit (₹)', { type: 'number', placeholder: '0.00' })}
+                    <div>
+                        {field('credit_limit', 'Credit Limit (₹)', { type: 'number', placeholder: '0.00' })}
+                        <p className="-mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {isWholesale ? '0 = no credit: every bill must be paid in full.' : '0 = no limit.'}
+                        </p>
+                    </div>
                     {field('gst_number', 'GSTIN', { placeholder: 'For B2B / wholesale bills' })}
-                    {field('dl_number', 'Drug Licence No.', { placeholder: 'For wholesale buyers' })}
+                    {field('dl_number', isWholesale ? 'Drug Licence No. *' : 'Drug Licence No.', {
+                        placeholder: isWholesale ? 'e.g. WB/KOL/20B-12345' : 'For wholesale buyers',
+                    })}
                     <div className="md:col-span-2">
                         <FormTextArea
                             id="address"

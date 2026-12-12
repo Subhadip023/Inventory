@@ -16,7 +16,7 @@ const BalanceCell = ({ value }) => {
     return <span className="text-slate-400">Settled</span>;
 };
 
-function Index({ customers, filters = {} }) {
+function Index({ customers, filters = {}, isWholesale = false }) {
     const [search, setSearch] = useState(filters.search || '');
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState(null);
@@ -56,7 +56,7 @@ function Index({ customers, filters = {} }) {
 
     return (
         <DashboardLayout head="Customers">
-            <CustomerFormModal show={modalOpen} onClose={() => setModalOpen(false)} customer={editing} />
+            <CustomerFormModal show={modalOpen} onClose={() => setModalOpen(false)} customer={editing} isWholesale={isWholesale} />
 
             <CardContainer className="w-full">
                 <div className="flex items-center justify-between w-full mt-4 mb-4">

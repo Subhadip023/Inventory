@@ -29,6 +29,7 @@ class StoreOrderRequest extends FormRequest
             'items.*.quantity'      => 'nullable|integer|min:1|max:100000',
             'discount'              => 'required|numeric|min:0|max:90',
             'paid_amount'           => 'nullable|numeric|min:0',
+            'override_credit'       => 'nullable|boolean',
             'payment_mode'          => 'nullable|in:cash,online',
             'payment_reference'     => 'nullable|string|max:255',
         ];

@@ -18,8 +18,12 @@ class Shop extends Model
     const STATUS_ACTIVE = 'active';
     const STATUS_INACTIVE = 'inactive';
 
+    /** Default margin below MRP (excl. GST) for wholesale batches without a rate. */
+    const DEFAULT_WHOLESALE_MARGIN = 20;
+
     protected $casts = [
         'type' => 'integer',
+        'wholesale_margin' => 'decimal:2',
     ];
 
     protected $appends = [
@@ -56,6 +60,11 @@ class Shop extends Model
     public function isWholesale(): bool
     {
         return (int) $this->type === self::TYPE_WHOLESALE;
+    }
+
+    public function wholesaleMargin(): float
+    {
+        return (float) ($this->wholesale_margin ?? self::DEFAULT_WHOLESALE_MARGIN);
     }
 
     public function users()

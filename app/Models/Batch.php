@@ -57,6 +57,46 @@ class Batch extends Model
     }
 
     /**
+     * Price this batch is billed at in the given shop, and where it came from.
+     *
+     * Retail: selling price, else MRP, else the product's price (all GST-inclusive).
+     * Wholesale: the selling price is the wholesale rate (GST-exclusive). Without
+     * one, the rate is worked out from MRP: GST taken out, less the shop's margin.
+     *
+     * @return array{rate: ?float, source: ?string} source is one of
+     *         selling_price, mrp, mrp_less_margin, product_price, or null
+     */
+    public function priceFor(Shop $shop, ?Product $product = null, float $gstRate = 0): array
+    {
+        if (!$shop->isWholesale()) {
+            $rate = $this->billingRate($product);
+            $source = match (true) {
+                $rate === null => null,
+                $this->selling_price !== null && (float) $this->selling_price > 0 => 'selling_price',
+                $this->mrp !== null && (float) $this->mrp > 0 => 'mrp',
+                default => 'product_price',
+            };
+
+            return ['rate' => $rate, 'source' => $source];
+        }
+
+        if ($this->selling_price !== null && (float) $this->selling_price > 0) {
+            return ['rate' => round((float) $this->selling_price, 2), 'source' => 'selling_price'];
+        }
+        if ($this->mrp !== null && (float) $this->mrp > 0) {
+            $exGst = (float) $this->mrp * 100 / (100 + $gstRate);
+
+            return ['rate' => round($exGst * (100 - $shop->wholesaleMargin()) / 100, 2), 'source' => 'mrp_less_margin'];
+        }
+        $price = ($product ?? $this->product)?->price;
+        if ($price !== null && (float) $price > 0) {
+            return ['rate' => round((float) $price, 2), 'source' => 'product_price'];
+        }
+
+        return ['rate' => null, 'source' => null];
+    }
+
+    /**
      * Expiry buckets used by alerts, the dashboard and the expiry report.
      * key => [from days, to days] relative to today (inclusive); null = open.
      */

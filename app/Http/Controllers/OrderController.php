@@ -65,6 +65,32 @@ class OrderController extends Controller
     }
 
     /**
+     * The shop owner may always bill over a credit limit; other members need
+     * the orders.override_credit permission (scoped to this shop's roles).
+     */
+    private function canOverrideCredit(int $shopId): bool
+    {
+        $user = auth()->user();
+
+        return $user->ownsShop($shopId) || $user->checkPermissionTo('orders.override_credit');
+    }
+
+    /**
+     * Credit a customer may run up: their limit when one is set. A limit of 0
+     * means no credit in a wholesale shop and no limit in a retail shop.
+     * Null = unlimited.
+     */
+    private static function creditCeiling(Shop $shop, Customer $customer): ?float
+    {
+        $limit = round((float) $customer->credit_limit, 2);
+        if ($limit > 0) {
+            return $limit;
+        }
+
+        return $shop->isWholesale() ? 0.0 : null;
+    }
+
+    /**
      * Display a listing of the resource scoped to current shop.
      */
     public function index()
@@ -107,14 +133,19 @@ class OrderController extends Controller
                 'name' => optional($p->universalProduct)->name ?? ('Product #'.$p->id),
                 'manufacturer' => optional($p->universalProduct)->manufacturer,
                 'gst_rate' => (float) (optional($p->universalProduct)->gst_rate ?? 0),
-                'batches' => $p->batches->map(fn ($b) => [
-                    'id' => $b->id,
-                    'batch_no' => $b->batch_no,
-                    'expiry_date' => $b->expiry_date?->toDateString(),
-                    'quantity' => $b->quantity,
-                    'rate' => $b->billingRate($p),
-                    'mrp' => $b->mrp !== null ? (float) $b->mrp : null,
-                ])->values(),
+                'batches' => $p->batches->map(function ($b) use ($p, $shop) {
+                    $price = $b->priceFor($shop, $p, (float) (optional($p->universalProduct)->gst_rate ?? 0));
+
+                    return [
+                        'id' => $b->id,
+                        'batch_no' => $b->batch_no,
+                        'expiry_date' => $b->expiry_date?->toDateString(),
+                        'quantity' => $b->quantity,
+                        'rate' => $price['rate'],
+                        'rate_source' => $price['source'],
+                        'mrp' => $b->mrp !== null ? (float) $b->mrp : null,
+                    ];
+                })->values(),
             ])
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
@@ -122,12 +153,15 @@ class OrderController extends Controller
         $customers = Customer::forShop($currentShopId)
             ->withSum('ledgerEntries', 'amount')
             ->orderBy('name')
-            ->get(['id', 'name', 'phone', 'credit_limit'])
+            ->get(['id', 'name', 'phone', 'dl_number', 'credit_limit'])
             ->map(fn (Customer $c) => [
                 'id' => $c->id,
                 'name' => $c->name,
                 'phone' => $c->phone,
+                'dl_number' => $c->dl_number,
                 'credit_limit' => (float) $c->credit_limit,
+                // Null = unlimited credit.
+                'credit_ceiling' => self::creditCeiling($shop, $c),
                 'balance' => $c->current_balance,
             ]);
 
@@ -136,6 +170,9 @@ class OrderController extends Controller
             'customers' => $customers,
             'pricesIncludeTax' => $shop->pricesIncludeTax(),
             'shopType' => $shop->type_name,
+            'isWholesale' => $shop->isWholesale(),
+            'wholesaleMargin' => $shop->wholesaleMargin(),
+            'canOverrideCredit' => $this->canOverrideCredit($currentShopId),
         ]);
     }
 
@@ -171,6 +208,30 @@ class OrderController extends Controller
         $pricesIncludeTax = $shop->pricesIncludeTax();
         $discount = (float) ($validated['discount'] ?? 0);
 
+        $customerId = !empty($validated['customer_id']) ? (int) $validated['customer_id'] : null;
+        $customerModel = null;
+        if ($customerId) {
+            // Locked so two bills at once can't both squeeze under the credit limit.
+            $customerModel = Customer::where('id', $customerId)
+                ->where('shop_id', $currentShopId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$customerModel) {
+                abort(403, 'Unauthorized customer selection from another store.');
+            }
+        }
+
+        // A wholesaler may only supply licensed buyers (Drugs and Cosmetics Rules).
+        if ($shop->isWholesale()) {
+            if (!$customerModel) {
+                throw new \RuntimeException('Wholesale bills need a customer. Select the buyer, or add them with their drug licence number.');
+            }
+            if (blank($customerModel->dl_number)) {
+                throw new \RuntimeException("{$customerModel->name} has no drug licence number. Add it on their customer page before billing.");
+            }
+        }
+
         $orderItems = [];
         $lines = [];
 
@@ -201,7 +262,7 @@ class OrderController extends Controller
             // each batch is billed at its own selling price (falling back to MRP,
             // then the product's price).
             foreach ($this->allocateStock($productModel, $quantity) as [$batch, $qty]) {
-                $rate = $batch->billingRate($productModel);
+                $rate = $batch->priceFor($shop, $productModel, $gstRate)['rate'];
                 if ($rate === null) {
                     $name = optional($productModel->universalProduct)->name ?? ('#'.$productModel->id);
                     throw new \RuntimeException("No price set for {$name} (batch {$batch->batch_no}). Add a selling price or MRP to the batch.");
@@ -231,16 +292,34 @@ class OrderController extends Controller
         $totals = BillCalculator::totals($lines);
         $netAmount = $totals['net_amount'];
 
-        $customerId = !empty($validated['customer_id']) ? (int) $validated['customer_id'] : null;
+        // Payment and credit checks, before anything is written.
+        $initialPaidAmount = isset($validated['paid_amount']) ? round((float) $validated['paid_amount'], 2) : $netAmount;
+        if ($initialPaidAmount > $netAmount) {
+            throw new \RuntimeException('Paid amount cannot exceed the bill total.');
+        }
+        // A guest bill has no ledger to carry a balance, so it must be settled now.
+        if (!$customerId && $initialPaidAmount < $netAmount) {
+            throw new \RuntimeException('Select a customer to bill on credit. Guest bills must be paid in full (₹'.number_format($netAmount, 2).').');
+        }
 
-        // Verify customer belongs to current shop if provided
-        if ($customerId) {
-            $customerModel = Customer::where('id', $customerId)
-                ->where('shop_id', $currentShopId)
-                ->first();
+        $creditOverrideBy = null;
+        $due = round($netAmount - $initialPaidAmount, 2);
+        if ($customerModel && $due > 0) {
+            $ceiling = self::creditCeiling($shop, $customerModel);
+            $newBalance = round($customerModel->current_balance + $due, 2);
 
-            if (!$customerModel) {
-                abort(403, 'Unauthorized customer selection from another store.');
+            if ($ceiling !== null && $newBalance > $ceiling) {
+                $why = $ceiling > 0
+                    ? "This bill takes {$customerModel->name} to ₹".number_format($newBalance, 2).', over their credit limit of ₹'.number_format($ceiling, 2).'.'
+                    : "{$customerModel->name} has no credit limit set, so this bill must be paid in full.";
+
+                if (empty($validated['override_credit'])) {
+                    throw new \RuntimeException($why.' Take more payment now, raise their limit, or ask the owner to approve.');
+                }
+                if (!$this->canOverrideCredit($currentShopId)) {
+                    throw new \RuntimeException($why.' Only the shop owner can approve going over the limit.');
+                }
+                $creditOverrideBy = auth()->id();
             }
         }
 
@@ -248,6 +327,7 @@ class OrderController extends Controller
             'shop_id' => $currentShopId,
             'customer_id' => $customerId,
             'created_by' => auth()->id(),
+            'credit_override_by' => $creditOverrideBy,
             'grand_total' => $totals['sub_total'],
             'discount' => $discount,
             'prices_include_tax' => $pricesIncludeTax,
@@ -263,16 +343,6 @@ class OrderController extends Controller
 
         if (!empty($orderItems)) {
             $order->orderItems()->createMany($orderItems);
-        }
-
-        // Payment Handling
-        $initialPaidAmount = isset($validated['paid_amount']) ? round((float) $validated['paid_amount'], 2) : $netAmount;
-        if ($initialPaidAmount > $netAmount) {
-            throw new \RuntimeException('Paid amount cannot exceed the bill total.');
-        }
-        // A guest bill has no ledger to carry a balance, so it must be settled now.
-        if (!$customerId && $initialPaidAmount < $netAmount) {
-            throw new \RuntimeException('Select a customer to bill on credit. Guest bills must be paid in full (₹'.number_format($netAmount, 2).').');
         }
 
         if ($initialPaidAmount > 0) {
@@ -322,7 +392,7 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
-        $order->load(['createdBy', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product']);
+        $order->load(['createdBy', 'creditOverrideBy:id,name', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product']);
 
         return Inertia::render('Orders/Show', ['order' => $order]);
     }

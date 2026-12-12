@@ -65,6 +65,10 @@ class ShopController extends Controller
                 return redirect()->back()->withInput()->withErrors(['name' => 'Shop name already exists.']);    
             }
             $validated = array_filter($validated);
+            // array_filter() drops 0, which is a valid margin.
+            if ($request->filled('wholesale_margin')) {
+                $validated['wholesale_margin'] = $request->validated('wholesale_margin');
+            }
             if ($request->hasFile('registration_certificate')) {
                 $validated['registration_certificate'] = $request->file('registration_certificate')->store('shop_certificate', 'public');
             }
@@ -111,6 +115,10 @@ class ShopController extends Controller
                 $valData['state']   = null;
             }
             $valData = array_filter($valData);
+            // array_filter() drops 0, which is a valid margin.
+            if ($request->filled('wholesale_margin')) {
+                $valData['wholesale_margin'] = $request->validated('wholesale_margin');
+            }
             
             $new_slug = Str::slug($valData['name']).'-'.$store->user_id;
             $old_slug = $store->slug;

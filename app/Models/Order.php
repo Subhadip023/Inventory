@@ -13,6 +13,7 @@ class Order extends Model
         'shop_id',
         'customer_id',
         'created_by',
+        'credit_override_by',
         'grand_total',
         'discount',
         'prices_include_tax',
@@ -51,6 +52,11 @@ class Order extends Model
     public function createdBy()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function creditOverrideBy()
+    {
+        return $this->belongsTo(User::class, 'credit_override_by');
     }
 
     public function orderItems()

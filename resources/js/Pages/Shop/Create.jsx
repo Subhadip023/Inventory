@@ -19,7 +19,7 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
         reg_upi_id: '',
         category_id: null,
         logo: null,
-        status: '',
+        wholesale_margin: 20,
         pincode: '',
         country: defult_selected_country_id || '',
         state: defult_selected_state_id || '',
@@ -227,6 +227,20 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
                                     onChange={(e) => createForm.setData('reg_upi_id', e.target.value)}
                                     error={createForm.errors.reg_upi_id}
                                 />
+                                {Number(createForm.data.type) === 2 && (
+                                    <div>
+                                        <FormInput
+                                            id="wholesale_margin"
+                                            label="Wholesale margin (%)"
+                                            type="number"
+                                            placeholder="20"
+                                            value={createForm.data.wholesale_margin}
+                                            onChange={(e) => createForm.setData('wholesale_margin', e.target.value)}
+                                            error={createForm.errors.wholesale_margin}
+                                        />
+                                        <p className="-mt-1 text-xs text-slate-500 dark:text-slate-400">Used when a batch has no wholesale rate: billed at MRP without GST, less this %.</p>
+                                    </div>
+                                )}
                             </div>
                         </div>
 

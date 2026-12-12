@@ -99,7 +99,7 @@ const ReceivePaymentModal = ({ show, onClose, customer, outstanding }) => {
     );
 };
 
-function Show({ customer, summary, orders = [], ledger = [], canDelete }) {
+function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholesale = false }) {
     const [tab, setTab] = useState('bills');
     const [editOpen, setEditOpen] = useState(false);
     const [payOpen, setPayOpen] = useState(false);
@@ -107,7 +107,9 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete }) {
     const deleteForm = useForm({});
 
     const creditLimit = Number(customer.credit_limit) || 0;
-    const overLimit = creditLimit > 0 && summary.balance > creditLimit;
+    // Wholesale: a limit of 0 means no credit at all. Retail: 0 means no limit.
+    const ceiling = creditLimit > 0 ? creditLimit : isWholesale ? 0 : null;
+    const overLimit = ceiling !== null && summary.balance > ceiling;
 
     const tabClass = (name) =>
         `px-4 py-2 text-sm font-medium border-b-2 ${
@@ -118,7 +120,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete }) {
 
     return (
         <DashboardLayout head={`Customer · ${customer.name}`}>
-            <CustomerFormModal show={editOpen} onClose={() => setEditOpen(false)} customer={customer} />
+            <CustomerFormModal show={editOpen} onClose={() => setEditOpen(false)} customer={customer} isWholesale={isWholesale} />
             <ReceivePaymentModal show={payOpen} onClose={() => setPayOpen(false)} customer={customer} outstanding={summary.outstanding} />
             <ConfirmModal
                 open={deleteOpen}
@@ -165,14 +167,14 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete }) {
                         label={summary.balance < 0 ? 'Advance' : 'Outstanding'}
                         value={formatCurrency(Math.abs(summary.balance))}
                         tone={summary.balance > 0 ? 'text-red-600' : 'text-green-600'}
-                        sub={creditLimit > 0 ? `Credit limit ${formatCurrency(creditLimit)}` : 'No credit limit set'}
+                        sub={creditLimit > 0 ? `Credit limit ${formatCurrency(creditLimit)}` : isWholesale ? 'No credit: bills must be paid in full' : 'No credit limit set'}
                     />
                     <Stat label="Last Purchase" value={formatDate(summary.last_purchase_at)} />
                 </div>
 
                 {overLimit && (
                     <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300">
-                        Outstanding balance is over this customer's credit limit by {formatCurrency(summary.balance - creditLimit)}.
+                        Outstanding balance is over this customer's credit limit by {formatCurrency(summary.balance - ceiling)}. New bills must be paid in full unless the owner approves.
                     </div>
                 )}
 

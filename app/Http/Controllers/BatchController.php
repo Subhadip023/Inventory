@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Batch;
 use App\Models\Product;
+use App\Models\Shop;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -16,6 +17,14 @@ class BatchController extends Controller
             abort(403, 'Unauthorized. No active store session selected.');
         }
         return (int) $shopId;
+    }
+
+    /** What the batch form needs to explain how a blank selling price is billed. */
+    private function shopPricing(int $shopId): array
+    {
+        $shop = Shop::findOrFail($shopId);
+
+        return ['is_wholesale' => $shop->isWholesale(), 'wholesale_margin' => $shop->wholesaleMargin()];
     }
 
     public function index(Request $request)
@@ -45,6 +54,7 @@ class BatchController extends Controller
             'batches'  => $batches,
             'products' => $products,
             'filters'  => $request->only(['search']),
+            'shop'     => $this->shopPricing($shopId),
         ]);
     }
 
