@@ -21,7 +21,7 @@ import Checkbox from '@/Components/Form/Checkbox';
 import ImportModal from './ImportModal';
 import { HiUpload } from 'react-icons/hi';
 
-const Index = ({ universalProducts, per_page, allCategory = [], filterData = {}, gstSlabs = [0, 0.25, 3, 5, 18, 40], importLimits = null }) => {
+const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = [], filterData = {}, gstSlabs = [0, 0.25, 3, 5, 18, 40], importLimits = null }) => {
     const [products, setProducts] = useState(universalProducts.data || []);
     const [currentPage, setCurrentPage] = useState(universalProducts.current_page || 1);
     const [totalPages, setTotalPages] = useState(universalProducts.last_page || 1);
@@ -29,9 +29,10 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
     const [openInactiveConfirmationModal, setOpenInactiveConfirmationModal] = useState(false);
     const [openConfirmProductDeleteModal, setOpenConfirmProductDeleteModal] = useState(false);
     const [openProductFormModal, setOpenProductFormModal] = useState(false);
-    const [perPage, setPerPage] = useState(filterData['per_page'] || 5);
+    const [perPage, setPerPage] = useState(filterData['per_page'] || 10);
     const [categoryId, setCategoryId] = useState(filterData['medicine_category_id'] || null);
     const [filterVarified, setFilterVarified] = useState(filterData['verified'] || 'all');
+    const [manufacturer, setManufacturer] = useState(filterData['manufacturer'] || 'all');
     const [searchText, setSearchText] = useState('');
     const [openImportModal, setOpenImportModal] = useState(false);
     // GST suggested from the HSN code (super admin rules), shown under the GST field.
@@ -70,6 +71,28 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
         ...allCategory.map(cat => ({ id: cat.id, name: cat.name }))
     ];
 
+    const manufacturerOptions = [
+        { id: 'all', name: 'All Manufacturers' },
+        ...manufacturers.map(m => ({ id: m, name: m }))
+    ];
+
+    // Current filters merged with any overrides, so every filter keeps the others.
+    const applyFilters = (overrides = {}) => {
+        paginationForm.get(route('universal-products.index', {
+            per_page: perPage,
+            medicine_category_id: categoryId,
+            verified: filterVarified,
+            manufacturer,
+            ...overrides,
+        }));
+    };
+
+    const filterManufacturer = (e) => {
+        e.preventDefault();
+        setManufacturer(e.target.value);
+        applyFilters({ manufacturer: e.target.value });
+    };
+
     const drugScheduleOptions = [
         { id: 'OTC', name: 'OTC (Over The Counter)' },
         { id: 'H', name: 'Schedule H (Prescription)' },
@@ -82,14 +105,14 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
         e.preventDefault();
         const selectedCat = e.target.value;
         setCategoryId(selectedCat);
-        paginationForm.get(route('universal-products.index', { per_page: perPage, medicine_category_id: selectedCat, verified: filterVarified }));
+        applyFilters({ medicine_category_id: selectedCat });
     };
 
     const filterVarifiedChange = (e) => {
         e.preventDefault();
         const selectedVerified = e.target.value;
         setFilterVarified(selectedVerified);
-        paginationForm.get(route('universal-products.index', { per_page: perPage, medicine_category_id: categoryId, verified: selectedVerified }));
+        applyFilters({ verified: selectedVerified });
     };
 
     const allpaginationOptions = paginationOptions.filter(option => {
@@ -116,13 +139,13 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
     };
 
     const onPageChange = (page) => {
-        paginationForm.get(route('universal-products.index', { page: page, per_page: perPage, medicine_category_id: categoryId, verified: filterVarified }));
+        applyFilters({ page });
     };
 
     const handlePerPageChange = (e) => {
         const newPerPage = e.target.value;
         setPerPage(newPerPage);
-        paginationForm.get(route('universal-products.index', { per_page: newPerPage, medicine_category_id: categoryId, verified: filterVarified }));
+        applyFilters({ per_page: newPerPage });
     };
 
     const handleProductVerification = (e) => {
@@ -316,6 +339,8 @@ const Index = ({ universalProducts, per_page, allCategory = [], filterData = {},
                                 { id: '0', name: "Unverified" },
                             ]
                         } value={filterVarified} id="Verified" label="Verified" width='w-44' />
+
+                        <FormSelect onChange={filterManufacturer} options={manufacturerOptions} value={manufacturer} id="manufacturer" label="Manufacturer" width='w-56' />
 
                         <FormSelect onChange={filterCategory} options={categoryOptions} value={categoryId || 'all'} id="category" label="Category" width='w-44' />
 

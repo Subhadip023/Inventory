@@ -29,7 +29,23 @@ class UniversalProductController extends Controller
             }
         }
 
-        $products = $query->orderBy('id', 'desc')->paginate(10)->withQueryString();
+        if (($manufacturer = $request->input('manufacturer')) && $manufacturer !== 'all') {
+            $query->where('manufacturer', $manufacturer);
+        }
+
+        $verified = $request->input('verified');
+        if ($verified === '1' || $verified === '0') {
+            $query->where('verified', (bool) $verified);
+        }
+
+        $perPage = $request->input('per_page', 10);
+        $perPage = match (true) {
+            $perPage === 'all' => max(1, (clone $query)->count()),
+            (int) $perPage > 0 => min((int) $perPage, 500),
+            default => 10,
+        };
+
+        $products = $query->orderBy('id', 'desc')->paginate($perPage)->withQueryString();
 
         // Rate suggested by the HSN rules, so the list can flag products whose GST looks wrong.
         $rules = \App\Models\HsnGstRate::all();
@@ -39,12 +55,18 @@ class UniversalProductController extends Controller
             return $p;
         });
         $allCategory = MedicineCategory::orderBy('name')->get();
+        $manufacturers = UniversalProduct::whereNotNull('manufacturer')
+            ->where('manufacturer', '!=', '')
+            ->distinct()
+            ->orderBy('manufacturer')
+            ->pluck('manufacturer');
 
         log_user_activity('universal_products', 'User visited universal products page');
 
         return Inertia::render('UniversalProduct/Index', [
             'universalProducts' => $products,
             'allCategory' => $allCategory,
+            'manufacturers' => $manufacturers,
             'filterData' => $request->all(),
             'gstSlabs' => \App\Support\Gst::SLABS,
             'importLimits' => \App\Http\Controllers\UniversalProductImportController::limits(),
