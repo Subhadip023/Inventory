@@ -97,10 +97,16 @@ const Welcome = ({ stores = [] }) => {
                                                 </h3>
                                             </div>
 
-                                            <div className="mt-4 pt-2 border-t border-gray-200/60 dark:border-slate-800 flex items-center justify-between text-xs text-mainColor font-semibold group-hover:translate-x-0.5 transition-transform">
-                                                <span>Enter Store</span>
-                                                <HiArrowRight className="w-3.5 h-3.5" />
-                                            </div>
+                                            {store.status === 'inactive' ? (
+                                                <div className="mt-4 pt-2 border-t border-gray-200/60 dark:border-slate-800 text-xs text-red-600 font-semibold">
+                                                    Suspended. Contact support.
+                                                </div>
+                                            ) : (
+                                                <div className="mt-4 pt-2 border-t border-gray-200/60 dark:border-slate-800 flex items-center justify-between text-xs text-mainColor font-semibold group-hover:translate-x-0.5 transition-transform">
+                                                    <span>Enter Store</span>
+                                                    <HiArrowRight className="w-3.5 h-3.5" />
+                                                </div>
+                                            )}
                                         </div>
                                     );
                                 })}

@@ -164,6 +164,9 @@ class ShopController extends Controller
         if (!$shop_id || !auth()->user()->belongsToShop($shop_id)) {
             return redirect()->route('home')->with('error', 'Shop Not Found');
         }
+        if (Shop::whereKey($shop_id)->value('status') === Shop::STATUS_INACTIVE) {
+            return redirect()->route('home')->with('error', 'This shop has been suspended. Please contact support.');
+        }
         session()->put('current_shop', $shop_id);
         return redirect()->route('shop.dashboard');
     }

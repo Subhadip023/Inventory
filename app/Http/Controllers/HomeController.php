@@ -9,6 +9,7 @@ use Illuminate\Foundation\Application;
 use App\Models\UserSetting;
 use App\Models\MedicineCategory;
 use App\Models\UniversalProduct;
+use App\Models\Order;
 use App\Models\Shop;
 use App\Models\User;
 
@@ -28,20 +29,46 @@ class HomeController extends Controller
         return Inertia::render('Welcome', ['stores' => $stores ?? []]);
     }
 
-    public function superadminDashboard(){
+    public function superadminDashboard()
+    {
         log_user_activity('dashboard', 'User visited dashboard');
 
-        $medicineCategories = MedicineCategory::orderBy('name')->get();
+        $today = now()->startOfDay();
+        $last30 = now()->subDays(29)->startOfDay();
+
         $stats = [
-            'total_medicine_categories' => $medicineCategories->count(),
-            'total_universal_products' => UniversalProduct::count(),
-            'total_shops' => Shop::count(),
-            'total_users' => User::count(),
+            'shops' => Shop::count(),
+            'active_shops' => Shop::where('status', Shop::STATUS_ACTIVE)->count(),
+            'suspended_shops' => Shop::where('status', Shop::STATUS_INACTIVE)->count(),
+            'retail_shops' => Shop::where('type', Shop::TYPE_RETAIL)->count(),
+            'wholesale_shops' => Shop::where('type', Shop::TYPE_WHOLESALE)->count(),
+            'users' => User::count(),
+            'super_admins' => User::where('is_super_admin', true)->count(),
+            'new_users_30d' => User::where('created_at', '>=', $last30)->count(),
+            'universal_products' => UniversalProduct::count(),
+            'unverified_products' => UniversalProduct::where('verified', false)->count(),
+            'medicine_categories' => MedicineCategory::count(),
+            'orders' => Order::count(),
+            'orders_today' => Order::where('created_at', '>=', $today)->count(),
+            'revenue_today' => (float) Order::where('created_at', '>=', $today)->sum('net_amount'),
+            'revenue_30d' => (float) Order::where('created_at', '>=', $last30)->sum('net_amount'),
         ];
 
+        $topShops = Shop::query()
+            ->select('id', 'name', 'type', 'status')
+            ->withCount(['orders' => fn ($q) => $q->where('created_at', '>=', $last30)])
+            ->withSum(['orders as revenue' => fn ($q) => $q->where('created_at', '>=', $last30)], 'net_amount')
+            ->orderByDesc('revenue')
+            ->take(5)
+            ->get();
+
         return Inertia::render('SuperAdmin/Dashboard', [
-            'medicineCategories' => $medicineCategories,
             'stats' => $stats,
+            'topShops' => $topShops,
+            'recentShops' => Shop::with('owner:id,name')->latest()->take(5)
+                ->get(['id', 'name', 'type', 'status', 'user_id', 'created_at']),
+            'recentUsers' => User::latest()->take(5)
+                ->get(['id', 'name', 'email', 'is_super_admin', 'created_at']),
         ]);
     }
 }

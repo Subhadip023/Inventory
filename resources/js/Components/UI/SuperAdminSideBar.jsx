@@ -9,6 +9,7 @@ import {
     HiOutlinePlusSm,
     HiReceiptTax,
     HiExclamationCircle,
+    HiOfficeBuilding,
 } from "react-icons/hi";
 import { Link } from '@inertiajs/react';
 import { twMerge } from "tailwind-merge";
@@ -25,8 +26,12 @@ const SuperAdminSideBar = ({ classNames = '', signOut }) => {
             <Sidebar aria-label="SuperAdmin Sidebar Navigation" theme={customSidebarTheme} className="h-full w-full">
                 <SidebarItems>
                     <SidebarItemGroup>
-                        <SidebarItem as={Link} href={route('dashboard')} icon={HiChartPie} active={route().current('dashboard') || route().current('superadmin.dashboard')}>
+                        <SidebarItem as={Link} href={route('superadmin.dashboard')} icon={HiChartPie} active={route().current('superadmin.dashboard')}>
                             Dashboard
+                        </SidebarItem>
+
+                        <SidebarItem as={Link} href={route('superadmin.shops.index')} active={route().current('superadmin.shops.index')} icon={HiOfficeBuilding}>
+                            Shops
                         </SidebarItem>
 
                         <SidebarItem as={Link} href={route('universal-products.index')} active={route().current('universal-products.index')} icon={HiShoppingBag}>

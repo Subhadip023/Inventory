@@ -15,6 +15,9 @@ class Shop extends Model
     const TYPE_RETAIL = 1;
     const TYPE_WHOLESALE = 2;
 
+    const STATUS_ACTIVE = 'active';
+    const STATUS_INACTIVE = 'inactive';
+
     protected $casts = [
         'type' => 'integer',
     ];
@@ -52,6 +55,21 @@ class Shop extends Model
                     ->using(ShopUser::class)
                     ->withPivot('role')
                     ->withTimestamps();
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status !== self::STATUS_INACTIVE;
+    }
+
+    public function products()
+    {
+        return $this->hasMany(Product::class);
+    }
+
+    public function orders()
+    {
+        return $this->hasMany(Order::class);
     }
 
     public function owner()
