@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
         // Not mass assignable on purpose; set it explicitly.
         $user->forceFill(['is_super_admin' => true, 'email_verified_at' => $user->email_verified_at ?? now()])->save();
 
+        $this->call(RolePermissionSeeder::class);
         $this->call(MedicineCategorySeeder::class);
         $this->call(UniversalProductSeeder::class);
     }
