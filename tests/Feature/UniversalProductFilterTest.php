@@ -21,16 +21,19 @@ class UniversalProductFilterTest extends TestCase
         UniversalProduct::create(['name' => 'Crocin', 'slug' => 'crocin', 'manufacturer' => 'GSK', 'verified' => false]);
         UniversalProduct::create(['name' => 'Calpol', 'slug' => 'calpol', 'manufacturer' => 'GSK', 'verified' => true]);
 
+        $gsk = \App\Models\Manufacturer::where('name', 'GSK')->value('id');
+
         $this->actingAs($admin)
-            ->get(route('universal-products.index', ['manufacturer' => 'GSK']))
+            ->get(route('universal-products.index', ['manufacturer_id' => $gsk]))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('manufacturers', ['GSK', 'Micro Labs'])
+                ->where('manufacturers.0.name', 'GSK')
+                ->where('manufacturers.1.name', 'Micro Labs')
                 ->has('universalProducts.data', 2)
                 ->where('universalProducts.data.0.manufacturer', 'GSK'));
 
         // Combines with the verification filter.
         $this->actingAs($admin)
-            ->get(route('universal-products.index', ['manufacturer' => 'GSK', 'verified' => '1']))
+            ->get(route('universal-products.index', ['manufacturer_id' => $gsk, 'verified' => '1']))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('universalProducts.data', 1)
                 ->where('universalProducts.data.0.name', 'Calpol'));

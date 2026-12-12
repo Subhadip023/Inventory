@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\HsnGstRate;
+use App\Models\Manufacturer;
 use App\Models\MedicineCategory;
 use App\Models\UniversalProduct;
 use App\Support\Gst;
@@ -142,11 +143,14 @@ class UniversalProductImport
                     $counts['categories'] = count($this->ctx['created_categories']);
                 }
 
+                $manufacturer = $this->manufacturer($d['manufacturer']);
+
                 $buffer[] = [
                     'name' => $d['name'],
-                    'slug' => $this->claimSlug($d['name'], $d['manufacturer'], $slugs),
+                    'slug' => $this->claimSlug($d['name'], $manufacturer['name'], $slugs),
                     'salt_composition' => $d['salt_composition'],
-                    'manufacturer' => $d['manufacturer'],
+                    'manufacturer' => $manufacturer['name'],
+                    'manufacturer_id' => $manufacturer['id'],
                     'medicine_category_id' => $categoryId,
                     'hsn_code' => $d['hsn_code'],
                     'gst_rate' => $d['gst_rate'],
@@ -206,6 +210,7 @@ class UniversalProductImport
                 ->mapWithKeys(fn ($p) => [self::key($p->name, $p->manufacturer) => true])
                 ->all(),
             'seen' => [],
+            'manufacturers' => [],       // slug => [id, name], resolved during import
             'new_categories' => [],      // key => display name, found in this file
             'created_categories' => [],  // key => id, created during import
         ];
@@ -225,6 +230,25 @@ class UniversalProductImport
         }
 
         return $this->ctx['created_categories'][$key];
+    }
+
+    /**
+     * Existing manufacturer for this name (any case/punctuation), created if new.
+     * Bulk insert skips model events, so the link is set here. One query per name.
+     */
+    private function manufacturer(?string $name): array
+    {
+        $name = Manufacturer::cleanName($name);
+        if ($name === null) {
+            return ['id' => null, 'name' => null];
+        }
+        $slug = Manufacturer::slugFor($name);
+        if (! isset($this->ctx['manufacturers'][$slug])) {
+            $m = Manufacturer::resolve($name);
+            $this->ctx['manufacturers'][$slug] = ['id' => $m->id, 'name' => $m->name];
+        }
+
+        return $this->ctx['manufacturers'][$slug];
     }
 
     private function memoryLimitBytes(): int

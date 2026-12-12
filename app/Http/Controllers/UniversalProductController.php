@@ -29,8 +29,8 @@ class UniversalProductController extends Controller
             }
         }
 
-        if (($manufacturer = $request->input('manufacturer')) && $manufacturer !== 'all') {
-            $query->where('manufacturer', $manufacturer);
+        if (($manufacturerId = $request->input('manufacturer_id')) && $manufacturerId !== 'all') {
+            $query->where('manufacturer_id', $manufacturerId);
         }
 
         $verified = $request->input('verified');
@@ -55,11 +55,7 @@ class UniversalProductController extends Controller
             return $p;
         });
         $allCategory = MedicineCategory::orderBy('name')->get();
-        $manufacturers = UniversalProduct::whereNotNull('manufacturer')
-            ->where('manufacturer', '!=', '')
-            ->distinct()
-            ->orderBy('manufacturer')
-            ->pluck('manufacturer');
+        $manufacturers = \App\Models\Manufacturer::orderBy('name')->get(['id', 'name']);
 
         log_user_activity('universal_products', 'User visited universal products page');
 

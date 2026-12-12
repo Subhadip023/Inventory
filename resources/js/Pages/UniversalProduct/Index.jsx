@@ -8,6 +8,7 @@ import { FaSearch } from "react-icons/fa";
 import { HiPlusCircle, HiPencilAlt } from 'react-icons/hi';
 import axios from 'axios';
 import Select from 'react-select';
+import CreatableSelect from 'react-select/creatable';
 import FormSelect from '@/Components/Form/FormSelect';
 import { Link, useForm } from '@inertiajs/react';
 import Icons from '@/Components/UI/Icons';
@@ -33,7 +34,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
     const [perPage, setPerPage] = useState(filterData['per_page'] || 10);
     const [categoryId, setCategoryId] = useState(filterData['medicine_category_id'] || null);
     const [filterVarified, setFilterVarified] = useState(filterData['verified'] || 'all');
-    const [manufacturer, setManufacturer] = useState(filterData['manufacturer'] || 'all');
+    const [manufacturerId, setManufacturerId] = useState(filterData['manufacturer_id'] || 'all');
     const [searchText, setSearchText] = useState('');
     const [openImportModal, setOpenImportModal] = useState(false);
     // GST suggested from the HSN code (super admin rules), shown under the GST field.
@@ -72,7 +73,15 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
         ...allCategory.map(cat => ({ id: cat.id, name: cat.name }))
     ];
 
-    const manufacturerOptions = manufacturers.map(m => ({ value: m, label: m }));
+    const manufacturerOptions = manufacturers.map(m => ({ value: String(m.id), label: m.name }));
+    // Product form works by name: picking one links it, typing a new name creates it (server side).
+    const manufacturerNameOptions = manufacturers.map(m => ({ value: m.name, label: m.name }));
+    const selectStyles = {
+        control: (base) => ({ ...base, minHeight: '42px', borderRadius: '0.5rem', fontSize: '0.875rem' }),
+        menu: (base) => ({ ...base, fontSize: '0.875rem' }),
+        menuPortal: (base) => ({ ...base, zIndex: 60 }),
+    };
+    const portalTarget = typeof document !== 'undefined' ? document.body : null;
 
     // Current filters merged with any overrides, so every filter keeps the others.
     const applyFilters = (overrides = {}) => {
@@ -80,7 +89,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
             per_page: perPage,
             medicine_category_id: categoryId,
             verified: filterVarified,
-            manufacturer,
+            manufacturer_id: manufacturerId,
             ...overrides,
         }));
     };
@@ -88,8 +97,8 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
     // Cleared (null) means every manufacturer.
     const filterManufacturer = (option) => {
         const value = option?.value ?? 'all';
-        setManufacturer(value);
-        applyFilters({ manufacturer: value });
+        setManufacturerId(value);
+        applyFilters({ manufacturer_id: value });
     };
 
     const drugScheduleOptions = [
@@ -250,7 +259,22 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
                         </div>
 
                         <div>
-                            <FormInput id='manufacturer' label='Manufacturer / Pharma Company' type='text' placeholder='e.g. Cipla Ltd, Sun Pharma' value={universalProductForm.data.manufacturer} onChange={(e) => universalProductForm.setData('manufacturer', e.target.value)} error={universalProductForm.errors.manufacturer} />
+                            <div className='my-2'>
+                                <label htmlFor='product_manufacturer' className='mb-2 block text-sm font-medium text-gray-900 dark:text-white'>Manufacturer / Pharma Company</label>
+                                <CreatableSelect
+                                    inputId='product_manufacturer'
+                                    options={manufacturerNameOptions}
+                                    value={universalProductForm.data.manufacturer ? { value: universalProductForm.data.manufacturer, label: universalProductForm.data.manufacturer } : null}
+                                    onChange={(o) => universalProductForm.setData('manufacturer', o?.value ?? '')}
+                                    isClearable
+                                    placeholder='Search or type a new one, e.g. Cipla Ltd'
+                                    formatCreateLabel={(v) => `Add new manufacturer "${v}"`}
+                                    classNamePrefix='react-select'
+                                    menuPlacement='auto'
+                                    styles={selectStyles}
+                                />
+                                {universalProductForm.errors.manufacturer && <div className="text-red-500">{universalProductForm.errors.manufacturer}</div>}
+                            </div>
                         </div>
 
                         <div>
@@ -344,18 +368,14 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
                             <Select
                                 inputId='manufacturer'
                                 options={manufacturerOptions}
-                                value={manufacturerOptions.find(o => o.value === manufacturer) || null}
+                                value={manufacturerOptions.find(o => o.value === String(manufacturerId)) || null}
                                 onChange={filterManufacturer}
                                 isClearable
                                 placeholder='All Manufacturers'
                                 noOptionsMessage={() => 'No manufacturer found'}
                                 classNamePrefix='react-select'
-                                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
-                                styles={{
-                                    control: (base) => ({ ...base, minHeight: '42px', borderRadius: '0.5rem', fontSize: '0.875rem' }),
-                                    menu: (base) => ({ ...base, fontSize: '0.875rem' }),
-                                    menuPortal: (base) => ({ ...base, zIndex: 50 }),
-                                }}
+                                menuPortalTarget={portalTarget}
+                                styles={selectStyles}
                             />
                         </div>
 

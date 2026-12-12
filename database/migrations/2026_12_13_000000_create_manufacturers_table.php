@@ -1,0 +1,59 @@
+<?php
+
+use App\Models\Manufacturer;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('manufacturers', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('slug')->unique();
+            $table->timestamps();
+        });
+
+        Schema::table('universal_products', function (Blueprint $table) {
+            $table->foreignId('manufacturer_id')->nullable()->after('manufacturer')
+                ->constrained('manufacturers')->nullOnDelete();
+        });
+
+        // One manufacturer per distinct name (ignoring case, spacing, punctuation);
+        // link every product and tidy its name copy to the chosen spelling.
+        $ids = [];
+        $now = now();
+        DB::table('universal_products')->whereNotNull('manufacturer')->orderBy('id')
+            ->select(['id', 'manufacturer'])
+            ->chunkById(500, function ($rows) use (&$ids, $now) {
+                foreach ($rows as $row) {
+                    $name = Manufacturer::cleanName($row->manufacturer);
+                    if ($name === null) {
+                        DB::table('universal_products')->where('id', $row->id)->update(['manufacturer' => null]);
+
+                        continue;
+                    }
+                    $slug = Manufacturer::slugFor($name);
+                    if (! isset($ids[$slug])) {
+                        $ids[$slug] = [
+                            'id' => DB::table('manufacturers')->insertGetId(['name' => $name, 'slug' => $slug, 'created_at' => $now, 'updated_at' => $now]),
+                            'name' => $name,
+                        ];
+                    }
+                    DB::table('universal_products')->where('id', $row->id)
+                        ->update(['manufacturer_id' => $ids[$slug]['id'], 'manufacturer' => $ids[$slug]['name']]);
+                }
+            });
+    }
+
+    public function down(): void
+    {
+        Schema::table('universal_products', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('manufacturer_id');
+        });
+        Schema::dropIfExists('manufacturers');
+    }
+};

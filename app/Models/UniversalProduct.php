@@ -17,6 +17,7 @@ class UniversalProduct extends Model
         'description',
         'salt_composition',
         'manufacturer',
+        'manufacturer_id',
         'hsn_code',
         'gst_rate',
         'drug_schedule',
@@ -28,6 +29,27 @@ class UniversalProduct extends Model
         'verified' => 'boolean',
         'gst_rate' => 'decimal:2',
     ];
+
+    protected static function booted(): void
+    {
+        // manufacturer_id is the real link; the manufacturer column keeps a copy of
+        // the name for the screens that show it. Setting either fills the other, so
+        // forms, the seeder and code that only knows a name all stay in step.
+        static::saving(function (UniversalProduct $p) {
+            if ($p->isDirty('manufacturer_id')) {
+                $p->manufacturer = $p->manufacturer_id ? Manufacturer::find($p->manufacturer_id)?->name : null;
+            } elseif ($p->isDirty('manufacturer')) {
+                $m = Manufacturer::resolve($p->manufacturer);
+                $p->manufacturer_id = $m?->id;
+                $p->manufacturer = $m?->name;
+            }
+        });
+    }
+
+    public function manufacturerRef()
+    {
+        return $this->belongsTo(Manufacturer::class, 'manufacturer_id');
+    }
 
     /**
      * slug is unique, but two products can share a name (different manufacturers):
