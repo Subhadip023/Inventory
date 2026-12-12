@@ -35,7 +35,8 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
     const [categoryId, setCategoryId] = useState(filterData['medicine_category_id'] || null);
     const [filterVarified, setFilterVarified] = useState(filterData['verified'] || 'all');
     const [manufacturerId, setManufacturerId] = useState(filterData['manufacturer_id'] || 'all');
-    const [searchText, setSearchText] = useState('');
+    const [searchText, setSearchText] = useState(filterData['search'] || '');
+    const searchTimer = useRef(null);
     const [openImportModal, setOpenImportModal] = useState(false);
     // GST suggested from the HSN code (super admin rules), shown under the GST field.
     const [gstSuggestion, setGstSuggestion] = useState(null);
@@ -102,14 +103,17 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
     const portalTarget = typeof document !== 'undefined' ? document.body : null;
 
     // Current filters merged with any overrides, so every filter keeps the others.
-    const applyFilters = (overrides = {}) => {
+    // Search text is a filter too, so search + dropdowns + pages all agree.
+    const applyFilters = (overrides = {}, options = {}) => {
+        const search = searchText.trim();
         paginationForm.get(route('universal-products.index', {
             per_page: perPage,
             medicine_category_id: categoryId,
             verified: filterVarified,
             manufacturer_id: manufacturerId,
+            search: search.length >= 2 ? search : undefined,
             ...overrides,
-        }));
+        }), options);
     };
 
     // Cleared (null) means every manufacturer.
@@ -153,16 +157,19 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
         setTotalPages(universalProducts.last_page || 1);
     }, [universalProducts]);
 
+    // Searches the server with the current filters, from page 1, once typing pauses.
+    // Keeps the page's state so the box doesn't lose focus while results reload.
     const searchProduct = (e) => {
-        e.preventDefault();
-        setSearchText(e.target.value);
-        if (e.target.value.trim().length < 2) {
-            setProducts(universalProducts.data || []);
-            return;
-        }
-        axios.post(route('universal-products.search', { search: e.target.value })).then(res => {
-            setProducts(res.data.data ?? []);
-        });
+        const text = e.target.value;
+        setSearchText(text);
+        clearTimeout(searchTimer.current);
+        searchTimer.current = setTimeout(() => {
+            const search = text.trim();
+            applyFilters(
+                { search: search.length >= 2 ? search : undefined, page: undefined },
+                { preserveState: true, preserveScroll: true, replace: true },
+            );
+        }, 350);
     };
 
     const onPageChange = (page) => {
@@ -361,7 +368,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
 
                 <div className='flex flex-col sm:flex-row items-center justify-between w-full mb-4 gap-4'>
                     <div className='w-full sm:w-1/2 flex items-center justify-start'>
-                        <TextInput id="search" type="text" icon={FaSearch} placeholder="Search Product / Salt / Manufacturer..." required className='w-full' onChange={searchProduct} />
+                        <TextInput id="search" type="text" icon={FaSearch} placeholder="Search Product / Salt / Manufacturer..." className='w-full' value={searchText} onChange={searchProduct} />
                     </div>
                     <div className='flex items-center gap-2'>
                         <button
