@@ -78,4 +78,26 @@ class ManufacturerTest extends TestCase
         $this->assertEquals([$gsk, $gsk], UniversalProduct::whereIn('name', ['Crocin', 'Calpol'])->pluck('manufacturer_id')->all());
         $this->assertSame(0, UniversalProduct::whereNull('manufacturer_id')->count());
     }
+
+    public function test_search_returns_at_most_50_matches_starting_ones_first(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_super_admin' => true])->save();
+
+        $now = now();
+        Manufacturer::insert(collect(range(1, 3000))->map(fn ($i) => ['name' => "Pharma {$i}", 'slug' => "pharma-{$i}", 'created_at' => $now, 'updated_at' => $now])->all());
+        Manufacturer::create(['name' => 'Medicip', 'slug' => 'medicip']);
+        Manufacturer::create(['name' => 'Cipla Ltd', 'slug' => 'cipla-ltd']);
+
+        $this->actingAs($admin)->getJson(route('manufacturers.search'))->assertOk()->assertJsonCount(50, 'data');
+
+        $this->actingAs($admin)->getJson(route('manufacturers.search', ['q' => 'cip']))
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Cipla Ltd')
+            ->assertJsonPath('data.1.name', 'Medicip')
+            ->assertJsonCount(2, 'data');
+
+        $shopUser = User::factory()->create();
+        $this->actingAs($shopUser)->getJson(route('manufacturers.search'))->assertForbidden();
+    }
 }

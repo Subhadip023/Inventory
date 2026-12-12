@@ -55,14 +55,17 @@ class UniversalProductController extends Controller
             return $p;
         });
         $allCategory = MedicineCategory::orderBy('name')->get();
-        $manufacturers = \App\Models\Manufacturer::orderBy('name')->get(['id', 'name']);
+        // Only the chosen manufacturer, to label the filter; the picker searches on demand.
+        $selectedManufacturer = $request->filled('manufacturer_id') && $request->input('manufacturer_id') !== 'all'
+            ? \App\Models\Manufacturer::find($request->input('manufacturer_id'), ['id', 'name'])
+            : null;
 
         log_user_activity('universal_products', 'User visited universal products page');
 
         return Inertia::render('UniversalProduct/Index', [
             'universalProducts' => $products,
             'allCategory' => $allCategory,
-            'manufacturers' => $manufacturers,
+            'selectedManufacturer' => $selectedManufacturer,
             'filterData' => $request->all(),
             'gstSlabs' => \App\Support\Gst::SLABS,
             'importLimits' => \App\Http\Controllers\UniversalProductImportController::limits(),

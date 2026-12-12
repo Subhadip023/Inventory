@@ -26,8 +26,8 @@ class UniversalProductFilterTest extends TestCase
         $this->actingAs($admin)
             ->get(route('universal-products.index', ['manufacturer_id' => $gsk]))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('manufacturers.0.name', 'GSK')
-                ->where('manufacturers.1.name', 'Micro Labs')
+                ->where('selectedManufacturer.name', 'GSK')
+                ->missing('manufacturers')
                 ->has('universalProducts.data', 2)
                 ->where('universalProducts.data.0.manufacturer', 'GSK'));
 

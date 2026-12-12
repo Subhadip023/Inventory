@@ -25,6 +25,7 @@ Route::prefix('superadmin')
         Route::post('universal-products-search', [UniversalProductController::class, 'search'])->name('universal-products.search');
         Route::post('universal-products-change-status', [UniversalProductController::class, 'changeVarifyStatus'])->name('universal-products.changeVarifyStatus');
         Route::resource('medicine-categories', MedicineCategoryController::class);
+        Route::get('manufacturers/search', [\App\Http\Controllers\SuperAdmin\ManufacturerController::class, 'search'])->name('manufacturers.search');
 });
 
 

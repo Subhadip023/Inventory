@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow, TextInput, Pagination, Tooltip } from "flowbite-react";
 import paginationOptions from '@/utils/paginationOptions';
@@ -7,8 +7,8 @@ import AddButton from '@/Components/Buttons/AddButton';
 import { FaSearch } from "react-icons/fa";
 import { HiPlusCircle, HiPencilAlt } from 'react-icons/hi';
 import axios from 'axios';
-import Select from 'react-select';
-import CreatableSelect from 'react-select/creatable';
+import AsyncSelect from 'react-select/async';
+import AsyncCreatableSelect from 'react-select/async-creatable';
 import FormSelect from '@/Components/Form/FormSelect';
 import { Link, useForm } from '@inertiajs/react';
 import Icons from '@/Components/UI/Icons';
@@ -23,7 +23,7 @@ import Checkbox from '@/Components/Form/Checkbox';
 import ImportModal from './ImportModal';
 import { HiUpload } from 'react-icons/hi';
 
-const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = [], filterData = {}, gstSlabs = [0, 0.25, 3, 5, 18, 40], importLimits = null }) => {
+const Index = ({ universalProducts, per_page, allCategory = [], selectedManufacturer = null, filterData = {}, gstSlabs = [0, 0.25, 3, 5, 18, 40], importLimits = null }) => {
     const [products, setProducts] = useState(universalProducts.data || []);
     const [currentPage, setCurrentPage] = useState(universalProducts.current_page || 1);
     const [totalPages, setTotalPages] = useState(universalProducts.last_page || 1);
@@ -73,9 +73,27 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
         ...allCategory.map(cat => ({ id: cat.id, name: cat.name }))
     ];
 
-    const manufacturerOptions = manufacturers.map(m => ({ value: String(m.id), label: m.name }));
+    // There can be thousands of manufacturers: the pickers ask the server for
+    // up to 50 matches as you type (debounced) instead of loading them all.
+    // One timer per picker, so the filter and the form never cancel each other.
+    const filterTimer = useRef(null);
+    const formTimer = useRef(null);
+    const searchManufacturers = (text, timer) => new Promise((resolve) => {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+            axios.get(route('manufacturers.search'), { params: { q: text } })
+                .then(({ data }) => resolve(data.data ?? []))
+                .catch(() => resolve([]));
+        }, 250);
+    });
+    const loadManufacturerOptions = (text) => searchManufacturers(text, filterTimer)
+        .then(list => list.map(m => ({ value: String(m.id), label: m.name })));
     // Product form works by name: picking one links it, typing a new name creates it (server side).
-    const manufacturerNameOptions = manufacturers.map(m => ({ value: m.name, label: m.name }));
+    const loadManufacturerNameOptions = (text) => searchManufacturers(text, formTimer)
+        .then(list => list.map(m => ({ value: m.name, label: m.name })));
+    const [manufacturerFilterValue, setManufacturerFilterValue] = useState(
+        selectedManufacturer ? { value: String(selectedManufacturer.id), label: selectedManufacturer.name } : null
+    );
     const selectStyles = {
         control: (base) => ({ ...base, minHeight: '42px', borderRadius: '0.5rem', fontSize: '0.875rem' }),
         menu: (base) => ({ ...base, fontSize: '0.875rem' }),
@@ -98,6 +116,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
     const filterManufacturer = (option) => {
         const value = option?.value ?? 'all';
         setManufacturerId(value);
+        setManufacturerFilterValue(option);
         applyFilters({ manufacturer_id: value });
     };
 
@@ -261,9 +280,12 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
                         <div>
                             <div className='my-2'>
                                 <label htmlFor='product_manufacturer' className='mb-2 block text-sm font-medium text-gray-900 dark:text-white'>Manufacturer / Pharma Company</label>
-                                <CreatableSelect
+                                <AsyncCreatableSelect
                                     inputId='product_manufacturer'
-                                    options={manufacturerNameOptions}
+                                    cacheOptions
+                                    defaultOptions
+                                    loadOptions={loadManufacturerNameOptions}
+                                    loadingMessage={() => 'Searching...'}
                                     value={universalProductForm.data.manufacturer ? { value: universalProductForm.data.manufacturer, label: universalProductForm.data.manufacturer } : null}
                                     onChange={(o) => universalProductForm.setData('manufacturer', o?.value ?? '')}
                                     isClearable
@@ -365,10 +387,13 @@ const Index = ({ universalProducts, per_page, allCategory = [], manufacturers = 
 
                         <div className='my-2 w-64'>
                             <label htmlFor='manufacturer' className='mb-2 block text-sm font-medium text-gray-900 dark:text-white'>Manufacturer</label>
-                            <Select
+                            <AsyncSelect
                                 inputId='manufacturer'
-                                options={manufacturerOptions}
-                                value={manufacturerOptions.find(o => o.value === String(manufacturerId)) || null}
+                                cacheOptions
+                                defaultOptions
+                                loadOptions={loadManufacturerOptions}
+                                loadingMessage={() => 'Searching...'}
+                                value={manufacturerFilterValue}
                                 onChange={filterManufacturer}
                                 isClearable
                                 placeholder='All Manufacturers'
