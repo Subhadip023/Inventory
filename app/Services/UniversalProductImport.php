@@ -211,6 +211,7 @@ class UniversalProductImport
                 ->all(),
             'seen' => [],
             'manufacturers' => [],       // slug => [id, name], resolved during import
+            'disabled_manufacturers' => Manufacturer::where('is_active', false)->pluck('name', 'slug')->all(),
             'new_categories' => [],      // key => display name, found in this file
             'created_categories' => [],  // key => id, created during import
         ];
@@ -499,6 +500,15 @@ class UniversalProductImport
         if ($status === 'new' && $this->options['skip_discontinued'] && in_array($statusText, self::DISCONTINUED, true)) {
             $status = 'skipped';
             $warnings[] = 'Discontinued: skipped.';
+        }
+
+        // A manufacturer switched off under Manufacturers no longer sells: don't add its products.
+        $disabledAs = $manufacturer !== null
+            ? ($this->ctx['disabled_manufacturers'][Manufacturer::slugFor($manufacturer)] ?? null)
+            : null;
+        if ($status === 'new' && $disabledAs !== null) {
+            $status = 'skipped';
+            $warnings[] = "Manufacturer {$disabledAs} is disabled: skipped.";
         }
 
         if ($status === 'new') {

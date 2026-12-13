@@ -79,18 +79,19 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
     // One timer per picker, so the filter and the form never cancel each other.
     const filterTimer = useRef(null);
     const formTimer = useRef(null);
-    const searchManufacturers = (text, timer) => new Promise((resolve) => {
+    const searchManufacturers = (text, timer, activeOnly = false) => new Promise((resolve) => {
         clearTimeout(timer.current);
         timer.current = setTimeout(() => {
-            axios.get(route('manufacturers.search'), { params: { q: text } })
+            axios.get(route('superadmin.manufacturers.search'), { params: { q: text, active_only: activeOnly ? 1 : undefined } })
                 .then(({ data }) => resolve(data.data ?? []))
                 .catch(() => resolve([]));
         }, 250);
     });
     const loadManufacturerOptions = (text) => searchManufacturers(text, filterTimer)
-        .then(list => list.map(m => ({ value: String(m.id), label: m.name })));
+        .then(list => list.map(m => ({ value: String(m.id), label: m.is_active ? m.name : `${m.name} (disabled)` })));
     // Product form works by name: picking one links it, typing a new name creates it (server side).
-    const loadManufacturerNameOptions = (text) => searchManufacturers(text, formTimer)
+    // Only active manufacturers can be given to a product.
+    const loadManufacturerNameOptions = (text) => searchManufacturers(text, formTimer, true)
         .then(list => list.map(m => ({ value: m.name, label: m.name })));
     const [manufacturerFilterValue, setManufacturerFilterValue] = useState(
         selectedManufacturer ? { value: String(selectedManufacturer.id), label: selectedManufacturer.name } : null
@@ -459,6 +460,11 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
                                         </TableCell>
                                         <TableCell className="py-3 text-xs text-slate-600 dark:text-slate-300">
                                             {prod.manufacturer || 'N/A'}
+                                            {prod.manufacturer_ref && !prod.manufacturer_ref.is_active && (
+                                                <Tooltip content="Manufacturer disabled: hidden from shops">
+                                                    <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">Disabled</span>
+                                                </Tooltip>
+                                            )}
                                         </TableCell>
                                         <TableCell className="py-3 text-xs">
                                             <span className="inline-block px-2 py-0.5 rounded bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 font-semibold mr-1">

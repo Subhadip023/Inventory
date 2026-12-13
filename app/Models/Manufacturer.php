@@ -7,7 +7,9 @@ use Illuminate\Support\Str;
 
 class Manufacturer extends Model
 {
-    protected $fillable = ['name', 'slug'];
+    protected $fillable = ['name', 'slug', 'is_active'];
+
+    protected $casts = ['is_active' => 'boolean'];
 
     protected static function booted(): void
     {
@@ -18,6 +20,19 @@ class Manufacturer extends Model
                 UniversalProduct::where('manufacturer_id', $m->id)->update(['manufacturer' => $m->name]);
             }
         });
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+
+    /** Existing manufacturer for this name (any spelling), without creating one. */
+    public static function findByName(?string $name): ?self
+    {
+        $name = self::cleanName($name);
+
+        return $name === null ? null : static::where('slug', self::slugFor($name))->first();
     }
 
     public function universalProducts()

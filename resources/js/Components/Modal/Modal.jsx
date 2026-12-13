@@ -32,8 +32,9 @@ export default function Modal({
         '8xl': 'sm:max-w-8xl',
         '9xl': 'sm:max-w-9xl',
         '10xl': 'sm:max-w-10xl',
-        
-    }[maxWidth];
+    // Anything else is used as classes, so pages can pass e.g. 'md:w-1/2'
+    // (before, an unknown value meant no width limit: a full-width modal).
+    }[maxWidth] ?? maxWidth;
 
     return (
         <Transition show={show} leave="duration-200">

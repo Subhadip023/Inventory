@@ -41,7 +41,6 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                             }}
                             open={
                                 route().current('products.index') ||
-                                route().current('products.create') ||
                                 route().current('products.edit') ||
                                 route().current('batches.index') ||
                                 route().current('orders.index') ||
@@ -52,9 +51,6 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                         >
                             <SidebarItem as={Link} href={route('products.index')} active={route().current('products.index')}>
                                 Products Catalog
-                            </SidebarItem>
-                            <SidebarItem as={Link} href={route('products.create')} active={route().current('products.create')}>
-                                Add Product
                             </SidebarItem>
                             <SidebarItem as={Link} href={route('batches.index')} active={route().current('batches.index')}>
                                 Stock / Batches

@@ -42,6 +42,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // Orders are created and deleted; there is no edit screen.
+    // Before the resource, so 'invoices' is not taken as an order id.
+    Route::get('orders/invoices', [OrderController::class, 'invoices'])->name('orders.invoices');
     Route::resource('orders', OrderController::class)->except(['edit', 'update']);
     Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
 
@@ -61,7 +63,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('store/dashboard', StoreDashboardController::class)->name('shop.dashboard');
     Route::prefix('store')->group(function () {
-        Route::resource('products', ProductController::class)->except(['show']);
+        // Products are added to a shop with their first stock batch (Stock / Batches).
+        Route::resource('products', ProductController::class)->except(['show', 'create', 'store']);
         Route::resource('batches', BatchController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('expiry', [ExpiryController::class, 'index'])->name('expiry.index');
     });

@@ -17,7 +17,8 @@ const Index = ({ products }) => {
   return (
     <DashboardLayout head={"Dashboard | Product"}>
       <div className='m-5 flex items-end justify-end '>
-        <Button as={Link} href={route('products.create')} color="green">Add Product</Button>
+        {/* New products come in with their first stock batch. */}
+        <Button as={Link} href={route('batches.index', { add: 1 })} color="green">Add Product / Stock</Button>
       </div>
       <CardContainer className='min-h-48 flex items-center justify-center'>
         {products.length > 0 && <Table hoverable>

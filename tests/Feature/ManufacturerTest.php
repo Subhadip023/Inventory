@@ -89,15 +89,15 @@ class ManufacturerTest extends TestCase
         Manufacturer::create(['name' => 'Medicip', 'slug' => 'medicip']);
         Manufacturer::create(['name' => 'Cipla Ltd', 'slug' => 'cipla-ltd']);
 
-        $this->actingAs($admin)->getJson(route('manufacturers.search'))->assertOk()->assertJsonCount(50, 'data');
+        $this->actingAs($admin)->getJson(route('superadmin.manufacturers.search'))->assertOk()->assertJsonCount(50, 'data');
 
-        $this->actingAs($admin)->getJson(route('manufacturers.search', ['q' => 'cip']))
+        $this->actingAs($admin)->getJson(route('superadmin.manufacturers.search', ['q' => 'cip']))
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Cipla Ltd')
             ->assertJsonPath('data.1.name', 'Medicip')
             ->assertJsonCount(2, 'data');
 
         $shopUser = User::factory()->create();
-        $this->actingAs($shopUser)->getJson(route('manufacturers.search'))->assertForbidden();
+        $this->actingAs($shopUser)->getJson(route('superadmin.manufacturers.search'))->assertForbidden();
     }
 }

@@ -169,4 +169,55 @@ class InvoiceTest extends TestCase
         auth()->logout();
         $this->get("/orders/{$order->id}/invoice")->assertRedirect('/login');
     }
+
+    public function test_several_invoices_print_together_in_order(): void
+    {
+        $product = $this->product(10);
+        Batch::create(['shop_id' => $this->shop->id, 'product_id' => $product->id, 'batch_no' => 'B1', 'quantity' => 20]);
+        $sale = ['items' => [['product' => ['value' => $product->id], 'quantity' => 1]]];
+        $a = $this->placeOrder($sale);
+        $b = $this->placeOrder($sale);
+        $c = $this->placeOrder($sale);
+
+        // Order of ids in the link does not matter; duplicates and junk are dropped.
+        $this->actingInShop()->get(route('orders.invoices', ['ids' => "{$c->id},{$a->id},{$c->id},abc"]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Orders/Invoices')
+                ->has('invoices', 2)
+                ->where('invoices.0.invoice.order_id', $a->id)
+                ->where('invoices.1.invoice.order_id', $c->id)
+                ->where('invoices.0.items.0.batch_no', 'B1')
+                ->where('invoices.1.shop.gst_number', '19ABCDE1234F1Z5')
+            );
+
+        // Same data as the single invoice page.
+        $single = $this->actingInShop()->get("/orders/{$b->id}/invoice")->viewData('page')['props'];
+        $multi = $this->actingInShop()->get(route('orders.invoices', ['ids' => $b->id]))->viewData('page')['props']['invoices'][0];
+        $this->assertEquals(collect($single)->only(array_keys($multi))->all(), $multi);
+    }
+
+    public function test_printing_several_invoices_skips_other_shops_orders(): void
+    {
+        $product = $this->product(10);
+        Batch::create(['shop_id' => $this->shop->id, 'product_id' => $product->id, 'batch_no' => 'B1', 'quantity' => 5]);
+        $mine = $this->placeOrder(['items' => [['product' => ['value' => $product->id], 'quantity' => 1]]]);
+
+        $outsider = User::factory()->create();
+        $otherShop = Shop::factory()->create(['user_id' => $outsider->id]);
+        $otherShop->users()->attach($outsider->id, ['role' => ShopUser::Shop_ROLES['owner']]);
+
+        // The other shop cannot print this shop's bill through the list link.
+        $this->actingAs($outsider)->withSession(['current_shop' => $otherShop->id])
+            ->get(route('orders.invoices', ['ids' => $mine->id]))
+            ->assertRedirect(route('orders.index'))
+            ->assertSessionHas('error');
+
+        // Nothing selected.
+        $this->actingInShop()->get(route('orders.invoices'))->assertRedirect(route('orders.index'));
+
+        $this->get('/logout');
+        auth()->logout();
+        $this->get(route('orders.invoices', ['ids' => $mine->id]))->assertRedirect('/login');
+    }
 }

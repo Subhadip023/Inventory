@@ -13,7 +13,7 @@ class UniversalProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = UniversalProduct::with('medicineCategory');
+        $query = UniversalProduct::with(['medicineCategory', 'manufacturerRef:id,is_active']);
 
         if ($search = $request->input('search')) {
             $query->where(function($q) use ($search) {
@@ -78,6 +78,7 @@ class UniversalProductController extends Controller
     public function store(StoreUniversalProductRequest $request)
     {
         $data = $request->validated();
+        $this->refuseDisabledManufacturer($data['manufacturer'] ?? null);
         $data['slug'] = UniversalProduct::uniqueSlug($data['name'], $data['manufacturer'] ?? null);
 
         UniversalProduct::create($data);
@@ -92,6 +93,9 @@ class UniversalProductController extends Controller
     public function update(UpdateUniversalProductRequest $request, UniversalProduct $universalProduct)
     {
         $data = $request->validated();
+        if (array_key_exists('manufacturer', $data)) {
+            $this->refuseDisabledManufacturer($data['manufacturer'], $universalProduct);
+        }
         if (isset($data['name'])) {
             $data['slug'] = UniversalProduct::uniqueSlug($data['name'], $data['manufacturer'] ?? $universalProduct->manufacturer, $universalProduct->id);
         }
@@ -141,10 +145,27 @@ class UniversalProductController extends Controller
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('salt_composition', 'like', "%{$search}%");
             })
+            // Shops pick products here: hide those of manufacturers that no longer sell.
+            ->where(fn ($q) => $q->whereNull('manufacturer_id')
+                ->orWhereHas('manufacturerRef', fn ($m) => $m->where('is_active', true)))
             ->orderBy('name')
             ->limit(50)
             ->get();
 
         return response()->json(['data' => $results]);
+    }
+
+    /**
+     * A disabled manufacturer can't be given to a product. Saving a product that
+     * already belongs to it (e.g. fixing its GST) is still allowed.
+     */
+    private function refuseDisabledManufacturer(?string $name, ?UniversalProduct $product = null): void
+    {
+        $m = \App\Models\Manufacturer::findByName($name);
+        if ($m && ! $m->is_active && $m->id !== $product?->manufacturer_id) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'manufacturer' => "{$m->name} is disabled. Enable it under Manufacturers to use it.",
+            ]);
+        }
     }
 }

@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Batch;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Models\UniversalProduct;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -62,33 +65,57 @@ class BatchController extends Controller
     {
         $shopId = $this->getCurrentShopId();
 
+        // The medicine is picked from the whole catalogue (universal_product_id);
+        // product_id (a product the shop already has) is still accepted.
         $validated = $request->validate([
-            'product_id'     => 'required|exists:products,id',
+            'universal_product_id' => 'required_without:product_id|nullable|integer|exists:universal_products,id',
+            'product_id'     => 'required_without:universal_product_id|nullable|integer|exists:products,id',
             'batch_no'       => 'required|string|max:100',
             'expiry_date'    => 'nullable|date',
             'quantity'       => 'required|integer|min:0',
             'purchase_price' => 'nullable|numeric|min:0',
             'mrp'            => 'nullable|numeric|min:0',
             'selling_price'  => 'nullable|numeric|min:0',
+        ], [
+            'universal_product_id.required_without' => 'Choose a medicine.',
         ]);
 
-        // Verify product belongs to shop
-        $product = Product::where('id', $validated['product_id'])
-            ->where('shop_id', $shopId)
-            ->firstOrFail();
+        $added = DB::transaction(function () use ($validated, $shopId) {
+            $isNew = false;
+            if (! empty($validated['universal_product_id'])) {
+                $item = UniversalProduct::with('manufacturerRef')->findOrFail($validated['universal_product_id']);
+                $product = Product::where('shop_id', $shopId)->where('universal_product_id', $item->id)->first();
 
-        $validated['shop_id'] = $shopId;
+                if (! $product) {
+                    // New to this shop: a manufacturer that stopped selling can't be stocked.
+                    if ($item->manufacturerRef && ! $item->manufacturerRef->is_active) {
+                        throw ValidationException::withMessages([
+                            'universal_product_id' => "{$item->manufacturerRef->name} products are no longer available.",
+                        ]);
+                    }
+                    $price = (float) ($validated['selling_price'] ?? $validated['mrp'] ?? 0);
+                    $product = Product::forShop($shopId, $item, $price);
+                    $isNew = true;
+                }
+            } else {
+                // Verify product belongs to shop
+                $product = Product::where('id', $validated['product_id'])
+                    ->where('shop_id', $shopId)
+                    ->firstOrFail();
+            }
 
-        Batch::updateOrCreate(
-            [
-                'shop_id'    => $shopId,
-                'product_id' => $validated['product_id'],
-                'batch_no'   => $validated['batch_no'],
-            ],
-            $validated
-        );
+            $data = collect($validated)->except(['universal_product_id', 'product_id'])->all();
+            Batch::updateOrCreate(
+                ['shop_id' => $shopId, 'product_id' => $product->id, 'batch_no' => $validated['batch_no']],
+                $data + ['shop_id' => $shopId, 'product_id' => $product->id]
+            );
 
-        return redirect()->back()->with('success', 'Stock batch added successfully.');
+            return $isNew ? $product->universalProduct->name : null;
+        });
+
+        return redirect()->back()->with('success', $added
+            ? "{$added} added to your products with this stock batch."
+            : 'Stock batch added successfully.');
     }
 
     public function update(Request $request, Batch $batch)

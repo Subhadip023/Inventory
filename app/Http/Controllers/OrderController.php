@@ -13,6 +13,7 @@ use App\Http\Requests\StoreOrderRequest;
 use App\Repositories\CityRepository;
 use App\Repositories\StateRepository;
 use App\Services\BillCalculator;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -404,6 +405,46 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
+        return Inertia::render('Orders/Invoice', $this->invoiceData($order));
+    }
+
+    /**
+     * Several invoices on one page, to print them in one go.
+     * ?ids=1,2,3 — only this shop's orders; at most 50 at a time.
+     */
+    public function invoices(Request $request)
+    {
+        Gate::authorize('viewAny', Order::class);
+
+        $ids = collect(explode(',', (string) $request->query('ids')))
+            ->map(fn ($id) => (int) trim($id))
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->take(50);
+
+        $orders = Order::where('shop_id', $this->getCurrentShopId())
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get();
+
+        if ($orders->isEmpty()) {
+            return redirect()->route('orders.index')->with('error', 'Select at least one bill to print.');
+        }
+
+        $invoices = $orders->map(function (Order $order) {
+            Gate::authorize('view', $order);
+
+            return $this->invoiceData($order);
+        })->values();
+
+        return Inertia::render('Orders/Invoices', ['invoices' => $invoices]);
+    }
+
+    /**
+     * Everything the printed invoice needs for one order.
+     */
+    private function invoiceData(Order $order): array
+    {
         $order->load(['shop', 'customer', 'createdBy', 'payments', 'orderItems.product.universalProduct', 'orderItems.batch']);
         $shop = $order->shop;
 
@@ -430,6 +471,7 @@ class OrderController extends Controller
                 'quantity' => (int) $item->quantity,
                 'rate' => (float) $item->price,
                 'gst_rate' => (float) $item->gst_rate,
+                'discount' => (float) $item->discount_amount,
                 'taxable' => (float) $item->taxable_amount,
                 'tax' => (float) $item->tax_amount,
                 'amount' => (float) $item->total,
@@ -453,7 +495,7 @@ class OrderController extends Controller
         $net = (float) $order->net_amount;
         $paid = (float) $order->paid_amount;
 
-        return Inertia::render('Orders/Invoice', [
+        return [
             'invoice' => [
                 'number' => 'INV-'.str_pad((string) $order->id, 6, '0', STR_PAD_LEFT),
                 'order_id' => $order->id,
@@ -488,8 +530,10 @@ class OrderController extends Controller
                 'paid' => $paid,
                 'due' => max(0, round($net - $paid, 2)),
                 'total_quantity' => $items->sum('quantity'),
+                // "Customer's sales value": what the lines would cost at MRP.
+                'mrp_value' => round($items->sum(fn ($i) => ($i['mrp'] ?? 0) * $i['quantity']), 2),
             ],
-        ]);
+        ];
     }
 
     /**

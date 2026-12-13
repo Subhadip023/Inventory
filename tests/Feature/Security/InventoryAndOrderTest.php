@@ -47,12 +47,13 @@ class InventoryAndOrderTest extends TestCase
     {
         $up = UniversalProduct::factory()->create();
 
-        $this->actingInShop()->post('/store/products', [
-            'universal_product' => ['value' => $up->id, 'label' => $up->name],
-            'sku' => 'SKU-1', 'price' => 12.5, 'quantity' => 7,
-        ])->assertRedirect(route('products.index'));
+        // Products are added with their first stock batch.
+        $this->actingInShop()->post(route('batches.store'), [
+            'universal_product_id' => $up->id,
+            'batch_no' => 'OPENING', 'selling_price' => 12.5, 'quantity' => 7,
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $product = Product::where('sku', 'SKU-1')->firstOrFail();
+        $product = Product::where('universal_product_id', $up->id)->firstOrFail();
         $this->assertSame($up->id, $product->universal_product_id);
         $this->assertSame($this->shop->id, (int) $product->shop_id);
         $this->assertSame('12.50', $product->price);

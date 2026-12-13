@@ -38,6 +38,10 @@ const SuperAdminSideBar = ({ classNames = '', signOut }) => {
                             Universal Products
                         </SidebarItem>
 
+                        <SidebarItem as={Link} href={route('superadmin.manufacturers.index')} active={route().current('superadmin.manufacturers.index')} icon={HiOfficeBuilding}>
+                            Manufacturers
+                        </SidebarItem>
+
                         <SidebarItem as={Link} href={route('medicine-categories.index')} active={route().current('medicine-categories.index')} icon={HiShoppingBag}>
                             Medicine Categories
                         </SidebarItem>

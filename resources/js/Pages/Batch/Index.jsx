@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow, TextInput, Tooltip } from "flowbite-react";
 import CardContainer from '@/Components/UI/CardContainer';
 import AddButton from '@/Components/Buttons/AddButton';
 import { FaSearch } from "react-icons/fa";
-import FormSelect from '@/Components/Form/FormSelect';
+import AsyncSelect from 'react-select/async';
+import axios from 'axios';
 import { useForm } from '@inertiajs/react';
 import Icons from '@/Components/UI/Icons';
 import ConfirmModal from '@/Components/Modal/ConfirmModal';
@@ -32,6 +33,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
 
     const batchForm = useForm({
         id: null,
+        universal_product_id: '',
         product_id: '',
         batch_no: '',
         expiry_date: '',
@@ -41,13 +43,41 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
         selling_price: '',
     });
 
-    const productOptions = [
-        { id: '', name: 'Select Product' },
-        ...products.map(p => ({
-            id: p.id,
-            name: `${p.universal_product?.name || 'Product #' + p.id} (SKU: ${p.sku || 'N/A'})`
-        }))
-    ];
+    // Medicine picker searches the whole catalogue; ones the shop doesn't carry yet
+    // are added to its products when the batch is saved.
+    const [medicine, setMedicine] = useState(null);
+    const [editProductName, setEditProductName] = useState('');
+    const inShop = useMemo(() => new Set(products.map(p => p.universal_product_id)), [products]);
+
+    const loadMedicines = (text, callback) => {
+        if (!text || text.trim().length < 2) { callback([]); return; }
+        axios.post(route('products.search'), { search: text })
+            .then(({ data }) => callback((data.data ?? []).map(p => ({
+                value: p.id,
+                label: p.name,
+                manufacturer: p.manufacturer,
+                salt: p.salt_composition,
+                inShop: inShop.has(p.id),
+            }))))
+            .catch(() => callback([]));
+    };
+
+    const formatMedicine = (o, { context }) => (
+        <div className="flex items-start justify-between gap-2 leading-tight">
+            <div>
+                <div>{o.label}</div>
+                <div className="text-xs text-gray-500">
+                    {o.manufacturer || 'Unknown manufacturer'}
+                    {context === 'menu' && o.salt ? ` · ${o.salt}` : ''}
+                </div>
+            </div>
+            {context === 'menu' && (
+                o.inShop
+                    ? <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">In your products</span>
+                    : <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">New</span>
+            )}
+        </div>
+    );
 
     const submitBatch = (e) => {
         e.preventDefault();
@@ -66,6 +96,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
             onSuccess: () => {
                 setOpenBatchModal(false);
                 batchForm.reset();
+                setMedicine(null);
             }
         });
     };
@@ -83,9 +114,12 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
     const openAdd = () => {
         setIsEdit(false);
         batchForm.reset();
+        setMedicine(null);
+        batchForm.clearErrors();
         batchForm.setData({
             id: null,
-            product_id: products[0]?.id || '',
+            universal_product_id: '',
+            product_id: '',
             batch_no: '',
             expiry_date: '',
             quantity: 0,
@@ -98,8 +132,11 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
 
     const openEdit = (b) => {
         setIsEdit(true);
+        batchForm.clearErrors();
+        setEditProductName(b.product?.universal_product?.name || `Product #${b.product_id}`);
         batchForm.setData({
             id: b.id,
+            universal_product_id: '',
             product_id: b.product_id,
             batch_no: b.batch_no,
             expiry_date: b.expiry_date ? b.expiry_date.split('T')[0] : '',
@@ -110,6 +147,11 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
         });
         setOpenBatchModal(true);
     };
+
+    // "Add Product / Stock" on the products page links here with ?add=1.
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get('add')) openAdd();
+    }, []);
 
     const filteredBatches = batches.filter(b => {
         if (!search) return true;
@@ -139,15 +181,36 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="col-span-2">
-                            <FormSelect
-                                id='product_id'
-                                label='Select Catalog Product'
-                                options={productOptions}
-                                value={batchForm.data.product_id}
-                                onChange={(e) => batchForm.setData('product_id', e.target.value)}
-                                error={batchForm.errors.product_id}
-                                required
-                            />
+                            <label htmlFor='medicine' className='mb-2 block text-sm font-medium text-gray-900 dark:text-white'>Medicine</label>
+                            {isEdit ? (
+                                <div className='px-3 py-2 rounded-lg border border-gray-300 bg-gray-50 dark:bg-gray-700 dark:border-gray-600 text-sm'>{editProductName}</div>
+                            ) : (
+                                <>
+                                    <AsyncSelect
+                                        inputId='medicine'
+                                        loadOptions={loadMedicines}
+                                        value={medicine}
+                                        onChange={(o) => { setMedicine(o); batchForm.setData('universal_product_id', o?.value ?? ''); }}
+                                        formatOptionLabel={formatMedicine}
+                                        isClearable
+                                        placeholder='Search medicine by name or salt...'
+                                        noOptionsMessage={({ inputValue }) => inputValue.trim().length < 2 ? 'Type at least 2 letters' : 'Not in the catalogue'}
+                                        loadingMessage={() => 'Searching...'}
+                                        classNamePrefix='react-select'
+                                        menuPlacement='auto'
+                                        styles={{
+                                            control: (base) => ({ ...base, minHeight: '42px', borderRadius: '0.5rem', fontSize: '0.875rem' }),
+                                            menu: (base) => ({ ...base, fontSize: '0.875rem', zIndex: 20 }),
+                                        }}
+                                    />
+                                    {medicine && !medicine.inShop && (
+                                        <p className='text-xs text-green-700 dark:text-green-400 mt-1'>New to your shop: it will be added to your products with this batch.</p>
+                                    )}
+                                </>
+                            )}
+                            {(batchForm.errors.universal_product_id || batchForm.errors.product_id) && (
+                                <div className='text-red-500 text-sm mt-1'>{batchForm.errors.universal_product_id || batchForm.errors.product_id}</div>
+                            )}
                         </div>
 
                         <div>
@@ -226,7 +289,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
 
                     <div className='flex justify-end items-center gap-x-2 pt-4 border-t border-slate-200 dark:border-slate-700'>
                         <CancelButton onClick={() => { setOpenBatchModal(false); batchForm.reset(); }}>Cancel</CancelButton>
-                        <SaveButton disable={batchForm.processing} onClick={submitBatch}>{isEdit ? 'Update' : 'Save Batch'}</SaveButton>
+                        <SaveButton disabled={batchForm.processing || (!isEdit && !medicine)} onClick={submitBatch}>{isEdit ? 'Update' : 'Save Batch'}</SaveButton>
                     </div>
                 </div>
             </Modal>
@@ -236,7 +299,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                     <h1 className="text-3xl font-bold text-mainColor">
                         Stock Inventory & Batches
                     </h1>
-                    <AddButton onClick={openAdd}>Add Stock Batch</AddButton>
+                    <AddButton onClick={openAdd}>Add Stock</AddButton>
                 </div>
 
                 <div className="w-full mb-4">

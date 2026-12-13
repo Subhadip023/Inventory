@@ -1,0 +1,217 @@
+import React from 'react';
+import amountInWords from '@/utils/amountInWords';
+
+const money = (v) =>
+    (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const formatDateTime = (value) =>
+    value
+        ? new Date(value).toLocaleString('en-IN', {
+              day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+              hour12: true, timeZone: 'Asia/Kolkata',
+          })
+        : '—';
+
+const TotalRow = ({ label, value, strong = false, tone = '' }) => (
+    <div className={`flex justify-between ${strong ? 'text-[11px] font-bold border-t border-black mt-0.5 pt-0.5' : ''} ${tone}`}>
+        <span>{label}</span>
+        <span className="font-mono">{value < 0 ? '− ' : ''}₹{money(Math.abs(value))}</span>
+    </div>
+);
+
+/**
+ * One printed bill, sized for half an A4 sheet (210 x 148 mm), laid out like a
+ * distributor's GST invoice. Black/grey only, for monochrome printers.
+ * Page size and page breaks are set by InvoicePrint, which wraps one or more of these.
+ */
+export default function InvoiceSheet({ invoice, shop, customer, items, gst_summary = [], totals }) {
+    const statusLabel = { paid: 'PAID', partial: 'PARTLY PAID', unpaid: 'UNPAID' }[invoice.payment_status] || '';
+    const hasSchedule = items.some((i) => i.schedule);
+    const hasDiscount = items.some((i) => i.discount > 0);
+    // Intra-state supply: GST split equally into CGST and SGST (as in the summary).
+    const split = (tax) => {
+        const cgst = Math.round((tax / 2) * 100) / 100;
+        return { cgst, sgst: Math.round((tax - cgst) * 100) / 100 };
+    };
+    const sum = (key) => items.reduce((s, i) => s + (Number(i[key]) || 0), 0);
+    const totalCgst = items.reduce((s, i) => s + split(i.tax).cgst, 0);
+    const totalSgst = items.reduce((s, i) => s + split(i.tax).sgst, 0);
+    const savings = totals.mrp_value > 0 ? Math.max(0, totals.mrp_value - totals.net) : 0;
+
+    const th = 'border border-black px-0.5 py-0.5 font-semibold';
+    const td = 'border-x border-black px-0.5 py-[1px]';
+    const num = `${td} text-right font-mono`;
+
+    return (
+        <div className="invoice-sheet mx-auto flex min-h-[148mm] w-[210mm] flex-col bg-white p-[5mm] text-[9px] leading-tight text-black shadow-lg">
+            <div className="flex flex-1 flex-col border border-black">
+                {/* Header: shop | title | invoice details */}
+                <header className="grid grid-cols-[1fr_auto_1fr] border-b border-black">
+                    <div className="flex items-start gap-1.5 p-1">
+                        {shop.logo && <img src={shop.logo} alt="" className="h-9 w-9 object-contain" />}
+                        <div>
+                            <div className="text-[13px] font-bold uppercase leading-none">{shop.name}</div>
+                            {shop.address && <div>{shop.address}</div>}
+                            <div>
+                                {[shop.phone && `Ph: ${shop.phone}`, shop.email].filter(Boolean).join(' · ')}
+                            </div>
+                            <div>
+                                {shop.gst_number && <><b>GSTIN:</b> {shop.gst_number} </>}
+                                {shop.dl_number && <><b>D.L. No.:</b> {shop.dl_number}</>}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex flex-col items-center justify-center border-x border-black px-2 text-center">
+                        <div className="text-[11px] font-bold uppercase">{shop.gst_number ? 'Tax Invoice' : 'Bill of Supply'}</div>
+                        <div className="uppercase text-gray-600">{shop.type}</div>
+                        {statusLabel && <div className="mt-0.5 border border-black px-1 font-bold">{statusLabel}</div>}
+                    </div>
+                    <div className="grid grid-cols-[auto_1fr] content-start gap-x-1.5 p-1">
+                        <b>Invoice No.</b><span className="font-mono font-bold">{invoice.number}</span>
+                        <b>Date</b><span>{formatDateTime(invoice.date)}</span>
+                        {invoice.billed_by && <><b>Billed by</b><span>{invoice.billed_by}</span></>}
+                        {invoice.payment_modes.length > 0 && (
+                            <><b>Payment</b><span>{invoice.payment_modes.map((m) => (m === 'online' ? 'Online/UPI' : 'Cash')).join(', ')}</span></>
+                        )}
+                    </div>
+                </header>
+
+                {/* Bill to */}
+                <section className="flex flex-wrap gap-x-3 border-b border-black px-1 py-0.5">
+                    <span><b>Bill To:</b> <span className="font-bold uppercase">{customer ? customer.name : 'Cash Customer'}</span></span>
+                    {customer?.address && <span>{customer.address.replace(/\s*\n\s*/g, ', ')}</span>}
+                    {customer?.phone && <span><b>Ph:</b> {customer.phone}</span>}
+                    {customer?.gst_number && <span><b>GSTIN:</b> {customer.gst_number}</span>}
+                    {customer?.dl_number && <span><b>D.L. No.:</b> {customer.dl_number}</span>}
+                </section>
+
+                {/* Items */}
+                <table className="w-full flex-1 border-collapse text-[8.5px]">
+                    <thead>
+                        <tr className="bg-gray-100 text-center uppercase print:bg-gray-100">
+                            <th className={`${th} w-4`}>#</th>
+                            <th className={`${th} text-left`}>Item Name</th>
+                            <th className={th}>Mfg</th>
+                            <th className={th}>HSN</th>
+                            <th className={th}>Batch</th>
+                            <th className={th}>Exp</th>
+                            <th className={th}>Qty</th>
+                            <th className={th}>MRP</th>
+                            <th className={th}>Rate</th>
+                            {hasDiscount && <th className={th}>Disc</th>}
+                            <th className={th}>Taxable</th>
+                            <th className={th}>CGST%</th>
+                            <th className={th}>CGST</th>
+                            <th className={th}>SGST%</th>
+                            <th className={th}>SGST</th>
+                            <th className={th}>Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.map((item, idx) => {
+                            const { cgst, sgst } = split(item.tax);
+                            return (
+                                <tr key={item.id} className="align-top">
+                                    <td className={`${td} text-center`}>{idx + 1}</td>
+                                    <td className={`${td} font-semibold uppercase`}>
+                                        {item.name}
+                                        {item.schedule && <span className="ml-1 border border-black px-0.5 text-[7px]">{item.schedule}</span>}
+                                    </td>
+                                    <td className={`${td} max-w-[22mm] truncate`} title={item.manufacturer || ''}>{item.manufacturer || ''}</td>
+                                    <td className={`${td} font-mono`}>{item.hsn || ''}</td>
+                                    <td className={`${td} font-mono`}>{item.batch_no || ''}</td>
+                                    <td className={`${td} font-mono`}>{item.expiry || ''}</td>
+                                    <td className={num}>{item.quantity}</td>
+                                    <td className={num}>{item.mrp !== null ? money(item.mrp) : ''}</td>
+                                    <td className={num}>{money(item.rate)}</td>
+                                    {hasDiscount && <td className={num}>{item.discount > 0 ? money(item.discount) : ''}</td>}
+                                    <td className={num}>{money(item.taxable)}</td>
+                                    <td className={num}>{item.gst_rate / 2}</td>
+                                    <td className={num}>{money(cgst)}</td>
+                                    <td className={num}>{item.gst_rate / 2}</td>
+                                    <td className={num}>{money(sgst)}</td>
+                                    <td className={`${num} font-semibold`}>{money(item.amount)}</td>
+                                </tr>
+                            );
+                        })}
+                        {/* Stretches the column lines to the bottom of the items area. */}
+                        <tr className="h-full">
+                            {Array.from({ length: hasDiscount ? 16 : 15 }).map((_, i) => <td key={i} className={td} />)}
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr className="font-semibold">
+                            <td className={`${th} text-left`} colSpan={6}>{items.length} item(s)</td>
+                            <td className={`${th} text-right font-mono`}>{totals.total_quantity}</td>
+                            <td className={th} colSpan={2} />
+                            {hasDiscount && <td className={`${th} text-right font-mono`}>{money(sum('discount'))}</td>}
+                            <td className={`${th} text-right font-mono`}>{money(sum('taxable'))}</td>
+                            <td className={th} />
+                            <td className={`${th} text-right font-mono`}>{money(totalCgst)}</td>
+                            <td className={th} />
+                            <td className={`${th} text-right font-mono`}>{money(totalSgst)}</td>
+                            <td className={`${th} text-right font-mono`}>{money(sum('amount'))}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                {/* Footer: GST summary + notes | totals */}
+                <section className="grid grid-cols-[1fr_52mm] break-inside-avoid">
+                    <div className="space-y-0.5 border-r border-black p-1">
+                        {gst_summary.length > 0 && (
+                            <table className="border-collapse text-[8px]">
+                                <thead>
+                                    <tr>
+                                        <th className={th}>GST %</th>
+                                        <th className={th}>Taxable</th>
+                                        <th className={th}>CGST</th>
+                                        <th className={th}>SGST</th>
+                                        <th className={th}>Total GST</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {gst_summary.map((g) => (
+                                        <tr key={g.rate}>
+                                            <td className={`${th} font-normal`}>{g.rate}%</td>
+                                            <td className={`${th} text-right font-mono font-normal`}>{money(g.taxable)}</td>
+                                            <td className={`${th} text-right font-mono font-normal`}>{money(g.cgst)}</td>
+                                            <td className={`${th} text-right font-mono font-normal`}>{money(g.sgst)}</td>
+                                            <td className={`${th} text-right font-mono font-normal`}>{money(g.tax)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                        <div><b>Rs. in words:</b> {amountInWords(totals.net)}</div>
+                        {totals.mrp_value > 0 && (
+                            <div>
+                                <b>Customer's sales value (MRP):</b> ₹{money(totals.mrp_value)}
+                                {savings > 0 && <> · <b>You save:</b> ₹{money(savings)}</>}
+                            </div>
+                        )}
+                        {shop.upi_id && totals.due > 0 && <div><b>Pay via UPI:</b> <span className="font-mono">{shop.upi_id}</span></div>}
+                        <div className="text-[7.5px] text-gray-700">
+                            {totals.prices_include_tax ? 'Rates are inclusive of GST.' : 'Rates are exclusive of GST; GST is charged on the taxable value.'}
+                            {hasSchedule && ' Items marked H / H1 / X are sold only against a valid prescription.'}
+                            {' '}Please check medicines and expiry dates before leaving the counter.
+                        </div>
+                    </div>
+                    <div className="flex flex-col p-1">
+                        <TotalRow label="Sub Total" value={totals.subtotal} />
+                        {totals.discount > 0 && <TotalRow label={`Discount (${totals.discount_percent}%)`} value={-totals.discount} />}
+                        <TotalRow label="Taxable Value" value={totals.taxable} />
+                        <TotalRow label={totals.prices_include_tax ? 'GST (included)' : 'GST'} value={totals.tax} />
+                        {totals.round_off !== 0 && <TotalRow label="Round Off" value={totals.round_off} />}
+                        <TotalRow label="Net Amount" value={totals.net} strong />
+                        {totals.paid > 0 && <TotalRow label="Paid" value={totals.paid} />}
+                        {totals.due > 0 && <TotalRow label="Balance Due" value={totals.due} strong />}
+                        <div className="mt-auto pt-3 text-center">
+                            <div>For <b>{shop.name}</b></div>
+                            <div className="mt-4 border-t border-black pt-0.5">Authorised Signatory</div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    );
+}

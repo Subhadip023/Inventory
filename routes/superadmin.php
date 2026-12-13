@@ -25,7 +25,6 @@ Route::prefix('superadmin')
         Route::post('universal-products-search', [UniversalProductController::class, 'search'])->name('universal-products.search');
         Route::post('universal-products-change-status', [UniversalProductController::class, 'changeVarifyStatus'])->name('universal-products.changeVarifyStatus');
         Route::resource('medicine-categories', MedicineCategoryController::class);
-        Route::get('manufacturers/search', [\App\Http\Controllers\SuperAdmin\ManufacturerController::class, 'search'])->name('manufacturers.search');
 });
 
 
@@ -38,6 +37,11 @@ Route::prefix('superadmin')
         Route::get('shops', [SuperAdminShopController::class, 'index'])->name('shops.index');
         Route::patch('shops/{shop}/status', [SuperAdminShopController::class, 'updateStatus'])->name('shops.status');
         Route::resource('users-status',UserStatusController::class);      
+        // "search" before the resource so it isn't read as a manufacturer id.
+        Route::get('manufacturers/search', [\App\Http\Controllers\SuperAdmin\ManufacturerController::class, 'search'])->name('manufacturers.search');
+        Route::patch('manufacturers/{manufacturer}/toggle', [\App\Http\Controllers\SuperAdmin\ManufacturerController::class, 'toggle'])->name('manufacturers.toggle');
+        Route::post('manufacturers/{manufacturer}/merge', [\App\Http\Controllers\SuperAdmin\ManufacturerController::class, 'merge'])->name('manufacturers.merge');
+        Route::resource('manufacturers', \App\Http\Controllers\SuperAdmin\ManufacturerController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('user-activity',[UserActivityController::class,'allActivity'])->name('all-activity');
         Route::get('user-activity/{id}',[UserActivityController::class,'user_all_activity'])->name('all-activity-user');
         Route::resource('tax',TaxController::class);
