@@ -95,6 +95,8 @@ class ShopController extends Controller
     {
         $this->authorizeOwner($shop);
         $store = $shop;
+        // Superadmins may edit any shop, but only the owner may delete it.
+        $store->setAttribute('can_delete', auth()->user()->ownsShop($shop->id));
 
         return Inertia::render('Shop/Edit', ['store' => $store, ...$this->getLocationData()]);
     }
@@ -140,6 +142,39 @@ class ShopController extends Controller
             logger()->error($th->getMessage());
             return redirect()->back()->with('error', 'Something went wrong.');
         }
+    }
+
+    /**
+     * Permanently delete a shop. Owner only, confirmed with the owner's
+     * password. Products, batches, orders, customers, payments and staff
+     * links go with it through the shop_id foreign keys (cascadeOnDelete).
+     */
+    public function destroy(Request $request, Shop $shop)
+    {
+        $user = auth()->user();
+        if (!$user->ownsShop($shop->id)) {
+            abort(403, 'Only the shop owner can delete this shop.');
+        }
+
+        $request->validate([
+            'password' => ['required', 'current_password'],
+        ]);
+
+        $files = array_filter([$shop->logo, $shop->registration_certificate]);
+
+        DB::transaction(fn () => $shop->delete());
+
+        if ($files) {
+            Storage::disk('public')->delete($files);
+        }
+
+        if ((int) session('current_shop') === $shop->id) {
+            session()->forget('current_shop');
+        }
+
+        log_user_activity('shop_deleted', 'Deleted shop: '.$shop->name);
+
+        return redirect()->route('home')->with('success', 'Shop "'.$shop->name.'" was deleted.');
     }
 
     public function editShopeImage(Request $request)

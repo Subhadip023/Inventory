@@ -11,6 +11,7 @@ import CancelButton from '@/Components/Buttons/CancelButton';
 import {Link} from '@inertiajs/react';
 import create_store from '@/Images/create_store.jpg'
 import DashboardLayout from '@/Layouts/DashboardLayout';
+import DeleteShopForm from './Partials/DeleteShopForm';
 const Create = ({store, allCountry, allState, allCity, defult_selected_country_id, defult_selected_state_id }) => {
     const createForm = useForm({
         id: store.id,
@@ -139,6 +140,8 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
                         <CancelButton as={Link} href={route('store.dashboard',store.id)}>Cancel</CancelButton>
                     </div>
                 </form>
+
+                {store.can_delete && <DeleteShopForm store={store} className='mx-10 mt-8' />}
             </CardContainer>
         </section>
        </DashboardLayout>

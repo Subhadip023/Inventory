@@ -57,7 +57,7 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/getCity', [CountryStateCityController::class, 'getCity'])->name('getCity');
 
-    Route::resource('shops', ShopController::class)->only(['create', 'store', 'edit', 'update']);
+    Route::resource('shops', ShopController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
     Route::post('setShop', [ShopController::class, 'setShop'])->name('setShop');
     Route::post('/editShopeImage', [ShopController::class, 'editShopeImage'])->name('editShopeImage');
 
