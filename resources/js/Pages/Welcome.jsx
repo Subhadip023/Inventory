@@ -2,7 +2,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import React from 'react';
 import GuestLayout from '@/Layouts/GuestLayout';
 import defultImgCDNs from '@/utils/defultImgCDNs';
-import { HiOutlineShoppingBag, HiArrowRight } from 'react-icons/hi';
+import { HiOutlineShoppingBag, HiArrowRight, HiOutlineCog } from 'react-icons/hi';
 
 const Welcome = ({ stores = [] }) => {
     const appName = import.meta.env.VITE_APP_NAME || 'ShopEssey';
@@ -92,9 +92,23 @@ const Welcome = ({ stores = [] }) => {
                                                     </span>
                                                 </div>
 
-                                                <h3 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-mainColor transition-colors line-clamp-1">
-                                                    {store.name}
-                                                </h3>
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <h3 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-mainColor transition-colors line-clamp-1">
+                                                        {store.name}
+                                                    </h3>
+                                                    {/* Owners can edit or delete the shop from its settings page. */}
+                                                    {Number(store.pivot?.role) === 1 && (
+                                                        <Link
+                                                            href={route('shops.edit', store.id)}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="shrink-0 flex items-center gap-1 text-[11px] font-medium text-gray-500 hover:text-mainColor dark:text-gray-400"
+                                                            title="Store settings"
+                                                        >
+                                                            <HiOutlineCog className="w-4 h-4" />
+                                                            Settings
+                                                        </Link>
+                                                    )}
+                                                </div>
                                             </div>
 
                                             {store.status === 'inactive' ? (
