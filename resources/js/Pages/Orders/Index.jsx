@@ -7,13 +7,14 @@ import { formatCurrency } from '@/utils/formatCurrency';
 import CardContainer from '@/Components/UI/CardContainer';
 import AddButton from '@/Components/Buttons/AddButton';
 import Icons from '@/Components/UI/Icons';
+import ProfitAmount from '@/Components/UI/ProfitAmount';
 import { HiPrinter } from 'react-icons/hi';
 
 const MAX_PRINT = 50;
 /** Columns left out on phones and tablets; the bill's own page has them. */
 const WIDE = 'hidden lg:table-cell';
 
-const Index = ({ allOrder }) => {
+const Index = ({ allOrder, profits = null, profitPeriods = null }) => {
     // Bills ticked for printing together.
     const [selected, setSelected] = useState([]);
     const allIds = allOrder.map((o) => o.id);
@@ -45,6 +46,25 @@ const Index = ({ allOrder }) => {
             )}
             <AddButton href={route('orders.create')}>New Bill</AddButton>
           </div>
+          {profitPeriods && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {[['today', 'Profit today'], ['month', 'Profit this month']].map(([key, label]) => {
+                const p = profitPeriods[key];
+                return (
+                  <div key={key} className="rounded-lg bg-white p-4 shadow dark:bg-gray-800">
+                    <div className="text-sm text-slate-500 dark:text-slate-400">{label}</div>
+                    <div className={`font-mono text-2xl font-bold ${p.profit < 0 ? 'text-red-600' : 'text-green-600'}`}>{formatCurrency(p.profit)}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      {p.bills} bill{p.bills === 1 ? '' : 's'} · sales without GST {formatCurrency(p.sales)}
+                      {p.margin !== null && ` · ${p.margin}%`}
+                      {p.estimated && ' · part estimated'}
+                    </div>
+                    {p.left_out > 0 && <div className="text-xs text-amber-600">{p.left_out} bill{p.left_out === 1 ? '' : 's'} left out: cost missing</div>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <CardContainer>
             <Table hoverable>
               <TableHead>
@@ -60,6 +80,7 @@ const Index = ({ allOrder }) => {
                   <TableHeadCell className={`${WIDE} text-right`}>GST</TableHeadCell>
                   <TableHeadCell className={`${WIDE} text-right`}>Discount</TableHeadCell>
                   <TableHeadCell className="text-right">Net Amount</TableHeadCell>
+                  {profits && <TableHeadCell className={`${WIDE} text-right`}>Profit</TableHeadCell>}
                   <TableHeadCell>
                     <span className="sr-only">Actions</span>
                   </TableHeadCell>
@@ -91,7 +112,12 @@ const Index = ({ allOrder }) => {
                       <TableCell className={`${WIDE} text-right font-mono`}>
                         {formatCurrency(order.discount_amount)}{order.discount > 0 && <div className="text-xs">{Number(order.discount)}%</div>}
                       </TableCell>
-                      <TableCell className="text-right font-mono font-semibold text-slate-800 dark:text-white">{formatCurrency(order.net_amount)}</TableCell>
+                      <TableCell className="text-right font-mono font-semibold text-slate-800 dark:text-white">
+                        {formatCurrency(order.net_amount)}
+                        {/* On a phone the profit sits here instead of in its own column. */}
+                        {profits && <div className="mt-1 text-xs lg:hidden"><span className="font-sans font-normal">Profit </span><ProfitAmount figures={profits[order.id]} /></div>}
+                      </TableCell>
+                      {profits && <TableCell className={`${WIDE} text-right`}><ProfitAmount figures={profits[order.id]} /></TableCell>}
                       <TableCell>
                         <div className="flex justify-end gap-x-2">
                           <Link href={route('orders.show', order.id)} title="View bill" className="text-green-500"><Icons name="view" /></Link>

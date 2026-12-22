@@ -116,6 +116,15 @@ class User extends Authenticatable
         return $this->roleInShop($shopId) === ShopUser::Shop_ROLES['owner'];
     }
 
+    /**
+     * See profit on bills and approve selling below cost: the owner, or a role
+     * with orders.manage_profit (scoped to this shop's roles).
+     */
+    public function canManageProfit(int $shopId): bool
+    {
+        return $this->ownsShop($shopId) || $this->checkPermissionTo('orders.manage_profit');
+    }
+
     /** Pricing formulas: wholesale shops only, for the owner or a super admin. */
     public function canManagePricing(Shop $shop): bool
     {

@@ -13,6 +13,7 @@ use App\Http\Requests\StoreOrderRequest;
 use App\Repositories\CityRepository;
 use App\Repositories\StateRepository;
 use App\Services\BillCalculator;
+use App\Services\BillProfitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
@@ -94,7 +95,7 @@ class OrderController extends Controller
     /**
      * Display a listing of the resource scoped to current shop.
      */
-    public function index()
+    public function index(BillProfitService $profit)
     {
         Gate::authorize('viewAny', Order::class);
 
@@ -105,7 +106,14 @@ class OrderController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        return Inertia::render('Orders/Index', ['allOrder' => $allOrder]);
+        $profits = auth()->user()->canManageProfit($currentShopId) ? $profit->forShop($currentShopId) : null;
+
+        return Inertia::render('Orders/Index', [
+            'allOrder' => $allOrder,
+            // Null for members who may not see profit.
+            'profits' => $profits,
+            'profitPeriods' => $profits ? $profit->periods($allOrder, $profits) : null,
+        ]);
     }
 
     /**
@@ -118,6 +126,7 @@ class OrderController extends Controller
         $currentShopId = $this->getCurrentShopId();
 
         $shop = Shop::findOrFail($currentShopId);
+        $canManageProfit = auth()->user()->canManageProfit($currentShopId);
 
         // Only stock that can be sold: in stock, not expired, earliest expiry
         // first (the same order allocateStock() uses), with each batch's price.
@@ -134,7 +143,7 @@ class OrderController extends Controller
                 'name' => optional($p->universalProduct)->name ?? ('Product #'.$p->id),
                 'manufacturer' => optional($p->universalProduct)->manufacturer,
                 'gst_rate' => $shop->chargeableGstRate((float) (optional($p->universalProduct)->gst_rate ?? 0)),
-                'batches' => $p->batches->map(function ($b) use ($p, $shop) {
+                'batches' => $p->batches->map(function ($b) use ($p, $shop, $canManageProfit) {
                     $price = $b->priceFor($shop, $p, (float) (optional($p->universalProduct)->gst_rate ?? 0));
 
                     return [
@@ -147,7 +156,7 @@ class OrderController extends Controller
                         // A flag, not the cost itself: cashiers need not see purchase prices.
                         'below_cost' => $shop->isWholesale() && $b->isBelowCost($price['rate']),
                         'mrp' => $b->mrp !== null ? (float) $b->mrp : null,
-                    ];
+                    ] + ($canManageProfit ? ['cost' => $b->purchase_price !== null ? (float) $b->purchase_price : null] : []);
                 })->values(),
             ])
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
@@ -179,6 +188,7 @@ class OrderController extends Controller
             'pricesFromCost' => $shop->pricesFromCost(),
             'usesFormula' => $shop->activeFormula() !== null,
             'canOverrideCredit' => $this->canOverrideCredit($currentShopId),
+            'canManageProfit' => $canManageProfit,
         ]);
     }
 
@@ -240,6 +250,7 @@ class OrderController extends Controller
 
         $orderItems = [];
         $lines = [];
+        $belowCost = [];
 
         foreach ($itemsInput as $item) {
             if (empty($item['product']) || empty($item['product']['value'])) {
@@ -279,11 +290,16 @@ class OrderController extends Controller
 
                 $line = BillCalculator::line($rate, $qty, $chargedGstRate, $discount, $pricesIncludeTax);
                 $lines[] = $line;
+                $cost = $batch->purchase_price !== null ? (float) $batch->purchase_price : null;
+                if (BillProfitService::losesMoney($line['taxable_amount'], $qty, $cost)) {
+                    $belowCost[] = (optional($productModel->universalProduct)->name ?? ('#'.$productModel->id))." (batch {$batch->batch_no})";
+                }
                 $orderItems[] = [
                     'product_id' => $productId,
                     'batch_id' => $batch->id,
                     'quantity' => $qty,
                     'price' => $rate,
+                    'cost_price' => $cost,
                     'mrp' => $batch->mrp,
                     'gst_rate' => $chargedGstRate,
                     'discount_amount' => $line['discount_amount'],
@@ -296,6 +312,17 @@ class OrderController extends Controller
 
         if (empty($orderItems)) {
             throw new \RuntimeException('Add at least one product to the order.');
+        }
+
+        // Selling at a loss, usually through the discount, needs approval.
+        if ($belowCost) {
+            $names = implode(', ', $belowCost);
+            if (!auth()->user()->canManageProfit($currentShopId)) {
+                throw new \RuntimeException("Below cost: {$names}. Lower the discount, or ask the shop owner to make this bill.");
+            }
+            if (empty($validated['approve_below_cost'])) {
+                throw new \RuntimeException("Below cost: {$names}. Lower the discount, or approve selling at a loss.");
+            }
         }
 
         $totals = BillCalculator::totals($lines);
@@ -337,6 +364,7 @@ class OrderController extends Controller
             'customer_id' => $customerId,
             'created_by' => auth()->id(),
             'credit_override_by' => $creditOverrideBy,
+            'below_cost_approved_by' => $belowCost ? auth()->id() : null,
             'grand_total' => $totals['sub_total'],
             'discount' => $discount,
             'prices_include_tax' => $pricesIncludeTax,
@@ -397,13 +425,19 @@ class OrderController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Order $order)
+    public function show(Order $order, BillProfitService $profit)
     {
         Gate::authorize('view', $order);
 
-        $order->load(['createdBy', 'creditOverrideBy:id,name', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product']);
+        $order->load(['createdBy', 'creditOverrideBy:id,name', 'belowCostApprovedBy:id,name', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product']);
 
-        return Inertia::render('Orders/Show', ['order' => $order]);
+        // Worked out on its own copy, so the page's order doesn't gain batch costs.
+        $showProfit = auth()->user()->canManageProfit((int) $order->shop_id);
+
+        return Inertia::render('Orders/Show', [
+            'order' => $order,
+            'profit' => $showProfit ? $profit->forOrder(Order::findOrFail($order->id)) : null,
+        ]);
     }
 
     /**

@@ -258,7 +258,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                         <div>
                             <FormInput
                                 id='purchase_price'
-                                label={!wholesale ? 'Purchase Price (Cost)' : shop.gst_registered ? 'Purchase price, excl. GST' : 'Purchase price, incl. GST paid'}
+                                label={shop.gst_registered ? 'Purchase price, excl. GST' : 'Purchase price, incl. GST paid'}
                                 type='number'
                                 placeholder='0.00'
                                 value={batchForm.data.purchase_price}
