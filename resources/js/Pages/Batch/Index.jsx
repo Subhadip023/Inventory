@@ -17,11 +17,12 @@ import ExpiryBadge from '@/Components/UI/ExpiryBadge';
 import { daysUntil } from '@/utils/expiry';
 import { formatDate } from '@/utils/formatCurrency';
 
-/** Wholesale rate worked out from MRP: GST taken out, less the shop's margin (mirrors Batch::priceFor). */
-const wholesaleFromMrp = (mrp, gstRate, margin) => {
-    const value = (Number(mrp) * 100) / (100 + (Number(gstRate) || 0)) * (100 - margin) / 100;
-    return Math.round(value * 100) / 100;
-};
+/** How the server arrived at a rate that was not typed in (see Batch::priceFor). */
+const estimateNote = (source, shop) => ({
+    cost_plus_markup: `Worked out: purchase price plus ${Number(shop.wholesale_markup)}%, never above MRP without GST.`,
+    mrp_less_margin: `Worked out: MRP without GST, less ${Number(shop.wholesale_margin)}%.${shop.prices_from_cost ? ' No purchase price on this batch.' : ''}`,
+    product_price: "The product's own price: this batch has no rate or MRP.",
+}[source] ?? '');
 
 function Index({ batches = [], products = [], filters = {}, shop = { is_wholesale: false, wholesale_margin: 20 } }) {
     const wholesale = shop.is_wholesale;
@@ -42,6 +43,9 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
         mrp: '',
         selling_price: '',
     });
+
+    const typedBelowCost = wholesale && Number(batchForm.data.selling_price) > 0
+        && Number(batchForm.data.selling_price) < Number(batchForm.data.purchase_price);
 
     // Medicine picker searches the whole catalogue; ones the shop doesn't carry yet
     // are added to its products when the batch is saved.
@@ -253,7 +257,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                         <div>
                             <FormInput
                                 id='purchase_price'
-                                label='Purchase Price (Cost)'
+                                label={!wholesale ? 'Purchase Price (Cost)' : shop.gst_registered ? 'Purchase price, excl. GST' : 'Purchase price, incl. GST paid'}
                                 type='number'
                                 placeholder='0.00'
                                 value={batchForm.data.purchase_price}
@@ -279,11 +283,12 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                 id='selling_price'
                                 label={wholesale ? 'Wholesale rate, excl. GST' : 'Selling Price (blank = MRP)'}
                                 type='number'
-                                placeholder={wholesale ? `Blank = MRP − GST − ${margin}%` : 'Billed at this rate'}
+                                placeholder={!wholesale ? 'Billed at this rate' : shop.prices_from_cost ? `Blank = cost + ${Number(shop.wholesale_markup)}%` : `Blank = MRP − GST − ${margin}%`}
                                 value={batchForm.data.selling_price}
                                 onChange={(e) => batchForm.setData('selling_price', e.target.value)}
                                 error={batchForm.errors.selling_price}
                             />
+                            {typedBelowCost && <p className="text-xs text-red-600">This rate is below the purchase price: you lose money on every unit.</p>}
                         </div>
                     </div>
 
@@ -370,14 +375,15 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                     <TableCell className="py-3 font-mono text-slate-800 dark:text-white">
                                         {b.selling_price ? (
                                             `₹${parseFloat(b.selling_price).toFixed(2)}`
-                                        ) : wholesale && b.mrp ? (
-                                            <span title={`Worked out: MRP without GST, less ${margin}%. Set a rate to override.`}>
-                                                ₹{wholesaleFromMrp(b.mrp, b.product?.universal_product?.gst_rate, margin).toFixed(2)}{' '}
+                                        ) : b.wholesale?.rate ? (
+                                            <span title={`${estimateNote(b.wholesale.source, shop)} Set a rate to override.`}>
+                                                ₹{Number(b.wholesale.rate).toFixed(2)}{' '}
                                                 <span className="text-xs text-amber-600">est.</span>
                                             </span>
                                         ) : (
                                             <span className="text-xs text-slate-400">{wholesale ? 'no rate' : '= MRP'}</span>
                                         )}
+                                        {b.wholesale?.below_cost && <div className="text-xs font-sans text-red-600">Below cost</div>}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap py-3 space-x-2">
                                         <button onClick={() => openEdit(b)} title="Edit Batch">
