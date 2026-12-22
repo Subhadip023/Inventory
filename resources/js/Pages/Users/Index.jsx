@@ -319,7 +319,7 @@ const Index = ({ users, allCountry, defult_selected_country_id, allState, allCit
           </div>
         </section>
       </Modal>
-      <div className='mx-5 my-10 flex items-center justify-between '>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
         <h1 className='text-2xl font-bold '>All Users</h1>
         <Button color="green" onClick={() => setAddUserModal(true)}>Add User</Button>
       </div>

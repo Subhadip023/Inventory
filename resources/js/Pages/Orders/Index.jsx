@@ -3,11 +3,15 @@ import React, { useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow, Checkbox } from "flowbite-react";
 import { Link } from '@inertiajs/react';
 import timeAgo from '@/utils/timeAgo';
+import { formatCurrency } from '@/utils/formatCurrency';
 import CardContainer from '@/Components/UI/CardContainer';
 import AddButton from '@/Components/Buttons/AddButton';
 import Icons from '@/Components/UI/Icons';
 import { HiPrinter } from 'react-icons/hi';
+
 const MAX_PRINT = 50;
+/** Columns left out on phones and tablets; the bill's own page has them. */
+const WIDE = 'hidden lg:table-cell';
 
 const Index = ({ allOrder }) => {
     // Bills ticked for printing together.
@@ -20,11 +24,9 @@ const Index = ({ allOrder }) => {
     const tooMany = selected.length > MAX_PRINT;
 
     return (
-        <DashboardLayout>
-          <div>
-            <h2 className="text-2xl font-semibold my-4 mx-10">All Order</h2>
-          </div>
-          <div className='my-5 mx-10 flex items-center justify-end gap-3'>
+        <DashboardLayout head="Orders">
+          <div className='flex min-h-10 flex-wrap items-center justify-end gap-3'>
+            <h1 className="mr-auto text-2xl font-bold text-mainColor sm:text-3xl">Orders</h1>
             {selected.length > 0 && (
               <>
                 <button type="button" onClick={() => setSelected([])} className="text-sm text-gray-500 hover:underline">
@@ -41,76 +43,67 @@ const Index = ({ allOrder }) => {
                 </Link>
               </>
             )}
-            <AddButton href={route('orders.create')}>Add</AddButton>
+            <AddButton href={route('orders.create')}>New Bill</AddButton>
           </div>
           <CardContainer>
             <Table hoverable>
-                       <TableHead>
-                         <TableRow>
-                           <TableHeadCell className="w-4">
-                             <Checkbox checked={allTicked} onChange={toggleAll} title="Select all bills" />
-                           </TableHeadCell>
-                           <TableHeadCell>Counter Employee</TableHeadCell>
-                           <TableHeadCell>Coustomer Name</TableHeadCell>
-                           <TableHeadCell>Time</TableHeadCell>
-                           <TableHeadCell>Status</TableHeadCell>
-                           <TableHeadCell>Total</TableHeadCell>
-                           <TableHeadCell>GST</TableHeadCell>
-                           <TableHeadCell>Discount</TableHeadCell>
-                           <TableHeadCell>Net Amount</TableHeadCell>
-                           <TableHeadCell>
-                             <span className="sr-only">Edit</span>
-                           </TableHeadCell>
-                         </TableRow>
-                       </TableHead>
-                       <TableBody className="divide-y">
-                         {allOrder.map((order) => (
-                           <TableRow key={order.id} className={selected.includes(order.id) ? 'bg-blue-50 dark:bg-gray-700' : ''}>
-                             <TableCell className="py-4">
-                               <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} title="Select to print" />
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-sm text-gray-900">{order.created_by.name}</div>
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-md text-gray-900">{order.customer
-                                 ? <Link href={route('customers.show', order.customer.id)} className="text-blue-600 hover:underline">{order.customer.name}</Link>
-                                 : "Guest"}</div>
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className={`text-sm ${timeAgo(order.created_at).isToday ? "text-green-500" : "text-blue-500"} `}>
-                                 { timeAgo(order.created_at).time }
-                                                                </div>
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-sm text-gray-900">{order.status}</div>
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-sm text-gray-900">{order.grand_total}</div>
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-sm text-red-500">{order.tax_amount}{order.prices_include_tax ? ' (incl.)' : ''}</div>
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-sm text-blue-500">{order.discount_amount} {order.discount > 0 && (`(${order.discount}%)`)}</div>
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className="text-sm text-green-500">{order.net_amount}</div>
-                             </TableCell>
-                             <TableCell className="whitespace-nowrap py-4">
-                               <div className="flex gap-x-2">
-                                <div className='text-green-400 '><Link href={route('orders.show',order.id)}><Icons name="view" /></Link></div>
-                                <div><Link href={route('orders.invoice', order.id)} title="Print invoice"><HiPrinter className="text-xl text-slate-600 hover:text-slate-900" /></Link></div>
-                                <div><Icons name="delete" /></div>
-                               </div>
-                             </TableCell>
-                         
-                             
-                           </TableRow>
-                         ))}
-                     
-                       </TableBody>
-                       </Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeadCell className="w-4">
+                    <Checkbox checked={allTicked} onChange={toggleAll} title="Select all bills" />
+                  </TableHeadCell>
+                  <TableHeadCell>Bill</TableHeadCell>
+                  <TableHeadCell>Customer</TableHeadCell>
+                  <TableHeadCell className="hidden xl:table-cell">Counter Employee</TableHeadCell>
+                  <TableHeadCell className="hidden xl:table-cell">Status</TableHeadCell>
+                  <TableHeadCell className={`${WIDE} text-right`}>Total</TableHeadCell>
+                  <TableHeadCell className={`${WIDE} text-right`}>GST</TableHeadCell>
+                  <TableHeadCell className={`${WIDE} text-right`}>Discount</TableHeadCell>
+                  <TableHeadCell className="text-right">Net Amount</TableHeadCell>
+                  <TableHeadCell>
+                    <span className="sr-only">Actions</span>
+                  </TableHeadCell>
+                </TableRow>
+              </TableHead>
+              <TableBody className="divide-y">
+                {allOrder.map((order) => {
+                  const when = timeAgo(order.created_at);
+                  return (
+                    <TableRow key={order.id} className={selected.includes(order.id) ? 'bg-blue-50 dark:bg-gray-700' : ''}>
+                      <TableCell>
+                        <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} title="Select to print" />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Link href={route('orders.show', order.id)} className="font-semibold text-blue-600 hover:underline">#{order.id}</Link>
+                        <div className={`text-xs ${when.isToday ? 'text-green-600' : ''}`}>{when.time}</div>
+                      </TableCell>
+                      <TableCell>
+                        {order.customer
+                          ? <Link href={route('customers.show', order.customer.id)} className="text-blue-600 hover:underline">{order.customer.name}</Link>
+                          : 'Guest'}
+                      </TableCell>
+                      <TableCell className="hidden xl:table-cell">{order.created_by?.name ?? 'Removed user'}</TableCell>
+                      <TableCell className="hidden xl:table-cell">{order.status}</TableCell>
+                      <TableCell className={`${WIDE} text-right font-mono`}>{formatCurrency(order.grand_total)}</TableCell>
+                      <TableCell className={`${WIDE} text-right font-mono`}>
+                        {formatCurrency(order.tax_amount)}{order.prices_include_tax ? <div className="text-xs">incl.</div> : null}
+                      </TableCell>
+                      <TableCell className={`${WIDE} text-right font-mono`}>
+                        {formatCurrency(order.discount_amount)}{order.discount > 0 && <div className="text-xs">{Number(order.discount)}%</div>}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-semibold text-slate-800 dark:text-white">{formatCurrency(order.net_amount)}</TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-x-2">
+                          <Link href={route('orders.show', order.id)} title="View bill" className="text-green-500"><Icons name="view" /></Link>
+                          <Link href={route('orders.invoice', order.id)} title="Print invoice"><HiPrinter className="text-xl text-slate-600 hover:text-slate-900 dark:text-slate-300" /></Link>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+            {allOrder.length === 0 && <div className="py-10 text-center text-slate-400">No bills yet.</div>}
           </CardContainer>
         </DashboardLayout>
     );

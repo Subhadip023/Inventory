@@ -32,6 +32,9 @@ const LAYOUTS = {
     },
 };
 
+/** Width of a bill on screen: 210mm at 96 pixels an inch, plus a little air. */
+const SHEET_PX = 794 + 16;
+
 const STORAGE_KEY = 'invoice-print-layout';
 
 /**
@@ -56,6 +59,15 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
         }
     }, []);
 
+    // Shrink bills to fit a narrow screen. Printing always uses the real size.
+    const [fit, setFit] = useState(1);
+    useEffect(() => {
+        const update = () => setFit(Math.min(1, document.documentElement.clientWidth / SHEET_PX));
+        update();
+        window.addEventListener('resize', update);
+        return () => window.removeEventListener('resize', update);
+    }, []);
+
     const current = LAYOUTS[layout];
     const sheets = layout === 'a4x2' ? Math.ceil(invoices.length / 2) : invoices.length;
 
@@ -63,6 +75,7 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
         <>
             <Head title={title} />
             <style>{`
+                @media screen { .invoice-sheet { zoom: ${fit}; } }
                 @media print {
                     html, body { background: #fff !important; }
                     .invoice-sheet { box-shadow: none !important; margin: 0 !important; width: 210mm !important; }
@@ -80,6 +93,7 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
                     </Link>
                     <div className="flex flex-col items-center text-xs">
                         <select
+                            aria-label="Paper size"
                             value={layout}
                             onChange={(e) => setLayout(e.target.value)}
                             className="rounded border-slate-600 bg-slate-700 py-1 pl-2 pr-8 text-sm text-white"
