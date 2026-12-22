@@ -23,6 +23,7 @@ class CustomerPaymentService
     {
         return Order::where('shop_id', $customer->shop_id)
             ->where('customer_id', $customer->id)
+            ->notCancelled()
             ->whereIn('payment_status', ['unpaid', 'partial'])
             ->orderBy('created_at')
             ->orderBy('id');
@@ -36,6 +37,39 @@ class CustomerPaymentService
     private function due(Order $order): float
     {
         return max(0, round((float) $order->net_amount - (float) $order->paid_amount, 2));
+    }
+
+    /**
+     * Settle open bills, oldest first, from money the customer already has with
+     * the shop. The balance already counts that money, so no payment or ledger
+     * entry is made: this only stops a covered bill from showing as unpaid.
+     *
+     * Bills that were never entered in the ledger are ignored on both sides.
+     * Otherwise what is owed on them would look like an advance and be wiped.
+     */
+    public function applyAdvance(Customer $customer): void
+    {
+        DB::transaction(function () use ($customer) {
+            $inLedger = $customer->ledgerEntries()->where('type', 'sale')->whereNotNull('order_id')->pluck('order_id');
+            $orders = $this->unpaidQuery($customer)->whereIn('id', $inLedger)->lockForUpdate()->get();
+            // Cancelling puts a bill's entries right, so those count too.
+            $cancelled = $customer->orders()->whereNotNull('cancelled_at')->pluck('id');
+            $balance = round((float) $customer->ledgerEntries()
+                ->where(fn ($q) => $q->whereNull('order_id')->orWhereIn('order_id', $inLedger->merge($cancelled)))
+                ->sum('amount'), 2);
+            // Whatever the open bills add up to beyond the balance is covered by an advance.
+            $advance = round($orders->sum(fn (Order $o) => $this->due($o)) - $balance, 2);
+
+            foreach ($orders as $order) {
+                $part = min($advance, $this->due($order));
+                if ($part <= 0) {
+                    break;
+                }
+                $order->update(['advance_used' => round((float) $order->advance_used + $part, 2)]);
+                $order->recalculatePaymentStatus();
+                $advance = round($advance - $part, 2);
+            }
+        });
     }
 
     /**

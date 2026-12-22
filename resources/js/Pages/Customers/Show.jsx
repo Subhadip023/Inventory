@@ -162,7 +162,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                 {/* Summary */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                     <Stat label="Total Billed" value={formatCurrency(summary.total_billed)} sub={`${summary.orders_count} bill(s)`} />
-                    <Stat label="Total Paid" value={formatCurrency(summary.total_paid)} tone="text-green-600" />
+                    <Stat label={summary.total_paid < 0 ? 'Refunded' : 'Total Paid'} value={formatCurrency(Math.abs(summary.total_paid))} tone="text-green-600" />
                     <Stat
                         label={summary.balance < 0 ? 'Advance' : 'Outstanding'}
                         value={formatCurrency(Math.abs(summary.balance))}
@@ -212,9 +212,9 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                                 </TableHead>
                                 <TableBody className="divide-y">
                                     {orders.map((o) => {
-                                        const due = Math.max(0, Number(o.net_amount) - Number(o.paid_amount));
+                                        const due = o.cancelled_at ? 0 : Math.max(0, Number(o.net_amount) - Number(o.paid_amount));
                                         return (
-                                            <TableRow key={o.id}>
+                                            <TableRow key={o.id} className={o.cancelled_at ? 'opacity-60' : ''}>
                                                 <TableCell className="py-3 font-mono">
                                                     <Link href={route('orders.show', o.id)} className="text-blue-600 hover:underline dark:text-blue-400">#{o.id}</Link>
                                                 </TableCell>
@@ -226,7 +226,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                                                     {formatCurrency(due)}
                                                 </TableCell>
                                                 <TableCell className="py-3">
-                                                    <Badge color={STATUS_COLOR[o.payment_status] || 'gray'} className="w-fit capitalize">{o.payment_status}</Badge>
+                                                    <Badge color={(!o.cancelled_at && STATUS_COLOR[o.payment_status]) || 'gray'} className="w-fit capitalize">{o.cancelled_at ? 'cancelled' : o.payment_status}</Badge>
                                                 </TableCell>
                                                 <TableCell className="py-3">
                                                     <Link href={route('orders.invoice', o.id)} title="Print invoice">

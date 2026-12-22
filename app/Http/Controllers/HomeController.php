@@ -48,16 +48,16 @@ class HomeController extends Controller
             'universal_products' => UniversalProduct::count(),
             'unverified_products' => UniversalProduct::where('verified', false)->count(),
             'medicine_categories' => MedicineCategory::count(),
-            'orders' => Order::count(),
-            'orders_today' => Order::where('created_at', '>=', $today)->count(),
-            'revenue_today' => (float) Order::where('created_at', '>=', $today)->sum('net_amount'),
-            'revenue_30d' => (float) Order::where('created_at', '>=', $last30)->sum('net_amount'),
+            'orders' => Order::notCancelled()->count(),
+            'orders_today' => Order::notCancelled()->where('created_at', '>=', $today)->count(),
+            'revenue_today' => (float) Order::notCancelled()->where('created_at', '>=', $today)->sum('net_amount'),
+            'revenue_30d' => (float) Order::notCancelled()->where('created_at', '>=', $last30)->sum('net_amount'),
         ];
 
         $topShops = Shop::query()
             ->select('id', 'name', 'type', 'status')
-            ->withCount(['orders' => fn ($q) => $q->where('created_at', '>=', $last30)])
-            ->withSum(['orders as revenue' => fn ($q) => $q->where('created_at', '>=', $last30)], 'net_amount')
+            ->withCount(['orders' => fn ($q) => $q->notCancelled()->where('created_at', '>=', $last30)])
+            ->withSum(['orders as revenue' => fn ($q) => $q->notCancelled()->where('created_at', '>=', $last30)], 'net_amount')
             ->orderByDesc('revenue')
             ->take(5)
             ->get();

@@ -25,7 +25,7 @@ class BillProfitService
     }
 
     /**
-     * Profit for each of a shop's bills, keyed by order id.
+     * Profit for each of a shop's bills, keyed by order id. Cancelled bills are left out.
      *
      * @return Collection<int, array{sales: float, cost: float, profit: ?float, margin: ?float, estimated: bool}>
      */
@@ -35,6 +35,7 @@ class BillProfitService
             ->join('orders as o', 'o.id', '=', 'i.order_id')
             ->leftJoin('batches as b', 'b.id', '=', 'i.batch_id')
             ->where('o.shop_id', $shopId)
+            ->whereNull('o.cancelled_at')
             ->groupBy('i.order_id')
             ->selectRaw('i.order_id,
                 SUM(i.taxable_amount) as sales,
@@ -91,7 +92,7 @@ class BillProfitService
 
         return collect(['today' => $now->copy()->startOfDay(), 'month' => $now->copy()->startOfMonth()])
             ->map(function (Carbon $from) use ($orders, $profits) {
-                $rows = $orders->filter(fn (Order $o) => $o->created_at?->gte($from))->map(fn (Order $o) => $profits->get($o->id));
+                $rows = $orders->filter(fn (Order $o) => !$o->isCancelled() && $o->created_at?->gte($from))->map(fn (Order $o) => $profits->get($o->id));
                 $known = $rows->filter(fn ($r) => $r !== null && $r['profit'] !== null);
 
                 return self::figures($known->sum('sales'), $known->sum('cost'), true, $known->contains('estimated', true))

@@ -9,12 +9,16 @@ use App\Models\Shop;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\CustomerLedger;
+use App\Http\Requests\CancelOrderRequest;
 use App\Http\Requests\StoreOrderRequest;
 use App\Repositories\CityRepository;
 use App\Repositories\StateRepository;
 use App\Services\BillCalculator;
 use App\Services\BillProfitService;
+use App\Services\CustomerPaymentService;
+use App\Services\OrderCancellationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -119,7 +123,7 @@ class OrderController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(Request $request)
     {
         Gate::authorize('create', Order::class);
 
@@ -179,6 +183,7 @@ class OrderController extends Controller
 
         return Inertia::render('Orders/Create', [
             'products' => $products,
+            'copy' => $this->copyOf((int) $request->query('copy'), $products),
             'customers' => $customers,
             'pricesIncludeTax' => $shop->pricesIncludeTax(),
             'shopType' => $shop->type_name,
@@ -419,6 +424,9 @@ class OrderController extends Controller
                     'note' => 'Bill #' . $order->id . ' initial payment',
                 ]);
             }
+
+            // An advance from an earlier bill covers this one before it counts as unpaid.
+            app(CustomerPaymentService::class)->applyAdvance($customerModel);
         }
     }
 
@@ -429,14 +437,16 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
-        $order->load(['createdBy', 'creditOverrideBy:id,name', 'belowCostApprovedBy:id,name', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product']);
+        $order->load(['createdBy', 'creditOverrideBy:id,name', 'belowCostApprovedBy:id,name', 'cancelledBy:id,name', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product']);
 
         // Worked out on its own copy, so the page's order doesn't gain batch costs.
         $showProfit = auth()->user()->canManageProfit((int) $order->shop_id);
 
         return Inertia::render('Orders/Show', [
             'order' => $order,
-            'profit' => $showProfit ? $profit->forOrder(Order::findOrFail($order->id)) : null,
+            'canCancel' => !$order->isCancelled() && Gate::allows('cancel', $order),
+            // A cancelled bill earned nothing.
+            'profit' => $showProfit && !$order->isCancelled() ? $profit->forOrder(Order::findOrFail($order->id)) : null,
         ]);
     }
 
@@ -548,6 +558,7 @@ class OrderController extends Controller
                 'date' => $order->created_at,
                 'billed_by' => optional($order->createdBy)->name,
                 'payment_status' => $order->payment_status,
+                'cancelled_at' => $order->cancelled_at,
                 'payment_modes' => $order->payments->pluck('mode')->unique()->values(),
             ],
             'shop' => [
@@ -575,7 +586,7 @@ class OrderController extends Controller
                 'round_off' => (float) $order->round_off,
                 'net' => $net,
                 'paid' => $paid,
-                'due' => max(0, round($net - $paid, 2)),
+                'due' => $order->isCancelled() ? 0 : max(0, round($net - $paid, 2)),
                 'total_quantity' => $items->sum('quantity'),
                 // "Customer's sales value": what the lines would cost at MRP.
                 'mrp_value' => round($items->sum(fn ($i) => ($i['mrp'] ?? 0) * $i['quantity']), 2),
@@ -584,23 +595,46 @@ class OrderController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Cancel a wrong bill. It stays on record; see OrderCancellationService.
      */
-    public function destroy(Order $order)
+    public function cancel(CancelOrderRequest $request, Order $order, OrderCancellationService $cancellation)
     {
-        Gate::authorize('delete', $order);
+        $data = $request->validated();
 
-        DB::transaction(function () use ($order) {
-            // Put sold stock back into the batches it came from.
-            foreach ($order->orderItems()->whereNotNull('batch_id')->get() as $item) {
-                Batch::withTrashed()->where('id', $item->batch_id)->increment('quantity', $item->quantity);
-            }
-            // Ledger rows are nullOnDelete, so they would otherwise survive as
-            // orphaned debts/payments. Payments and items cascade.
-            $order->ledgerEntries()->delete();
-            $order->delete();
-        });
+        try {
+            $notReturned = $cancellation->cancel($order, $request->user(), $data['reason'], $data['paid_action'] ?? null, $data['refund_mode'] ?? null);
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->withErrors(['paid_action' => $e->getMessage()])->with('error', $e->getMessage());
+        }
 
-        return redirect()->route('orders.index')->with('success', 'Order deleted successfully.');
+        $message = "Bill #{$order->id} cancelled.";
+
+        return $notReturned > 0
+            ? redirect()->route('orders.show', $order)->with('warning', "{$message} {$notReturned} unit(s) could not be put back: their batch no longer exists. Add them on Stock / Batches.")
+            : redirect()->route('orders.show', $order)->with('success', "{$message} Stock is back in its batches.");
+    }
+
+    /**
+     * What New Bill starts with when correcting an earlier bill (?copy=id).
+     * Prices are not copied: the new bill uses today's.
+     */
+    private function copyOf(int $orderId, Collection $products): ?array
+    {
+        $order = $orderId > 0 ? Order::with('orderItems.product.universalProduct')->find($orderId) : null;
+        if (!$order || Gate::denies('view', $order)) {
+            return null;
+        }
+        $lines = $order->orderItems->toBase()->groupBy('product_id');
+        $sellable = $products->pluck('id');
+
+        return [
+            'order_id' => $order->id,
+            'customer_id' => $order->customer_id,
+            'discount' => (float) $order->discount,
+            'items' => $lines->only($sellable->all())
+                ->map(fn ($rows, $id) => ['product_id' => (int) $id, 'quantity' => $rows->sum('quantity')])->values(),
+            'missing' => $lines->except($sellable->all())
+                ->map(fn ($rows, $id) => $rows->first()->product?->universalProduct?->name ?? "Product #{$id}")->values(),
+        ];
     }
 }

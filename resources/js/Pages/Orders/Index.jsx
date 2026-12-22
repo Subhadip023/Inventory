@@ -90,13 +90,14 @@ const Index = ({ allOrder, profits = null, profitPeriods = null }) => {
                 {allOrder.map((order) => {
                   const when = timeAgo(order.created_at);
                   return (
-                    <TableRow key={order.id} className={selected.includes(order.id) ? 'bg-blue-50 dark:bg-gray-700' : ''}>
+                    <TableRow key={order.id} className={`${selected.includes(order.id) ? 'bg-blue-50 dark:bg-gray-700' : ''} ${order.cancelled_at ? 'opacity-60' : ''}`}>
                       <TableCell>
                         <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} title="Select to print" aria-label={`Select bill #${order.id}`} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <Link href={route('orders.show', order.id)} className="font-semibold text-blue-600 hover:underline">#{order.id}</Link>
                         <div className={`text-xs ${when.isToday ? 'text-green-600' : ''}`}>{when.time}</div>
+                        {order.cancelled_at && <div className="text-xs font-semibold text-red-600">Cancelled</div>}
                       </TableCell>
                       <TableCell>
                         {order.customer
@@ -113,11 +114,11 @@ const Index = ({ allOrder, profits = null, profitPeriods = null }) => {
                         {formatCurrency(order.discount_amount)}{order.discount > 0 && <div className="text-xs">{Number(order.discount)}%</div>}
                       </TableCell>
                       <TableCell className="text-right font-mono font-semibold text-slate-800 dark:text-white">
-                        {formatCurrency(order.net_amount)}
+                        <span className={order.cancelled_at ? 'line-through' : ''}>{formatCurrency(order.net_amount)}</span>
                         {/* On a phone the profit sits here instead of in its own column. */}
-                        {profits && <div className="mt-1 text-xs lg:hidden"><span className="font-sans font-normal">Profit </span><ProfitAmount figures={profits[order.id]} /></div>}
+                        {profits && !order.cancelled_at && <div className="mt-1 text-xs lg:hidden"><span className="font-sans font-normal">Profit </span><ProfitAmount figures={profits[order.id]} /></div>}
                       </TableCell>
-                      {profits && <TableCell className={`${WIDE} text-right`}><ProfitAmount figures={profits[order.id]} /></TableCell>}
+                      {profits && <TableCell className={`${WIDE} text-right`}>{order.cancelled_at ? '—' : <ProfitAmount figures={profits[order.id]} />}</TableCell>}
                       <TableCell>
                         <div className="flex justify-end gap-x-2">
                           <Link href={route('orders.show', order.id)} title="View bill" className="text-green-500"><Icons name="view" /></Link>

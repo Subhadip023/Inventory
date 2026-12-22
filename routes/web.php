@@ -45,7 +45,8 @@ Route::middleware('auth')->group(function () {
     // Orders are created and deleted; there is no edit screen.
     // Before the resource, so 'invoices' is not taken as an order id.
     Route::get('orders/invoices', [OrderController::class, 'invoices'])->name('orders.invoices');
-    Route::resource('orders', OrderController::class)->except(['edit', 'update']);
+    Route::resource('orders', OrderController::class)->except(['edit', 'update', 'destroy']);
+    Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
 
     // Customers of the active shop, with purchase/payment history.

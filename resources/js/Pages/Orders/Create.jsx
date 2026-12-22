@@ -20,10 +20,10 @@ const SummaryRow = ({ label, value, strong = false, tone = '' }) => (
     </div>
 );
 
-const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale = false, gstRegistered = true, wholesaleMargin = 0, pricesFromCost = false, usesFormula = false, canOverrideCredit = false, canManageProfit = false }) => {
-    const [rows, setRows] = useState([emptyRow()]);
-    const [customerId, setCustomerId] = useState(null);
-    const [discount, setDiscount] = useState('0');
+const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale = false, gstRegistered = true, wholesaleMargin = 0, pricesFromCost = false, usesFormula = false, canOverrideCredit = false, canManageProfit = false, copy = null }) => {
+    const [rows, setRows] = useState(copy?.items.length ? copy.items.map((i) => ({ productId: i.product_id, quantity: i.quantity })) : [emptyRow()]);
+    const [customerId, setCustomerId] = useState(copy?.customer_id ?? null);
+    const [discount, setDiscount] = useState(String(copy?.discount ?? 0));
     const [paid, setPaid] = useState('');
     const [paidTouched, setPaidTouched] = useState(false);
     const [mode, setMode] = useState('cash');
@@ -51,13 +51,17 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
     });
 
     const totals = billTotals(priced.flatMap((p) => p.lines));
-    const paidAmount = paidTouched ? round2(Number(paid) || 0) : totals.net;
+    // Money the customer already has with the shop covers the bill first.
+    const advance = customer ? Math.max(0, -customer.balance) : 0;
+    const toPay = round2(Math.max(0, totals.net - advance));
+    const paidAmount = paidTouched ? round2(Number(paid) || 0) : toPay;
     const due = round2(totals.net - paidAmount);
+    const fromAdvance = Math.min(advance, Math.max(0, due));
 
     // Keep "paid" following the total until the cashier edits it.
     useEffect(() => {
-        if (!paidTouched) setPaid(totals.net ? totals.net.toFixed(2) : '');
-    }, [totals.net, paidTouched]);
+        if (!paidTouched) setPaid(totals.net ? toPay.toFixed(2) : '');
+    }, [totals.net, toPay, paidTouched]);
 
     const problems = [];
     priced.forEach(({ product, shortBy, missingPrice }) => {
@@ -150,6 +154,13 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                     </div>
                     <Link href={route('orders.index')} className="text-sm text-blue-600 hover:underline">Back to orders</Link>
                 </div>
+
+                {copy && (
+                    <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
+                        Copied from Bill #{copy.order_id}. Fix what was wrong, then save. Prices are today's.
+                        {copy.missing.length > 0 && <div className="font-semibold">Not copied (no sellable stock): {copy.missing.join(', ')}</div>}
+                    </div>
+                )}
 
                 {/* Customer */}
                 <div className="mb-6 max-w-md">
@@ -393,7 +404,8 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                         {totals.roundOff !== 0 && <SummaryRow label="Round off" value={formatCurrency(totals.roundOff)} />}
                         <SummaryRow label="Net total" value={formatCurrency(totals.net)} strong />
                         <SummaryRow label="Paid now" value={formatCurrency(paidAmount)} tone="text-green-600" />
-                        {due > 0 && <SummaryRow label="Due (added to customer balance)" value={formatCurrency(due)} tone="text-red-600 font-semibold" />}
+                        {fromAdvance > 0 && <SummaryRow label="From customer's advance" value={formatCurrency(fromAdvance)} tone="text-green-600" />}
+                        {round2(due - fromAdvance) > 0 && <SummaryRow label="Due (added to customer balance)" value={formatCurrency(round2(due - fromAdvance))} tone="text-red-600 font-semibold" />}
 
                         {canManageProfit && soldLines.length > 0 && (
                             <div className="mt-2 border-t border-dashed border-slate-300 pt-2 dark:border-slate-600">
