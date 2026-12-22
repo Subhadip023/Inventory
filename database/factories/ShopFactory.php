@@ -23,6 +23,13 @@ class ShopFactory extends Factory
             'name' => $name,
             'slug' => \Illuminate\Support\Str::slug($name).'-'.fake()->unique()->numberBetween(1, 999999),
             'type' => 1,
+            'gst_number' => fake()->unique()->numerify('19FACTO####F1Z5'),
         ];
+    }
+
+    /** A shop without a GSTIN, which may not charge GST. */
+    public function gstUnregistered(): static
+    {
+        return $this->state(['gst_number' => null]);
     }
 }

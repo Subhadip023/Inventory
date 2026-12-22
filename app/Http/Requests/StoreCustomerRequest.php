@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Shop;
+use App\Support\Gst;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -22,7 +23,7 @@ class StoreCustomerRequest extends FormRequest
     {
         $this->merge([
             'phone' => $this->filled('phone') ? preg_replace('/[\s-]/', '', (string) $this->phone) : null,
-            'gst_number' => $this->filled('gst_number') ? strtoupper(trim((string) $this->gst_number)) : null,
+            'gst_number' => Gst::normalizeGstin($this->gst_number),
             'dl_number' => $this->filled('dl_number') ? strtoupper(trim((string) $this->dl_number)) : null,
             'credit_limit' => $this->filled('credit_limit') ? $this->credit_limit : 0,
         ]);
@@ -44,7 +45,7 @@ class StoreCustomerRequest extends FormRequest
                     ->ignore($customer?->id),
             ],
             'address' => ['nullable', 'string', 'max:1000'],
-            'gst_number' => ['nullable', 'string', 'regex:/^[0-9]{2}[A-Z0-9]{13}$/'],
+            'gst_number' => ['nullable', 'string', 'regex:'.Gst::GSTIN_REGEX],
             'dl_number' => [$wholesale ? 'required' : 'nullable', 'string', 'max:50'],
             'credit_limit' => ['numeric', 'min:0', 'max:9999999999'],
         ];
@@ -56,7 +57,7 @@ class StoreCustomerRequest extends FormRequest
             'phone.regex' => 'Enter a valid phone number (7–15 digits, optional leading +).',
             'phone.unique' => 'Another customer in this shop already has this phone number.',
             'dl_number.required' => 'Wholesale buyers need a drug licence number.',
-            'gst_number.regex' => 'GSTIN must be 15 characters, e.g. 19ABCDE1234F1Z5.',
+            'gst_number.regex' => Gst::GSTIN_MESSAGE,
         ];
     }
 }

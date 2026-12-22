@@ -26,6 +26,8 @@ const TotalRow = ({ label, value, strong = false, tone = '' }) => (
  */
 export default function InvoiceSheet({ invoice, shop, customer, items, gst_summary = [], totals }) {
     const statusLabel = { paid: 'PAID', partial: 'PARTLY PAID', unpaid: 'UNPAID' }[invoice.payment_status] || '';
+    // Off for shops without a GSTIN, which may not charge GST.
+    const showGst = totals.show_gst;
     const hasSchedule = items.some((i) => i.schedule);
     const hasDiscount = items.some((i) => i.discount > 0);
     // Intra-state supply: GST split equally into CGST and SGST (as in the summary).
@@ -62,7 +64,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                         </div>
                     </div>
                     <div className="flex flex-col items-center justify-center border-x border-black px-2 text-center">
-                        <div className="text-[11px] font-bold uppercase">{shop.gst_number ? 'Tax Invoice' : 'Bill of Supply'}</div>
+                        <div className="text-[11px] font-bold uppercase">{shop.gst_number ? 'Tax Invoice' : 'Invoice'}</div>
                         <div className="uppercase text-gray-600">{shop.type}</div>
                         {statusLabel && <div className="mt-0.5 border border-black px-1 font-bold">{statusLabel}</div>}
                     </div>
@@ -99,11 +101,15 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                             <th className={th}>MRP</th>
                             <th className={th}>Rate</th>
                             {hasDiscount && <th className={th}>Disc</th>}
-                            <th className={th}>Taxable</th>
-                            <th className={th}>CGST%</th>
-                            <th className={th}>CGST</th>
-                            <th className={th}>SGST%</th>
-                            <th className={th}>SGST</th>
+                            {showGst && (
+                                <>
+                                    <th className={th}>Taxable</th>
+                                    <th className={th}>CGST%</th>
+                                    <th className={th}>CGST</th>
+                                    <th className={th}>SGST%</th>
+                                    <th className={th}>SGST</th>
+                                </>
+                            )}
                             <th className={th}>Amount</th>
                         </tr>
                     </thead>
@@ -125,18 +131,22 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                                     <td className={num}>{item.mrp !== null ? money(item.mrp) : ''}</td>
                                     <td className={num}>{money(item.rate)}</td>
                                     {hasDiscount && <td className={num}>{item.discount > 0 ? money(item.discount) : ''}</td>}
-                                    <td className={num}>{money(item.taxable)}</td>
-                                    <td className={num}>{item.gst_rate / 2}</td>
-                                    <td className={num}>{money(cgst)}</td>
-                                    <td className={num}>{item.gst_rate / 2}</td>
-                                    <td className={num}>{money(sgst)}</td>
+                                    {showGst && (
+                                        <>
+                                            <td className={num}>{money(item.taxable)}</td>
+                                            <td className={num}>{item.gst_rate / 2}</td>
+                                            <td className={num}>{money(cgst)}</td>
+                                            <td className={num}>{item.gst_rate / 2}</td>
+                                            <td className={num}>{money(sgst)}</td>
+                                        </>
+                                    )}
                                     <td className={`${num} font-semibold`}>{money(item.amount)}</td>
                                 </tr>
                             );
                         })}
                         {/* Stretches the column lines to the bottom of the items area. */}
                         <tr className="h-full">
-                            {Array.from({ length: hasDiscount ? 16 : 15 }).map((_, i) => <td key={i} className={td} />)}
+                            {Array.from({ length: 10 + (hasDiscount ? 1 : 0) + (showGst ? 5 : 0) }).map((_, i) => <td key={i} className={td} />)}
                         </tr>
                     </tbody>
                     <tfoot>
@@ -145,11 +155,15 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                             <td className={`${th} text-right font-mono`}>{totals.total_quantity}</td>
                             <td className={th} colSpan={2} />
                             {hasDiscount && <td className={`${th} text-right font-mono`}>{money(sum('discount'))}</td>}
-                            <td className={`${th} text-right font-mono`}>{money(sum('taxable'))}</td>
-                            <td className={th} />
-                            <td className={`${th} text-right font-mono`}>{money(totalCgst)}</td>
-                            <td className={th} />
-                            <td className={`${th} text-right font-mono`}>{money(totalSgst)}</td>
+                            {showGst && (
+                                <>
+                                    <td className={`${th} text-right font-mono`}>{money(sum('taxable'))}</td>
+                                    <td className={th} />
+                                    <td className={`${th} text-right font-mono`}>{money(totalCgst)}</td>
+                                    <td className={th} />
+                                    <td className={`${th} text-right font-mono`}>{money(totalSgst)}</td>
+                                </>
+                            )}
                             <td className={`${th} text-right font-mono`}>{money(sum('amount'))}</td>
                         </tr>
                     </tfoot>
@@ -191,7 +205,8 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                         )}
                         {shop.upi_id && totals.due > 0 && <div><b>Pay via UPI:</b> <span className="font-mono">{shop.upi_id}</span></div>}
                         <div className="text-[7.5px] text-gray-700">
-                            {totals.prices_include_tax ? 'Rates are inclusive of GST.' : 'Rates are exclusive of GST; GST is charged on the taxable value.'}
+                            {!showGst && 'GST not charged: seller is not registered under GST.'}
+                            {showGst && (totals.prices_include_tax ? 'Rates are inclusive of GST.' : 'Rates are exclusive of GST; GST is charged on the taxable value.')}
                             {hasSchedule && ' Items marked H / H1 / X are sold only against a valid prescription.'}
                             {' '}Please check medicines and expiry dates before leaving the counter.
                         </div>
@@ -199,8 +214,8 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                     <div className="flex flex-col p-1">
                         <TotalRow label="Sub Total" value={totals.subtotal} />
                         {totals.discount > 0 && <TotalRow label={`Discount (${totals.discount_percent}%)`} value={-totals.discount} />}
-                        <TotalRow label="Taxable Value" value={totals.taxable} />
-                        <TotalRow label={totals.prices_include_tax ? 'GST (included)' : 'GST'} value={totals.tax} />
+                        {showGst && <TotalRow label="Taxable Value" value={totals.taxable} />}
+                        {showGst && <TotalRow label={totals.prices_include_tax ? 'GST (included)' : 'GST'} value={totals.tax} />}
                         {totals.round_off !== 0 && <TotalRow label="Round Off" value={totals.round_off} />}
                         <TotalRow label="Net Amount" value={totals.net} strong />
                         {totals.paid > 0 && <TotalRow label="Paid" value={totals.paid} />}

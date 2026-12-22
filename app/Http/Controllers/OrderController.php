@@ -133,7 +133,7 @@ class OrderController extends Controller
                 'id' => $p->id,
                 'name' => optional($p->universalProduct)->name ?? ('Product #'.$p->id),
                 'manufacturer' => optional($p->universalProduct)->manufacturer,
-                'gst_rate' => (float) (optional($p->universalProduct)->gst_rate ?? 0),
+                'gst_rate' => $shop->chargeableGstRate((float) (optional($p->universalProduct)->gst_rate ?? 0)),
                 'batches' => $p->batches->map(function ($b) use ($p, $shop) {
                     $price = $b->priceFor($shop, $p, (float) (optional($p->universalProduct)->gst_rate ?? 0));
 
@@ -172,6 +172,7 @@ class OrderController extends Controller
             'pricesIncludeTax' => $shop->pricesIncludeTax(),
             'shopType' => $shop->type_name,
             'isWholesale' => $shop->isWholesale(),
+            'gstRegistered' => $shop->isGstRegistered(),
             'wholesaleMargin' => $shop->wholesaleMargin(),
             'canOverrideCredit' => $this->canOverrideCredit($currentShopId),
         ]);
@@ -257,7 +258,10 @@ class OrderController extends Controller
                 abort(403, 'Unauthorized product selection from another store.');
             }
 
+            // The product's own rate is still used to take GST out of the MRP, so
+            // selling rates are the same whether or not the shop is registered.
             $gstRate = (float) (optional($productModel->universalProduct)->gst_rate ?? 0);
+            $chargedGstRate = $shop->chargeableGstRate($gstRate);
 
             // Prices always come from the server, never from the client payload:
             // each batch is billed at its own selling price (falling back to MRP,
@@ -269,7 +273,7 @@ class OrderController extends Controller
                     throw new \RuntimeException("No price set for {$name} (batch {$batch->batch_no}). Add a selling price or MRP to the batch.");
                 }
 
-                $line = BillCalculator::line($rate, $qty, $gstRate, $discount, $pricesIncludeTax);
+                $line = BillCalculator::line($rate, $qty, $chargedGstRate, $discount, $pricesIncludeTax);
                 $lines[] = $line;
                 $orderItems[] = [
                     'product_id' => $productId,
@@ -277,7 +281,7 @@ class OrderController extends Controller
                     'quantity' => $qty,
                     'price' => $rate,
                     'mrp' => $batch->mrp,
-                    'gst_rate' => $gstRate,
+                    'gst_rate' => $chargedGstRate,
                     'discount_amount' => $line['discount_amount'],
                     'taxable_amount' => $line['taxable_amount'],
                     'tax_amount' => $line['tax_amount'],
@@ -492,6 +496,10 @@ class OrderController extends Controller
             ];
         })->sortBy('rate')->values();
 
+        // Bills that already charged GST keep showing it, even without a GSTIN,
+        // so a reprint always adds up to what the customer paid.
+        $showGst = $shop->isGstRegistered() || (float) $order->tax_amount > 0;
+
         $net = (float) $order->net_amount;
         $paid = (float) $order->paid_amount;
 
@@ -517,8 +525,9 @@ class OrderController extends Controller
             ],
             'customer' => $order->customer ? $order->customer->only(['id', 'name', 'phone', 'address', 'gst_number', 'dl_number']) : null,
             'items' => $items,
-            'gst_summary' => $gstSummary,
+            'gst_summary' => $showGst ? $gstSummary : [],
             'totals' => [
+                'show_gst' => $showGst,
                 'prices_include_tax' => (bool) $order->prices_include_tax,
                 'subtotal' => (float) $order->grand_total,
                 'discount_percent' => (float) $order->discount,
