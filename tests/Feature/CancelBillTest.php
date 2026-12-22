@@ -238,7 +238,7 @@ class CancelBillTest extends TestCase
         $this->cancel($order, ['paid_action' => 'refund']);
 
         $this->in()->get('/orders')->assertInertia(fn (Assert $page) => $page
-            ->has('allOrder', 2) // still listed
+            ->has('orders.data', 2) // still listed
             ->missing("profits.{$order->id}")
             ->where('profitPeriods.today.profit', 50)->where('profitPeriods.today.bills', 1)->where('profitPeriods.today.left_out', 0));
         $this->in()->get("/orders/{$order->id}")->assertInertia(fn (Assert $page) => $page

@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Support;
+
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Filters of the Orders list, read from the page address. Values that make no
+ * sense are ignored rather than refused, so an old bookmark still opens.
+ * Dates are whole days on the shop's calendar; bills are stored in UTC.
+ */
+class OrderFilters
+{
+    public const STATUSES = ['paid', 'due', 'cancelled'];
+
+    private function __construct(
+        public readonly string $search,
+        public readonly ?string $from,
+        public readonly ?string $to,
+        public readonly ?string $status,
+        public readonly ?int $staff,
+    ) {
+    }
+
+    /** @param array<string, mixed> $input */
+    public static function from(array $input): self
+    {
+        $text = fn (string $key) => is_scalar($input[$key] ?? null) ? trim((string) $input[$key]) : '';
+        $from = self::date($text('from'));
+        $to = self::date($text('to'));
+        if ($from && $to && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+
+        return new self(
+            mb_substr($text('search'), 0, 100),
+            $from,
+            $to,
+            in_array($text('status'), self::STATUSES, true) ? $text('status') : null,
+            ctype_digit($text('staff')) && (int) $text('staff') > 0 ? (int) $text('staff') : null,
+        );
+    }
+
+    public function isEmpty(): bool
+    {
+        return $this->toArray() === [];
+    }
+
+    /** Only the filters in use. */
+    public function toArray(): array
+    {
+        return array_filter(get_object_vars($this), fn ($v) => $v !== null && $v !== '');
+    }
+
+    public function apply(Builder $orders): Builder
+    {
+        return $orders
+            ->when($this->from, fn ($q) => $q->where('created_at', '>=', self::startOfDay($this->from)))
+            ->when($this->to, fn ($q) => $q->where('created_at', '<', self::startOfDay($this->to, 1)))
+            ->when($this->staff, fn ($q) => $q->where('created_by', $this->staff))
+            ->when($this->status === 'cancelled', fn ($q) => $q->whereNotNull('cancelled_at'))
+            ->when($this->status === 'paid', fn ($q) => $q->notCancelled()->where('payment_status', 'paid'))
+            ->when($this->status === 'due', fn ($q) => $q->notCancelled()->where('payment_status', '!=', 'paid'))
+            ->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $this->applySearch($q)));
+    }
+
+    /** A bill number (12, #12 or INV-000012), or part of a customer's name or phone. */
+    private function applySearch(Builder $q): void
+    {
+        $like = '%'.$this->search.'%';
+        $q->whereHas('customer', fn ($c) => $c->where('name', 'like', $like)
+            // Short numbers are bill numbers; they would match far too many phones.
+            ->when(strlen($this->search) >= 4, fn ($c) => $c->orWhere('phone', 'like', $like)));
+
+        if (preg_match('/^(?:#|INV-?)?\s*(\d{1,18})$/i', $this->search, $m)) {
+            $q->orWhere('id', (int) $m[1]);
+        }
+    }
+
+    /** First moment of a day on the shop's calendar, in UTC as the database has it. */
+    public static function startOfDay(string $date, int $addDays = 0): Carbon
+    {
+        return Carbon::createFromFormat('!Y-m-d', $date, self::timezone())->addDays($addDays)->utc();
+    }
+
+    /** Ready-made date ranges: name => [from, to]. */
+    public static function presets(): array
+    {
+        $today = Carbon::now(self::timezone())->startOfDay();
+        $day = fn (Carbon $d) => $d->toDateString();
+
+        return [
+            'Today' => [$day($today), $day($today)],
+            'Yesterday' => [$day($today->copy()->subDay()), $day($today->copy()->subDay())],
+            'Last 7 days' => [$day($today->copy()->subDays(6)), $day($today)],
+            'This month' => [$day($today->copy()->startOfMonth()), $day($today)],
+            'Last month' => [$day($today->copy()->subMonthNoOverflow()->startOfMonth()), $day($today->copy()->subMonthNoOverflow()->endOfMonth())],
+        ];
+    }
+
+    private static function date(string $value): ?string
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
+    }
+
+    private static function timezone(): string
+    {
+        return config('app.business_timezone', 'Asia/Kolkata');
+    }
+}

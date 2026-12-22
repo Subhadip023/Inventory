@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\OrderItem;
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -27,15 +27,17 @@ class BillProfitService
     /**
      * Profit for each of a shop's bills, keyed by order id. Cancelled bills are left out.
      *
+     * @param  ?Builder  $orders  only these orders
      * @return Collection<int, array{sales: float, cost: float, profit: ?float, margin: ?float, estimated: bool}>
      */
-    public function forShop(int $shopId): Collection
+    public function forShop(int $shopId, ?Builder $orders = null): Collection
     {
         return DB::table('order_items as i')
             ->join('orders as o', 'o.id', '=', 'i.order_id')
             ->leftJoin('batches as b', 'b.id', '=', 'i.batch_id')
             ->where('o.shop_id', $shopId)
             ->whereNull('o.cancelled_at')
+            ->when($orders, fn ($q) => $q->whereIn('i.order_id', $orders->clone()->reorder()->select('id')->toBase()))
             ->groupBy('i.order_id')
             ->selectRaw('i.order_id,
                 SUM(i.taxable_amount) as sales,
@@ -80,24 +82,16 @@ class BillProfitService
     }
 
     /**
-     * Totals for today and this month, by the shop's calendar. Bills whose
+     * Profit on a set of a shop's bills. Cancelled bills don't count. Bills whose
      * profit is not known are counted in "left_out", not in the figures.
-     *
-     * @param  Collection<int, Order>  $orders
-     * @param  Collection<int, array>  $profits  from forShop()
      */
-    public function periods(Collection $orders, Collection $profits): array
+    public function summary(int $shopId, Builder $orders): array
     {
-        $now = Carbon::now(config('app.business_timezone', 'Asia/Kolkata'));
+        $bills = $orders->clone()->notCancelled()->count();
+        $known = $this->forShop($shopId, $orders)->filter(fn ($r) => $r['profit'] !== null);
 
-        return collect(['today' => $now->copy()->startOfDay(), 'month' => $now->copy()->startOfMonth()])
-            ->map(function (Carbon $from) use ($orders, $profits) {
-                $rows = $orders->filter(fn (Order $o) => !$o->isCancelled() && $o->created_at?->gte($from))->map(fn (Order $o) => $profits->get($o->id));
-                $known = $rows->filter(fn ($r) => $r !== null && $r['profit'] !== null);
-
-                return self::figures($known->sum('sales'), $known->sum('cost'), true, $known->contains('estimated', true))
-                    + ['bills' => $rows->count(), 'left_out' => $rows->count() - $known->count()];
-            })->all();
+        return self::figures($known->sum('sales'), $known->sum('cost'), true, $known->contains('estimated', true))
+            + ['bills' => $bills, 'left_out' => $bills - $known->count()];
     }
 
     private static function figures(float $sales, float $cost, bool $known, bool $estimated): array
