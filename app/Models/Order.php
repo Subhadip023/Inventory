@@ -14,6 +14,7 @@ class Order extends Model
         'customer_id',
         'created_by',
         'credit_override_by',
+        'below_cost_approved_by',
         'grand_total',
         'discount',
         'prices_include_tax',
@@ -57,6 +58,11 @@ class Order extends Model
     public function creditOverrideBy()
     {
         return $this->belongsTo(User::class, 'credit_override_by');
+    }
+
+    public function belowCostApprovedBy()
+    {
+        return $this->belongsTo(User::class, 'below_cost_approved_by');
     }
 
     public function orderItems()

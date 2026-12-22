@@ -43,6 +43,10 @@ export function lineAmounts(rate, quantity, gstRate, discountPercent, pricesIncl
     return { gross, discount, taxable, tax, total };
 }
 
+/** Same rule as BillProfitService::losesMoney. An unknown cost never counts as a loss. */
+export const losesMoney = (taxable, quantity, unitCost) =>
+    unitCost !== null && unitCost !== undefined && taxable < round2(unitCost * quantity);
+
 export function billTotals(lines) {
     const sum = (key) => round2(lines.reduce((s, l) => s + l[key], 0));
     const exact = sum('total');

@@ -6,7 +6,7 @@ import { HiPlus, HiTrash } from 'react-icons/hi';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
 import FormSelect from '@/Components/Form/FormSelect';
-import { allocate, billTotals, lineAmounts, round2 } from '@/utils/billing';
+import { allocate, billTotals, lineAmounts, losesMoney, round2 } from '@/utils/billing';
 import { formatCurrency } from '@/utils/formatCurrency';
 
 const emptyRow = () => ({ productId: null, quantity: 1 });
@@ -20,7 +20,7 @@ const SummaryRow = ({ label, value, strong = false, tone = '' }) => (
     </div>
 );
 
-const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale = false, gstRegistered = true, wholesaleMargin = 0, pricesFromCost = false, usesFormula = false, canOverrideCredit = false }) => {
+const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale = false, gstRegistered = true, wholesaleMargin = 0, pricesFromCost = false, usesFormula = false, canOverrideCredit = false, canManageProfit = false }) => {
     const [rows, setRows] = useState([emptyRow()]);
     const [customerId, setCustomerId] = useState(null);
     const [discount, setDiscount] = useState('0');
@@ -29,6 +29,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
     const [mode, setMode] = useState('cash');
     const [reference, setReference] = useState('');
     const [overrideCredit, setOverrideCredit] = useState(false);
+    const [approveBelowCost, setApproveBelowCost] = useState(false);
 
     const form = useForm({});
 
@@ -80,6 +81,17 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
         );
     }
 
+    // Costs are only sent to people who may see profit; for others the server checks on save.
+    const soldLines = priced.flatMap(({ product, parts, lines }) =>
+        lines.map((line, i) => ({ name: product.name, ...parts[i], taxable: line.taxable }))
+    );
+    const losses = soldLines
+        .filter((l) => losesMoney(l.taxable, l.quantity, l.batch.cost))
+        .map((l) => ({ ...l, loss: round2(l.batch.cost * l.quantity - l.taxable) }));
+    const costUnknown = soldLines.some((l) => l.batch.cost === null);
+    const profit = round2(soldLines.reduce((s, l) => s + l.taxable - round2((l.batch.cost ?? 0) * l.quantity), 0));
+    if (losses.length > 0 && !approveBelowCost) problems.push('Something on this bill sells below cost. Lower the discount, or approve below.');
+
     const filledRows = priced.filter((p) => p.product && p.qty > 0);
     const canSave = filledRows.length > 0 && problems.length === 0 && !form.processing;
 
@@ -115,6 +127,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
             payment_mode: mode,
             payment_reference: reference || null,
             override_credit: overCredit && overrideCredit,
+            approve_below_cost: losses.length > 0 && approveBelowCost,
         }));
         form.post(route('orders.store'), { preserveScroll: true });
     };
@@ -341,6 +354,26 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                 )}
                             </div>
                         )}
+                        {losses.length > 0 && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                                <ul>
+                                    {losses.map((l) => (
+                                        <li key={l.batch.id}>
+                                            {l.name} (batch {l.batch.batch_no}): you lose {formatCurrency(l.loss)}. Cost {formatCurrency(l.batch.cost)} each, sold at {formatCurrency(l.taxable / l.quantity)} after discount, without GST.
+                                        </li>
+                                    ))}
+                                </ul>
+                                <label className="mt-2 flex items-center gap-2 font-semibold">
+                                    <input
+                                        type="checkbox"
+                                        className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                        checked={approveBelowCost}
+                                        onChange={(e) => setApproveBelowCost(e.target.checked)}
+                                    />
+                                    Approve selling below cost (recorded on the bill)
+                                </label>
+                            </div>
+                        )}
                         {Object.values(form.errors).length > 0 && (
                             <ul className="text-sm text-red-600 list-disc list-inside">
                                 {Object.values(form.errors).map((e) => <li key={e}>{e}</li>)}
@@ -361,6 +394,16 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                         <SummaryRow label="Net total" value={formatCurrency(totals.net)} strong />
                         <SummaryRow label="Paid now" value={formatCurrency(paidAmount)} tone="text-green-600" />
                         {due > 0 && <SummaryRow label="Due (added to customer balance)" value={formatCurrency(due)} tone="text-red-600 font-semibold" />}
+
+                        {canManageProfit && soldLines.length > 0 && (
+                            <div className="mt-2 border-t border-dashed border-slate-300 pt-2 dark:border-slate-600">
+                                <SummaryRow
+                                    label="Your profit (not printed)"
+                                    value={costUnknown ? 'Cost missing' : `${formatCurrency(profit)}${totals.taxable > 0 ? ` · ${((profit / totals.taxable) * 100).toFixed(1)}%` : ''}`}
+                                    tone={`font-semibold ${costUnknown ? 'text-slate-500 dark:text-slate-400' : profit < 0 ? 'text-red-600' : 'text-green-600'}`}
+                                />
+                            </div>
+                        )}
 
                         <Button color="green" className="mt-4 w-full" size="lg" disabled={!canSave} onClick={save}>
                             {form.processing ? 'Saving…' : `Save bill · ${formatCurrency(totals.net)}`}

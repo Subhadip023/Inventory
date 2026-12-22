@@ -7,3 +7,4 @@ export { default as SuperAdminSideBar } from './SuperAdminSideBar';
 export { default as UserActivity } from './UserActivity';
 export { default as ExpiryBadge } from './ExpiryBadge';
 export { default as ExpirySummaryCards } from './ExpirySummaryCards';
+export { default as ProfitAmount } from './ProfitAmount';

@@ -4,9 +4,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from 
 import { Link } from '@inertiajs/react';
 import { MdArrowBack } from "react-icons/md";
 import { HiPrinter } from "react-icons/hi";
+import ProfitAmount from '@/Components/UI/ProfitAmount';
 import { formatCurrency } from '@/utils/formatCurrency';
 
-const Show = ({ order }) => {
+const Show = ({ order, profit = null }) => {
     return (
         <DashboardLayout head={`Bill #${order.id}`}>
             <div className='flex items-center gap-x-2'>
@@ -21,6 +22,11 @@ const Show = ({ order }) => {
                 {order.credit_override_by && (
                     <h3 className='text-amber-700 dark:text-amber-400'>
                         <span className='font-bold'>Credit limit override approved by: </span> {order.credit_override_by?.name ?? 'a removed user'}
+                    </h3>
+                )}
+                {order.below_cost_approved_by && (
+                    <h3 className='text-amber-700 dark:text-amber-400'>
+                        <span className='font-bold'>Below-cost sale approved by: </span> {order.below_cost_approved_by?.name ?? 'a removed user'}
                     </h3>
                 )}
                 <h3><span className='font-bold text-blue-600'>Customer: </span>  {order.customer
@@ -41,6 +47,8 @@ const Show = ({ order }) => {
                             <TableHeadCell>Quantity</TableHeadCell>
                             <TableHeadCell>GST %</TableHeadCell>
                             <TableHeadCell>Amount</TableHeadCell>
+                            {profit && <TableHeadCell>Cost</TableHeadCell>}
+                            {profit && <TableHeadCell>Profit</TableHeadCell>}
 
                         </TableRow>
                     </TableHead>
@@ -55,6 +63,8 @@ const Show = ({ order }) => {
                                 <TableCell>{item.quantity}</TableCell>
                                 <TableCell>{Number(item.gst_rate)}%</TableCell>
                                 <TableCell>{formatCurrency(item.total)}</TableCell>
+                                {profit && <TableCell>{profit.items[item.id]?.profit == null ? '—' : formatCurrency(profit.items[item.id].cost)}</TableCell>}
+                                {profit && <TableCell><ProfitAmount figures={profit.items[item.id]} /></TableCell>}
 
                             </TableRow>
                         ))
@@ -81,6 +91,18 @@ const Show = ({ order }) => {
                     {formatCurrency(order.net_amount)}
                 </h3>
             </div>
+
+            {profit && (
+                <div className="max-w-md rounded-lg bg-white p-4 shadow dark:bg-gray-800">
+                    <h2 className="font-semibold">Profit on this bill</h2>
+                    <div className="mt-1"><ProfitAmount figures={profit.total} /></div>
+                    {profit.total.profit !== null && (
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Sales after discount, without GST {formatCurrency(profit.total.sales)} − cost {formatCurrency(profit.total.cost)}. Never printed on the invoice.
+                        </p>
+                    )}
+                </div>
+            )}
 
         </DashboardLayout>
     );

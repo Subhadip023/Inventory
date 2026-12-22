@@ -7,11 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 class OrderItem extends Model
 {
    protected $fillable = [
-       'order_id', 'product_id', 'batch_id', 'quantity', 'price',
+       'order_id', 'product_id', 'batch_id', 'quantity', 'price', 'cost_price',
        'mrp', 'gst_rate', 'discount_amount', 'taxable_amount', 'tax_amount', 'total',
    ];
 
+   /** Cashiers see bills but not costs: profit goes out through BillProfitService. */
+   protected $hidden = ['cost_price'];
+
    protected $casts = [
+       'cost_price' => 'decimal:2',
        'price' => 'decimal:2',
        'mrp' => 'decimal:2',
        'gst_rate' => 'decimal:2',
