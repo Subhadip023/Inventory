@@ -25,6 +25,8 @@ class StoreDashboardController extends Controller
 
         return Inertia::render('Shop/DashBoard', [
             'curent_shop' => $curent_shop,
+            // Same rule as ShopController: the owner or a super admin.
+            'can_edit_shop' => $request->user()->isSuperAdmin() || $request->user()->ownsShop($shopId),
             'expiry' => [
                 'summary' => $summary,
                 'missing' => $expiry->missingExpiryCount($shopId),

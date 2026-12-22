@@ -1,21 +1,33 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
 import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from 'flowbite-react';
-import { HiExclamation } from 'react-icons/hi';
+import { HiExclamation, HiPencilAlt } from 'react-icons/hi';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
 import ExpiryBadge from '@/Components/UI/ExpiryBadge';
 import ExpirySummaryCards from '@/Components/UI/ExpirySummaryCards';
 import { formatDate } from '@/utils/formatCurrency';
 
-const DashBoard = ({ curent_shop, expiry }) => {
+const DashBoard = ({ curent_shop, expiry, can_edit_shop = false }) => {
     const { summary, missing, soonest } = expiry;
 
     return (
         <DashboardLayout head="Dashboard">
             <CardContainer className="w-full">
-                <h1 className="text-3xl font-bold text-mainColor mt-4">{curent_shop.name}</h1>
-                <div className="text-sm text-slate-500 dark:text-slate-400 mb-6">{curent_shop.type_name} pharmacy</div>
+                <div className="mt-4 mb-6 flex items-start justify-between gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold text-mainColor">{curent_shop.name}</h1>
+                        <div className="text-sm text-slate-500 dark:text-slate-400">{curent_shop.type_name} pharmacy</div>
+                    </div>
+                    {can_edit_shop && (
+                        <Link
+                            href={route('shops.edit', curent_shop.id)}
+                            className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+                        >
+                            <HiPencilAlt className="h-5 w-5" /> Edit store
+                        </Link>
+                    )}
+                </div>
 
                 <div className="flex items-center justify-between mb-3">
                     <h2 className="text-lg font-semibold text-slate-800 dark:text-white">Expiry Alerts</h2>
