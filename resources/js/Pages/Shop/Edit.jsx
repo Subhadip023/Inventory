@@ -128,7 +128,7 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
                             <FormInput id='pan_number' label='PAN Number' type='text' placeholder='Enter PAN Number' error={createForm.errors.pan_number} value={createForm.data.pan_number} onChange={(e) => createForm.setData('pan_number', e.target.value)} />
                             <FormInput id='registration_number' label='Drug Licence No.' type='text' placeholder='e.g. WB/KOL/20B-12345, 21B-12346' error={createForm.errors.registration_number} value={createForm.data.registration_number} onChange={(e) => createForm.setData('registration_number', e.target.value)} />
                             <FormInput id='reg_upi_id' label='UPI ID (printed on invoices)' type='text' placeholder='e.g. shopname@okaxis' error={createForm.errors.reg_upi_id} value={createForm.data.reg_upi_id} onChange={(e) => createForm.setData('reg_upi_id', e.target.value)} />
-                            {Number(store.type) === 2 && <WholesalePricingFields form={createForm} />}
+                            {Number(store.type) === 2 && <WholesalePricingFields form={createForm} formulaName={store.formula_name} />}
                         </div>
                     </div>
 

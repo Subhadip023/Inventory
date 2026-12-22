@@ -29,6 +29,7 @@ class BatchController extends Controller
             'is_wholesale' => $shop->isWholesale(),
             'gst_registered' => $shop->isGstRegistered(),
             'prices_from_cost' => $shop->pricesFromCost(),
+            'formula_name' => $shop->activeFormula()?->name,
             'wholesale_margin' => $shop->wholesaleMargin(),
             'wholesale_markup' => $shop->wholesaleMarkup(),
         ];

@@ -64,10 +64,12 @@ class Batch extends Model
      * one, the rate is worked out the way the shop chose:
      *  - cost plus markup: purchase price plus the shop's markup, but never above
      *    MRP without GST. A batch with no purchase price falls through to:
+     *  - custom formula: the shop's own (see PricingFormula::rateFor), also capped.
+     *    A batch it gives no usable rate for falls through too.
      *  - MRP less margin: GST taken out of the MRP, less the shop's margin.
      *
      * @return array{rate: ?float, source: ?string} source is one of
-     *         selling_price, mrp, cost_plus_markup, mrp_less_margin, product_price, or null
+     *         selling_price, mrp, cost_plus_markup, custom_formula, mrp_less_margin, product_price, or null
      */
     public function priceFor(Shop $shop, ?Product $product = null, float $gstRate = 0): array
     {
@@ -85,6 +87,10 @@ class Batch extends Model
 
         if ($this->selling_price !== null && (float) $this->selling_price > 0) {
             return ['rate' => round((float) $this->selling_price, 2), 'source' => 'selling_price'];
+        }
+        $rate = $shop->activeFormula()?->rateFor((float) $this->mrp, (float) $this->purchase_price, $gstRate);
+        if ($rate !== null) {
+            return ['rate' => $rate, 'source' => 'custom_formula'];
         }
         $exGst = (float) $this->mrp > 0 ? (float) $this->mrp * 100 / (100 + $gstRate) : null;
         if ($shop->pricesFromCost() && (float) $this->purchase_price > 0) {

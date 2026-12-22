@@ -100,6 +100,8 @@ class ShopController extends Controller
         // Superadmins may edit any shop, but only the owner may delete it.
         $store->setAttribute('can_delete', auth()->user()->ownsShop($shop->id));
 
+        $store->setAttribute('formula_name', $shop->formula()->value('name'));
+
         return Inertia::render('Shop/Edit', ['store' => $store, ...$this->getLocationData()]);
     }
 

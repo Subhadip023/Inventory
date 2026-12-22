@@ -177,6 +177,7 @@ class OrderController extends Controller
             'gstRegistered' => $shop->isGstRegistered(),
             'wholesaleMargin' => $shop->wholesaleMargin(),
             'pricesFromCost' => $shop->pricesFromCost(),
+            'usesFormula' => $shop->activeFormula() !== null,
             'canOverrideCredit' => $this->canOverrideCredit($currentShopId),
         ]);
     }

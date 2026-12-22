@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Services\ExpiryReportService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use App\Models\Shop;
 use App\Models\UserStatus;
 use Illuminate\Support\Facades\Cache;
 class HandleInertiaRequests extends Middleware
@@ -54,6 +55,12 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 return app(ExpiryReportService::class)->attentionCount($shopId);
+            },
+            // Shows "Pricing formulas" in the store sidebar.
+            'can_manage_pricing' => function () use ($request) {
+                $shop = Shop::find((int) session()->get('current_shop'));
+
+                return $shop !== null && ($request->user()?->canManagePricing($shop) ?? false);
             },
             'theme_mode'=>session()->get('theme_mode') ?? 'light',
             // Rarely changes; don't query it on every request.

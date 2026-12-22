@@ -27,6 +27,9 @@ class Shop extends Model
     /** How a wholesale batch without a rate is priced. */
     const PRICING_MRP_LESS_MARGIN = 'mrp_less_margin';
     const PRICING_COST_PLUS_MARKUP = 'cost_plus_markup';
+    const PRICING_CUSTOM_FORMULA = 'custom_formula'; // one of the shop's pricing_formulas
+
+    /** Methods any wholesale shop can pick in its settings. */
     const WHOLESALE_PRICING = [self::PRICING_MRP_LESS_MARGIN, self::PRICING_COST_PLUS_MARKUP];
 
     protected $casts = [
@@ -96,6 +99,23 @@ class Shop extends Model
     public function pricesFromCost(): bool
     {
         return $this->wholesale_pricing === self::PRICING_COST_PLUS_MARKUP;
+    }
+
+    public function pricingFormulas()
+    {
+        return $this->hasMany(PricingFormula::class);
+    }
+
+    /** The formula picked for this shop, even while another pricing method is in use. */
+    public function formula()
+    {
+        return $this->hasOne(PricingFormula::class)->where('is_active', true);
+    }
+
+    /** The formula wholesale rates are worked out with, if the shop uses one. */
+    public function activeFormula(): ?PricingFormula
+    {
+        return $this->wholesale_pricing === self::PRICING_CUSTOM_FORMULA ? $this->formula : null;
     }
 
     public function users()

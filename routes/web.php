@@ -7,6 +7,7 @@ use App\Http\Controllers\ExpiryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PricingFormulaController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShopController;
@@ -66,6 +67,12 @@ Route::middleware('auth')->group(function () {
         // Products are added to a shop with their first stock batch (Stock / Batches).
         Route::resource('products', ProductController::class)->except(['show', 'create', 'store']);
         Route::resource('batches', BatchController::class)->only(['index', 'store', 'update', 'destroy']);
+        // Owner only: formulas that price wholesale batches without a rate.
+        Route::post('pricing-formulas/preview', [PricingFormulaController::class, 'preview'])->name('pricing-formulas.preview');
+        Route::post('pricing-formulas/deactivate', [PricingFormulaController::class, 'deactivate'])->name('pricing-formulas.deactivate');
+        Route::post('pricing-formulas/{pricingFormula}/activate', [PricingFormulaController::class, 'activate'])->name('pricing-formulas.activate');
+        Route::resource('pricing-formulas', PricingFormulaController::class)->only(['index', 'store', 'update', 'destroy'])
+            ->parameters(['pricing-formulas' => 'pricingFormula']);
         Route::get('expiry', [ExpiryController::class, 'index'])->name('expiry.index');
     });
 
