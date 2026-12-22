@@ -19,8 +19,9 @@ import { formatDate } from '@/utils/formatCurrency';
 
 /** How the server arrived at a rate that was not typed in (see Batch::priceFor). */
 const estimateNote = (source, shop) => ({
+    custom_formula: `Worked out with your formula "${shop.formula_name}", never above MRP without GST.`,
     cost_plus_markup: `Worked out: purchase price plus ${Number(shop.wholesale_markup)}%, never above MRP without GST.`,
-    mrp_less_margin: `Worked out: MRP without GST, less ${Number(shop.wholesale_margin)}%.${shop.prices_from_cost ? ' No purchase price on this batch.' : ''}`,
+    mrp_less_margin: `Worked out: MRP without GST, less ${Number(shop.wholesale_margin)}%.${shop.prices_from_cost ? ' No purchase price on this batch.' : shop.formula_name ? ` "${shop.formula_name}" gave no usable rate for this batch.` : ''}`,
     product_price: "The product's own price: this batch has no rate or MRP.",
 }[source] ?? '');
 
@@ -283,7 +284,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                 id='selling_price'
                                 label={wholesale ? 'Wholesale rate, excl. GST' : 'Selling Price (blank = MRP)'}
                                 type='number'
-                                placeholder={!wholesale ? 'Billed at this rate' : shop.prices_from_cost ? `Blank = cost + ${Number(shop.wholesale_markup)}%` : `Blank = MRP − GST − ${margin}%`}
+                                placeholder={!wholesale ? 'Billed at this rate' : shop.formula_name ? `Blank = ${shop.formula_name}` : shop.prices_from_cost ? `Blank = cost + ${Number(shop.wholesale_markup)}%` : `Blank = MRP − GST − ${margin}%`}
                                 value={batchForm.data.selling_price}
                                 onChange={(e) => batchForm.setData('selling_price', e.target.value)}
                                 error={batchForm.errors.selling_price}

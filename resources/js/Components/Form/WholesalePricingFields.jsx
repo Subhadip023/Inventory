@@ -7,9 +7,12 @@ const METHODS = [
     { id: 'cost_plus_markup', name: 'Cost plus markup' },
 ];
 
-/** How a wholesale shop prices batches that have no rate of their own. `form` is the shop's useForm. */
-export default function WholesalePricingFields({ form }) {
+/** How a wholesale shop prices batches that have no rate of their own. `form` is the shop's useForm;
+ *  `formulaName` is the formula picked on the Pricing formulas page, if any. */
+export default function WholesalePricingFields({ form, formulaName = null }) {
     const { data, setData, errors } = form;
+    const methods = formulaName ? [...METHODS, { id: 'custom_formula', name: `Formula: ${formulaName}` }] : METHODS;
+    const usesFormula = data.wholesale_pricing === 'custom_formula';
     const costPlus = data.wholesale_pricing === 'cost_plus_markup';
 
     return (
@@ -17,7 +20,7 @@ export default function WholesalePricingFields({ form }) {
             <FormSelect
                 id="wholesale_pricing"
                 label="Wholesale pricing"
-                options={METHODS}
+                options={methods}
                 value={data.wholesale_pricing}
                 onChange={(e) => setData('wholesale_pricing', e.target.value)}
                 error={errors.wholesale_pricing}
@@ -35,7 +38,7 @@ export default function WholesalePricingFields({ form }) {
             )}
             <FormInput
                 id="wholesale_margin"
-                label={costPlus ? 'Margin below MRP (%), when a batch has no purchase price' : 'Wholesale margin (%)'}
+                label={usesFormula ? 'Margin below MRP (%), when the formula gives no rate' : costPlus ? 'Margin below MRP (%), when a batch has no purchase price' : 'Wholesale margin (%)'}
                 type="number"
                 placeholder="20"
                 value={data.wholesale_margin}
@@ -44,7 +47,7 @@ export default function WholesalePricingFields({ form }) {
             />
             <p className="-mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Used when a batch has no wholesale rate:{' '}
-                {costPlus
+                {usesFormula ? "billed at your formula's rate, but never above MRP without GST." : costPlus
                     ? 'billed at purchase price plus the markup, but never above MRP without GST.'
                     : 'billed at MRP without GST, less this %.'}
             </p>

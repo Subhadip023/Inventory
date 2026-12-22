@@ -40,7 +40,11 @@ class UpdateShopRequest extends FormRequest
             'reg_upi_id' => ['nullable', 'string', 'max:100'],
             'logo' => ['nullable', 'image', 'mimes:jpg,png,jpeg', 'max:2048'],
             'wholesale_margin' => ['nullable', 'numeric', 'min:0', 'max:90'],
-            'wholesale_pricing' => ['nullable', 'string', Rule::in(Shop::WHOLESALE_PRICING)],
+            'wholesale_pricing' => ['nullable', 'string', Rule::in([
+                ...Shop::WHOLESALE_PRICING,
+                // Only once a formula has been picked on the Pricing formulas page.
+                ...($this->route('shop')?->formula()->exists() ? [Shop::PRICING_CUSTOM_FORMULA] : []),
+            ])],
             'wholesale_markup' => ['nullable', 'numeric', 'min:0', 'max:500'],
             'pincode' => ['nullable', 'string', 'max:10'],
             'city' => ['nullable', 'integer'],

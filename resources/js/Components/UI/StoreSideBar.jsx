@@ -3,6 +3,7 @@ import { Sidebar, SidebarCollapse, SidebarItem, SidebarItemGroup, SidebarItems }
 import {
     HiArrowSmRight,
     HiChartPie,
+    HiCalculator,
     HiClock,
     HiOutlineMinusSm,
     HiOutlinePlusSm,
@@ -21,7 +22,7 @@ const customSidebarTheme = {
 };
 
 const StoreSideBar = ({ classNames = '', signOut }) => {
-    const expiryAlerts = usePage().props.expiry_alert_count || 0;
+    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing } = usePage().props;
 
     return (
         <section className={`h-full ${classNames}`}>
@@ -71,6 +72,12 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                         >
                             Expiry Alerts
                         </SidebarItem>
+
+                        {canManagePricing && (
+                            <SidebarItem as={Link} href={route('pricing-formulas.index')} active={route().current('pricing-formulas.index')} icon={HiCalculator}>
+                                Pricing formulas
+                            </SidebarItem>
+                        )}
 
                         <SidebarItem as={Link} href={route('customers.index')} active={route().current('customers.*')} icon={HiUserGroup}>
                             Customers

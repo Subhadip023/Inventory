@@ -116,6 +116,12 @@ class User extends Authenticatable
         return $this->roleInShop($shopId) === ShopUser::Shop_ROLES['owner'];
     }
 
+    /** Pricing formulas: wholesale shops only, for the owner or a super admin. */
+    public function canManagePricing(Shop $shop): bool
+    {
+        return $shop->isWholesale() && ($this->isSuperAdmin() || $this->ownsShop($shop->id));
+    }
+
     public function status(){
         return $this->belongsTo(UserStatus::class,'user_status_id');
     }
