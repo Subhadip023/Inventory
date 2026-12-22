@@ -21,9 +21,18 @@ class Shop extends Model
     /** Default margin below MRP (excl. GST) for wholesale batches without a rate. */
     const DEFAULT_WHOLESALE_MARGIN = 20;
 
+    /** Default markup on the purchase price, for shops that price from cost. */
+    const DEFAULT_WHOLESALE_MARKUP = 10;
+
+    /** How a wholesale batch without a rate is priced. */
+    const PRICING_MRP_LESS_MARGIN = 'mrp_less_margin';
+    const PRICING_COST_PLUS_MARKUP = 'cost_plus_markup';
+    const WHOLESALE_PRICING = [self::PRICING_MRP_LESS_MARGIN, self::PRICING_COST_PLUS_MARKUP];
+
     protected $casts = [
         'type' => 'integer',
         'wholesale_margin' => 'decimal:2',
+        'wholesale_markup' => 'decimal:2',
     ];
 
     protected $appends = [
@@ -77,6 +86,16 @@ class Shop extends Model
     public function wholesaleMargin(): float
     {
         return (float) ($this->wholesale_margin ?? self::DEFAULT_WHOLESALE_MARGIN);
+    }
+
+    public function wholesaleMarkup(): float
+    {
+        return (float) ($this->wholesale_markup ?? self::DEFAULT_WHOLESALE_MARKUP);
+    }
+
+    public function pricesFromCost(): bool
+    {
+        return $this->wholesale_pricing === self::PRICING_COST_PLUS_MARKUP;
     }
 
     public function users()

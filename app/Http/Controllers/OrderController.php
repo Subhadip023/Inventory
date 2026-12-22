@@ -144,6 +144,8 @@ class OrderController extends Controller
                         'quantity' => $b->quantity,
                         'rate' => $price['rate'],
                         'rate_source' => $price['source'],
+                        // A flag, not the cost itself: cashiers need not see purchase prices.
+                        'below_cost' => $shop->isWholesale() && $b->isBelowCost($price['rate']),
                         'mrp' => $b->mrp !== null ? (float) $b->mrp : null,
                     ];
                 })->values(),
@@ -174,6 +176,7 @@ class OrderController extends Controller
             'isWholesale' => $shop->isWholesale(),
             'gstRegistered' => $shop->isGstRegistered(),
             'wholesaleMargin' => $shop->wholesaleMargin(),
+            'pricesFromCost' => $shop->pricesFromCost(),
             'canOverrideCredit' => $this->canOverrideCredit($currentShopId),
         ]);
     }

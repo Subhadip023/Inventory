@@ -23,11 +23,15 @@ class BatchController extends Controller
     }
 
     /** What the batch form needs to explain how a blank selling price is billed. */
-    private function shopPricing(int $shopId): array
+    private function shopPricing(Shop $shop): array
     {
-        $shop = Shop::findOrFail($shopId);
-
-        return ['is_wholesale' => $shop->isWholesale(), 'wholesale_margin' => $shop->wholesaleMargin()];
+        return [
+            'is_wholesale' => $shop->isWholesale(),
+            'gst_registered' => $shop->isGstRegistered(),
+            'prices_from_cost' => $shop->pricesFromCost(),
+            'wholesale_margin' => $shop->wholesaleMargin(),
+            'wholesale_markup' => $shop->wholesaleMarkup(),
+        ];
     }
 
     public function index(Request $request)
@@ -49,6 +53,15 @@ class BatchController extends Controller
 
         $batches = $query->orderBy('expiry_date', 'asc')->get();
 
+        $shop = Shop::findOrFail($shopId);
+        if ($shop->isWholesale()) {
+            // The rate each batch will really be billed at, so the page needs no formula of its own.
+            $batches->each(function (Batch $b) use ($shop) {
+                $price = $b->priceFor($shop, $b->product, (float) ($b->product?->universalProduct?->gst_rate ?? 0));
+                $b->setAttribute('wholesale', $price + ['below_cost' => $b->isBelowCost($price['rate'])]);
+            });
+        }
+
         $products = Product::with('universalProduct')
             ->where('shop_id', $shopId)
             ->get();
@@ -57,7 +70,7 @@ class BatchController extends Controller
             'batches'  => $batches,
             'products' => $products,
             'filters'  => $request->only(['search']),
-            'shop'     => $this->shopPricing($shopId),
+            'shop'     => $this->shopPricing($shop),
         ]);
     }
 

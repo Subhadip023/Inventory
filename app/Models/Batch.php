@@ -61,10 +61,13 @@ class Batch extends Model
      *
      * Retail: selling price, else MRP, else the product's price (all GST-inclusive).
      * Wholesale: the selling price is the wholesale rate (GST-exclusive). Without
-     * one, the rate is worked out from MRP: GST taken out, less the shop's margin.
+     * one, the rate is worked out the way the shop chose:
+     *  - cost plus markup: purchase price plus the shop's markup, but never above
+     *    MRP without GST. A batch with no purchase price falls through to:
+     *  - MRP less margin: GST taken out of the MRP, less the shop's margin.
      *
      * @return array{rate: ?float, source: ?string} source is one of
-     *         selling_price, mrp, mrp_less_margin, product_price, or null
+     *         selling_price, mrp, cost_plus_markup, mrp_less_margin, product_price, or null
      */
     public function priceFor(Shop $shop, ?Product $product = null, float $gstRate = 0): array
     {
@@ -83,9 +86,13 @@ class Batch extends Model
         if ($this->selling_price !== null && (float) $this->selling_price > 0) {
             return ['rate' => round((float) $this->selling_price, 2), 'source' => 'selling_price'];
         }
-        if ($this->mrp !== null && (float) $this->mrp > 0) {
-            $exGst = (float) $this->mrp * 100 / (100 + $gstRate);
+        $exGst = (float) $this->mrp > 0 ? (float) $this->mrp * 100 / (100 + $gstRate) : null;
+        if ($shop->pricesFromCost() && (float) $this->purchase_price > 0) {
+            $rate = (float) $this->purchase_price * (100 + $shop->wholesaleMarkup()) / 100;
 
+            return ['rate' => round($exGst === null ? $rate : min($rate, $exGst), 2), 'source' => 'cost_plus_markup'];
+        }
+        if ($exGst !== null) {
             return ['rate' => round($exGst * (100 - $shop->wholesaleMargin()) / 100, 2), 'source' => 'mrp_less_margin'];
         }
         $price = ($product ?? $this->product)?->price;
@@ -94,6 +101,12 @@ class Batch extends Model
         }
 
         return ['rate' => null, 'source' => null];
+    }
+
+    /** Whether a wholesale rate loses money. False when the cost is not known. */
+    public function isBelowCost(?float $rate): bool
+    {
+        return $rate !== null && $this->purchase_price !== null && $rate < (float) $this->purchase_price;
     }
 
     /**

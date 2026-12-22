@@ -65,9 +65,11 @@ class ShopController extends Controller
                 return redirect()->back()->withInput()->withErrors(['name' => 'Shop name already exists.']);    
             }
             $validated = array_filter($validated);
-            // array_filter() drops 0, which is a valid margin.
-            if ($request->filled('wholesale_margin')) {
-                $validated['wholesale_margin'] = $request->validated('wholesale_margin');
+            // array_filter() drops 0, which is a valid margin or markup.
+            foreach (['wholesale_margin', 'wholesale_markup'] as $percent) {
+                if ($request->filled($percent)) {
+                    $validated[$percent] = $request->validated($percent);
+                }
             }
             if ($request->hasFile('registration_certificate')) {
                 $validated['registration_certificate'] = $request->file('registration_certificate')->store('shop_certificate', 'public');
@@ -117,9 +119,11 @@ class ShopController extends Controller
                 $valData['state']   = null;
             }
             $valData = array_filter($valData);
-            // array_filter() drops 0, which is a valid margin.
-            if ($request->filled('wholesale_margin')) {
-                $valData['wholesale_margin'] = $request->validated('wholesale_margin');
+            // array_filter() drops 0, which is a valid margin or markup.
+            foreach (['wholesale_margin', 'wholesale_markup'] as $percent) {
+                if ($request->filled($percent)) {
+                    $valData[$percent] = $request->validated($percent);
+                }
             }
             // array_filter() also drops blanks, but clearing the GSTIN must stick:
             // without one the shop stops charging GST.
