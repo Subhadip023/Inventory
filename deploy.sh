@@ -11,8 +11,10 @@
 #   3. git pull (fast-forward only).
 #   4. composer install, only if composer.lock changed.
 #   5. If there are new migrations: back up the database, then migrate.
-#   6. npm ci, only if package-lock.json changed; then npm run build.
+#   6. bun install (exactly what bun.lock says); then bun run build.
 #   7. php artisan optimize:clear and queue:restart.
+#
+# Needs Bun 1.2 or newer, and Node (Vite runs on it).
 #
 set -euo pipefail
 
@@ -22,7 +24,7 @@ USE_DOWN=1
 for arg in "$@"; do
     case "$arg" in
         --no-down) USE_DOWN=0 ;;
-        -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 1 ;;
     esac
 done
@@ -36,6 +38,18 @@ env_value() {
 }
 
 [ -f .env ] || fail ".env not found. Run this in the project folder on the server."
+
+# Checked before anything is touched. Bun's installer puts it in ~/.bun/bin,
+# which is not on the PATH of every shell.
+export PATH="$PATH:${BUN_INSTALL:-$HOME/.bun}/bin"
+step "Checking tools"
+command -v bun >/dev/null || fail "Bun not found. Install it (https://bun.sh/docs/installation), then run this again. Nothing was changed."
+command -v node >/dev/null || fail "Node not found. Vite needs it to build. Nothing was changed."
+BUN_VERSION=$(bun --version)
+case "$BUN_VERSION" in
+    0.*|1.0.*|1.1.*) fail "Bun $BUN_VERSION is too old to read bun.lock. Run 'bun upgrade'. Nothing was changed." ;;
+esac
+echo "Bun $BUN_VERSION, Node $(node --version)"
 
 step "Checking for local changes"
 if ! git diff --quiet || ! git diff --cached --quiet; then
@@ -106,10 +120,9 @@ else
 fi
 
 step "Building frontend"
-if [ ! -d node_modules ] || changed package-lock.json; then
-    npm ci --no-audit --no-fund
-fi
-npm run build
+# Takes about a second when nothing changed, so it always runs.
+bun install --frozen-lockfile
+bun run build
 
 step "Clearing caches"
 php artisan optimize:clear

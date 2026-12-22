@@ -79,7 +79,8 @@ resources/js/
 ## 6. Build & Quality Assurance Workflow
 
 - **Production Asset Compilation**:
-  - Always run `npm run build` after making modifications to React components or CSS files to ensure build integrity and verify zero bundling errors.
+  - Use Bun, not npm (`bun install`, `bun add`); commit `bun.lock`. `package-lock.json` is an unused leftover: delete it once the server has been deployed with the Bun version of `deploy.sh`, not before (the old script fails without it).
+  - Always run `bun run build` after making modifications to React components or CSS files to ensure build integrity and verify zero bundling errors.
 - **Code Consistency**:
   - Preserve existing comments and docstrings.
   - Do not introduce breaking changes to component prop signatures without updating dependent pages.
