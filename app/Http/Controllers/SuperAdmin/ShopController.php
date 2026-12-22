@@ -22,8 +22,8 @@ class ShopController extends Controller
 
         $shops = Shop::query()
             ->with('owner:id,name,email,phone_number')
-            ->withCount(['users', 'products', 'orders'])
-            ->withSum('orders as revenue', 'net_amount')
+            ->withCount(['users', 'products', 'orders' => fn ($q) => $q->notCancelled()])
+            ->withSum(['orders as revenue' => fn ($q) => $q->notCancelled()], 'net_amount')
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")

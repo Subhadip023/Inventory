@@ -65,7 +65,16 @@ class OrderPolicy
      */
     public function delete(User $user, Order $order): bool
     {
-        return $this->belongsToCurrentShop($order);
+        // Bills are cancelled, never deleted: a missing number can't be explained.
+        return false;
+    }
+
+    /**
+     * Cancelling moves stock and money, so only the shop owner may do it.
+     */
+    public function cancel(User $user, Order $order): bool
+    {
+        return $this->belongsToCurrentShop($order) && $user->ownsShop((int) $order->shop_id);
     }
 
     /**

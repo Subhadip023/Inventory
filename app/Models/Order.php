@@ -24,8 +24,14 @@ class Order extends Model
         'round_off',
         'net_amount',
         'paid_amount',
+        'advance_used',
         'payment_status',
         'status',
+        'cancelled_at',
+        'cancelled_by',
+        'cancel_reason',
+        'refund_amount',
+        'refund_mode',
     ];
 
     protected $casts = [
@@ -38,6 +44,9 @@ class Order extends Model
         'round_off' => 'decimal:2',
         'net_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
+        'advance_used' => 'decimal:2',
+        'cancelled_at' => 'datetime',
+        'refund_amount' => 'decimal:2',
     ];
 
     public function shop()
@@ -65,6 +74,22 @@ class Order extends Model
         return $this->belongsTo(User::class, 'below_cost_approved_by');
     }
 
+    public function cancelledBy()
+    {
+        return $this->belongsTo(User::class, 'cancelled_by')->withTrashed();
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->cancelled_at !== null;
+    }
+
+    /** Bills that count towards sales, profit and what customers owe. */
+    public function scopeNotCancelled($query)
+    {
+        return $query->whereNull($this->qualifyColumn('cancelled_at'));
+    }
+
     public function orderItems()
     {
         return $this->hasMany(OrderItem::class);
@@ -86,11 +111,12 @@ class Order extends Model
     }
 
     /**
-     * Recalculates paid_amount and payment_status derived from associated payments.
+     * Recalculates paid_amount and payment_status derived from associated payments
+     * and any part settled from the customer's advance.
      */
     public function recalculatePaymentStatus(): void
     {
-        $paidSum = (float) $this->payments()->sum('amount');
+        $paidSum = round((float) $this->payments()->sum('amount') + (float) $this->advance_used, 2);
         $targetTotal = (float) $this->net_amount > 0 ? (float) $this->net_amount : (float) $this->grand_total;
 
         $status = 'unpaid';

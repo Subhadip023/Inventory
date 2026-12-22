@@ -146,7 +146,7 @@ class InventoryAndOrderTest extends TestCase
         $this->assertSame('10.00', Order::firstOrFail()->net_amount);
     }
 
-    public function test_deleting_order_restores_stock_and_removes_ledger(): void
+    public function test_cancelling_order_restores_stock_and_clears_balance(): void
     {
         $product = $this->productWithStock(10, 10);
         $customer = \App\Models\Customer::create(['shop_id' => $this->shop->id, 'name' => 'C']);
@@ -161,9 +161,11 @@ class InventoryAndOrderTest extends TestCase
         $this->assertSame(7, $product->fresh()->quantity);
         $this->assertSame(2, CustomerLedger::where('order_id', $order->id)->count());
 
-        $this->actingInShop()->delete("/orders/{$order->id}")->assertRedirect(route('orders.index'));
+        $this->actingInShop()->post("/orders/{$order->id}/cancel", ['reason' => 'Wrong bill', 'paid_action' => 'refund'])->assertRedirect(route('orders.show', $order));
 
         $this->assertSame(10, $product->fresh()->quantity);
-        $this->assertSame(0, CustomerLedger::count());
+        // The history stays; it just adds up to nothing owed.
+        $this->assertSame(4, CustomerLedger::where('order_id', $order->id)->count());
+        $this->assertSame(0.0, $customer->fresh()->current_balance);
     }
 }

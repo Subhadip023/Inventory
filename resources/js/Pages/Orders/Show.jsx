@@ -1,22 +1,43 @@
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import React from 'react';
+import React, { useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from "flowbite-react";
 import { Link } from '@inertiajs/react';
 import { MdArrowBack } from "react-icons/md";
-import { HiPrinter } from "react-icons/hi";
+import { HiDuplicate, HiPrinter, HiXCircle } from "react-icons/hi";
+import CancelBillModal from '@/Components/Modal/CancelBillModal';
 import ProfitAmount from '@/Components/UI/ProfitAmount';
+import { formatToIST } from '@/utils/formatToIST';
 import { formatCurrency } from '@/utils/formatCurrency';
 
-const Show = ({ order, profit = null }) => {
+const Show = ({ order, profit = null, canCancel = false }) => {
+    const [cancelOpen, setCancelOpen] = useState(false);
+
     return (
         <DashboardLayout head={`Bill #${order.id}`}>
-            <div className='flex items-center gap-x-2'>
+            {canCancel && <CancelBillModal show={cancelOpen} onClose={() => setCancelOpen(false)} order={order} />}
+            <div className='flex flex-wrap items-center gap-2'>
                  <Link href={route('orders.index')} className=""><MdArrowBack className='text-2xl hover:scale-110' /></Link>
                 <h1 className="text-2xl font-bold text-mainColor sm:text-3xl">Bill #{order.id}</h1>
-                <Link href={route('orders.invoice', order.id)} className="ml-auto flex items-center gap-x-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+                {canCancel && (
+                    <button type="button" onClick={() => setCancelOpen(true)} className="ml-auto flex items-center gap-x-2 rounded-md border border-red-600 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30">
+                        <HiXCircle className="text-lg" /> Cancel bill
+                    </button>
+                )}
+                <Link href={route('orders.invoice', order.id)} className={`${canCancel ? '' : 'ml-auto'} flex items-center gap-x-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700`}>
                     <HiPrinter className="text-lg" /> Print Invoice
                 </Link>
             </div>
+            {order.cancelled_at && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300">
+                    <div className="text-lg font-bold">CANCELLED</div>
+                    <div>By {order.cancelled_by?.name ?? 'a removed user'} on {formatToIST(order.cancelled_at)}. Reason: {order.cancel_reason}</div>
+                    {Number(order.refund_amount) > 0 && <div>{formatCurrency(order.refund_amount)} refunded ({order.refund_mode === 'online' ? 'online / UPI' : 'cash'}).</div>}
+                    {Number(order.refund_amount) === 0 && Number(order.paid_amount) > 0 && <div>{formatCurrency(order.paid_amount)} kept on the customer's account.</div>}
+                    <Link href={route('orders.create', { copy: order.id })} className="mt-3 inline-flex items-center gap-x-2 rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">
+                        <HiDuplicate className="text-lg" /> Copy to new bill
+                    </Link>
+                </div>
+            )}
             <div className='grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3'>
                 <h3><span className='font-bold text-blue-600'>Billed by: </span> {order.created_by?.name??""}</h3>
                 {order.credit_override_by && (

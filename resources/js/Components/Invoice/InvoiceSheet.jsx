@@ -25,7 +25,7 @@ const TotalRow = ({ label, value, strong = false, tone = '' }) => (
  * Page size and page breaks are set by InvoicePrint, which wraps one or more of these.
  */
 export default function InvoiceSheet({ invoice, shop, customer, items, gst_summary = [], totals }) {
-    const statusLabel = { paid: 'PAID', partial: 'PARTLY PAID', unpaid: 'UNPAID' }[invoice.payment_status] || '';
+    const statusLabel = invoice.cancelled_at ? 'CANCELLED' : { paid: 'PAID', partial: 'PARTLY PAID', unpaid: 'UNPAID' }[invoice.payment_status] || '';
     // Off for shops without a GSTIN, which may not charge GST.
     const showGst = totals.show_gst;
     const hasSchedule = items.some((i) => i.schedule);
@@ -46,7 +46,12 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
 
     return (
         <div className="invoice-sheet mx-auto flex min-h-[148mm] w-[210mm] flex-col bg-white p-[5mm] text-[9px] leading-tight text-black shadow-lg">
-            <div className="flex flex-1 flex-col border border-black">
+            <div className="relative flex flex-1 flex-col border border-black">
+                {invoice.cancelled_at && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <span className="-rotate-[20deg] border-4 border-gray-400 px-6 py-2 text-[52px] font-bold leading-none tracking-widest text-gray-400 opacity-60">CANCELLED</span>
+                    </div>
+                )}
                 {/* Header: shop | title | invoice details */}
                 <header className="grid grid-cols-[1fr_auto_1fr] border-b border-black">
                     <div className="flex items-start gap-1.5 p-1">

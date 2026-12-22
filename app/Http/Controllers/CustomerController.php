@@ -35,8 +35,8 @@ class CustomerController extends Controller
 
         $customers = Customer::forShop($this->currentShopId())
             ->withSum('ledgerEntries', 'amount')
-            ->withCount('orders')
-            ->withMax('orders', 'created_at')
+            ->withCount(['orders' => fn ($q) => $q->notCancelled()])
+            ->withMax(['orders' => fn ($q) => $q->notCancelled()], 'created_at')
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -73,7 +73,7 @@ class CustomerController extends Controller
             ->withCount('orderItems')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->get(['id', 'customer_id', 'net_amount', 'paid_amount', 'payment_status', 'created_at']);
+            ->get(['id', 'customer_id', 'net_amount', 'paid_amount', 'payment_status', 'created_at', 'cancelled_at']);
 
         // Statement with a running balance, computed oldest first and shown newest first.
         $balance = 0.0;
@@ -90,8 +90,11 @@ class CustomerController extends Controller
             ->reverse()
             ->values();
 
-        $sales = $ledger->where('type', 'sale')->sum(fn ($e) => (float) $e->amount);
-        $paid = -1 * $ledger->where('type', 'payment')->sum(fn ($e) => (float) $e->amount);
+        // Cancelling a bill adds adjustments: a credit undoes the bill, a debit is money refunded.
+        $sum = fn (callable $pick) => $ledger->filter($pick)->sum(fn ($e) => (float) $e->amount);
+        $sales = $sum(fn ($e) => $e->type === 'sale' || ($e->type === 'adjustment' && $e->amount < 0));
+        $paid = -1 * $sum(fn ($e) => $e->type === 'payment' || ($e->type === 'adjustment' && $e->amount > 0));
+        $live = $orders->whereNull('cancelled_at');
 
         return Inertia::render('Customers/Show', [
             'customer' => $customer->only(['id', 'name', 'phone', 'address', 'gst_number', 'dl_number', 'credit_limit', 'created_at']),
@@ -101,8 +104,8 @@ class CustomerController extends Controller
                 'total_paid' => round($paid, 2),
                 'balance' => $balance,
                 'outstanding' => $this->payments->outstanding($customer),
-                'orders_count' => $orders->count(),
-                'last_purchase_at' => optional($orders->first())->created_at,
+                'orders_count' => $live->count(),
+                'last_purchase_at' => optional($live->first())->created_at,
             ],
             'orders' => $orders,
             'ledger' => $ledger,
