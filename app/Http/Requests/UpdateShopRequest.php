@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Gst;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateShopRequest extends FormRequest
@@ -29,7 +30,7 @@ class UpdateShopRequest extends FormRequest
             ],
             'shop_email' => ['nullable', 'email', 'max:255'],
             'shop_phone_number' => ['nullable', 'string', 'max:20'],
-            'gst_number' => ['nullable', 'string', 'max:50'],
+            'gst_number' => ['nullable', 'string', 'regex:'.Gst::GSTIN_REGEX],
             'pan_number' => ['nullable', 'string', 'max:50'],
             'type' => ['nullable', 'integer', 'in:1,2'],
             'registration_number' => ['nullable', 'string', 'max:100'],
@@ -45,5 +46,17 @@ class UpdateShopRequest extends FormRequest
             'street_number' => ['nullable', 'string', 'max:50'],
             'street_name' => ['nullable', 'string', 'max:255'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('gst_number')) {
+            $this->merge(['gst_number' => Gst::normalizeGstin($this->gst_number)]);
+        }
+    }
+
+    public function messages(): array
+    {
+        return ['gst_number.regex' => Gst::GSTIN_MESSAGE];
     }
 }

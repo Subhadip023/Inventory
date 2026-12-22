@@ -57,6 +57,18 @@ class Shop extends Model
         return !$this->isWholesale();
     }
 
+    /** Only a GST-registered shop may charge GST (CGST Act, s. 32). */
+    public function isGstRegistered(): bool
+    {
+        return filled($this->gst_number);
+    }
+
+    /** GST rate to charge on a product: its own rate, or 0 if the shop has no GSTIN. */
+    public function chargeableGstRate(float $productGstRate): float
+    {
+        return $this->isGstRegistered() ? $productGstRate : 0.0;
+    }
+
     public function isWholesale(): bool
     {
         return (int) $this->type === self::TYPE_WHOLESALE;

@@ -12,6 +12,11 @@ final class Gst
 {
     public const SLABS = [0, 0.25, 3, 5, 18, 40];
 
+    /** GSTIN: 2-digit state code, then 13 letters or digits. */
+    public const GSTIN_REGEX = '/^[0-9]{2}[A-Z0-9]{13}$/';
+
+    public const GSTIN_MESSAGE = 'GSTIN must be 15 characters, e.g. 19ABCDE1234F1Z5.';
+
     public static function isSlab(mixed $value): bool
     {
         if (! is_numeric($value)) {
@@ -24,6 +29,14 @@ final class Gst
         }
 
         return false;
+    }
+
+    /** Trimmed and upper-cased GSTIN, or null when blank. */
+    public static function normalizeGstin(mixed $value): ?string
+    {
+        $gstin = is_scalar($value) ? strtoupper(trim((string) $value)) : '';
+
+        return $gstin === '' ? null : $gstin;
     }
 
     /** Validation rule: the value must be a current slab. */

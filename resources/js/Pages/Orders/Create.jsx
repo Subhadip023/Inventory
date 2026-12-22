@@ -20,7 +20,7 @@ const SummaryRow = ({ label, value, strong = false, tone = '' }) => (
     </div>
 );
 
-const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale = false, wholesaleMargin = 0, canOverrideCredit = false }) => {
+const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale = false, gstRegistered = true, wholesaleMargin = 0, canOverrideCredit = false }) => {
     const [rows, setRows] = useState([emptyRow()]);
     const [customerId, setCustomerId] = useState(null);
     const [discount, setDiscount] = useState('0');
@@ -126,9 +126,14 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                     <div>
                         <h1 className="text-3xl font-bold text-mainColor">New Bill</h1>
                         <div className="text-sm text-slate-500 dark:text-slate-400">
-                            {shopType} shop · prices {pricesIncludeTax ? 'include GST' : 'exclude GST (GST added on top)'} · stock is taken from the earliest-expiring batch first
+                            {shopType} shop · {gstRegistered ? `prices ${pricesIncludeTax ? 'include GST' : 'exclude GST (GST added on top)'}` : 'GST not charged'} · stock is taken from the earliest-expiring batch first
                             {isWholesale && <> · batches without a wholesale rate are billed at MRP less GST and {wholesaleMargin}%</>}
                         </div>
+                        {!gstRegistered && (
+                            <div className="mt-1 text-sm text-amber-600">
+                                This shop has no GSTIN, so no GST is charged. GST paid on purchases cannot be claimed back: check that your rates cover it.
+                            </div>
+                        )}
                     </div>
                     <Link href={route('orders.index')} className="text-sm text-blue-600 hover:underline">Back to orders</Link>
                 </div>

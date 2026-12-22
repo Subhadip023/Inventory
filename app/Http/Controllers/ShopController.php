@@ -121,6 +121,11 @@ class ShopController extends Controller
             if ($request->filled('wholesale_margin')) {
                 $valData['wholesale_margin'] = $request->validated('wholesale_margin');
             }
+            // array_filter() also drops blanks, but clearing the GSTIN must stick:
+            // without one the shop stops charging GST.
+            if ($request->has('gst_number')) {
+                $valData['gst_number'] = $request->validated('gst_number');
+            }
             
             $new_slug = Str::slug($valData['name']).'-'.$store->user_id;
             $old_slug = $store->slug;
