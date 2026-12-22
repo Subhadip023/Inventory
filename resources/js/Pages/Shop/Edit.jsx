@@ -79,7 +79,7 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
 
             <CardContainer className='max-w-5xl'>
 
-                <h1 className='text-2xl font-bold dark:text-white '>Edit Shop - {store.name}</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">Edit Shop - {store.name}</h1>
                     <div className='border-b border-gray-300 mt-5'></div>
                 <form onSubmit={submit}>
                     <div className='grid w-full grid-cols-1 gap-x-10 py-5 lg:grid-cols-2 lg:px-5'>

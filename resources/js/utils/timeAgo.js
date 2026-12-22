@@ -26,7 +26,7 @@ const timeAgo = (date) => {
   // older than 24h → show normal date
   return {
     isToday:false,
-    time: new Date(date).toLocaleDateString("en-US", {
+    time: new Date(date).toLocaleDateString("en-IN", {
       day: "numeric",
       month: "short",
       year: "numeric",

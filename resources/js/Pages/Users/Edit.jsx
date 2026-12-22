@@ -90,7 +90,7 @@ const Edit = ({ user, allCountry, defult_selected_country_id, allState, allCity,
     return (
         <DashboardLayout>
             <Head title="Edit User" />
-            <h1 className='text-2xl font-bold '>Edit Users</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">Edit Users</h1>
             <div className='mx-5 my-10 flex items-center justify-center '>
 
                 <section className='m-5 bg-white p-5 w-full shadow-lg dark:bg-gray-800 rounded-lg'>

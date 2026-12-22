@@ -23,27 +23,27 @@ const Edit = ({product}) => {
           <form className="flex flex-col gap-4" onSubmit={submit}>
             {/* Product Name (comes from the universal catalogue, not editable per shop) */}
             <div>
-              <Label htmlFor="name" value="Product Name" />
+              <Label htmlFor="name">Product Name</Label>
               <TextInput id="name" value={productName} type="text" disabled />
             </div>
 
             {/* SKU */}
             <div>
-              <Label htmlFor="sku" value="SKU" />
+              <Label htmlFor="sku">SKU</Label>
               <TextInput id="sku" type="text" placeholder="Unique product code" required value={data.sku} onChange={(e) => setData('sku', e.target.value)} />
               <div className="text-red-600">{errors.sku}</div>
             </div>
 
             {/* Price */}
             <div>
-              <Label htmlFor="price" value="Price" />
+              <Label htmlFor="price">Price</Label>
               <TextInput id="price" type="number" step="0.01" min="0" placeholder="0.00" required  value={data.price} onChange={(e) => setData('price', e.target.value)}/>
                 <div className='text-red-600'>{errors.price}</div>
             </div>
 
             {/* Stock is managed through batches */}
             <div>
-              <Label htmlFor="quantity" value="Quantity in stock" />
+              <Label htmlFor="quantity">Quantity in stock</Label>
               <TextInput id="quantity" type="number" value={product.quantity ?? 0} disabled />
               <p className="text-sm text-gray-500 mt-1">Stock is managed from the Batches page.</p>
             </div>

@@ -3,3 +3,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* react-select has no dark mode of its own. */
+.dark .react-select__control,
+.dark .react-select__menu {
+    @apply border-gray-600 bg-gray-700;
+}
+.dark .react-select__single-value,
+.dark .react-select__input-container {
+    @apply text-white;
+}
+.dark .react-select__placeholder {
+    @apply text-gray-400;
+}
+.dark .react-select__option {
+    @apply bg-transparent text-white;
+}
+.dark .react-select__option--is-focused {
+    @apply bg-gray-600;
+}
+.dark .react-select__option--is-selected {
+    @apply bg-blue-600;
+}

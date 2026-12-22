@@ -40,7 +40,7 @@ function Index({ summary, missingExpiry, batches = [], filters = {}, today }) {
             <CardContainer className="w-full">
                 <div className="flex flex-wrap items-center justify-between gap-2 mt-4 mb-4">
                     <div>
-                        <h1 className="text-3xl font-bold text-mainColor">Expiry Alerts</h1>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">Expiry Alerts</h1>
                         <div className="text-sm text-slate-500 dark:text-slate-400">
                             In-stock batches only · as of {formatDate(today)}
                         </div>

@@ -136,7 +136,7 @@ function Index({ formulas, changes, variables, functions }) {
             <CardContainer className="w-full">
                 <div className="mb-4 mt-4 flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold text-mainColor">Pricing formulas</h1>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">Pricing formulas</h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
                             {active ? <>Batches without a wholesale rate are billed with <b>{active.name}</b>.</> : 'No formula in use. The pricing method in your shop settings applies.'}
                         </p>

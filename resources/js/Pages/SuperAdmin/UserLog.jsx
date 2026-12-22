@@ -3,23 +3,25 @@ import DashboardLayout from '@/Layouts/DashboardLayout';
 import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from "flowbite-react";
 import CardContainer from '@/Components/UI/CardContainer';
 import { Link } from '@inertiajs/react';
+import { formatToIST } from '@/utils/formatToIST';
+
 export default function UserLog({ allLogs,view=true}) {
   return (
-    <DashboardLayout>
+    <DashboardLayout head="User Activity">
       <CardContainer className='w-full h-fit my-auto'>
-        <div className='mx-5 my-10 flex items-center justify-between '>
-          <h1 className='text-2xl font-bold '>All Users</h1>
+        <div className='mt-2 mb-4'>
+          <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">User Activity</h1>
 
         </div>
         <Table hoverable>
           <TableHead>
             <TableRow>
-              <TableHeadCell>Time</TableHeadCell>
+              <TableHeadCell>Time (IST)</TableHeadCell>
               <TableHeadCell>User Name</TableHeadCell>
-              <TableHeadCell>activity_type</TableHeadCell>
-              <TableHeadCell>description</TableHeadCell>
-              <TableHeadCell>ip_address At</TableHeadCell>
-              <TableHeadCell>user_agent</TableHeadCell>
+              <TableHeadCell>Activity</TableHeadCell>
+              <TableHeadCell>Description</TableHeadCell>
+              <TableHeadCell>IP Address</TableHeadCell>
+              <TableHeadCell>Browser</TableHeadCell>
 
               {view &&<TableHeadCell>
                 <span className="sr-only">Edit</span>
@@ -30,7 +32,7 @@ export default function UserLog({ allLogs,view=true}) {
             {allLogs.map((log) => (
               <TableRow key={log.id}>
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900  dark:text-white">{log.activity_time} </div>
+                  <div className="text-sm text-gray-900  dark:text-white">{formatToIST(log.activity_time)}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4">
                   <div className="text-sm text-gray-900  dark:text-white">{log.user.name} </div>
@@ -38,14 +40,14 @@ export default function UserLog({ allLogs,view=true}) {
                 <TableCell className="whitespace-nowrap py-4">
                   <div className="text-sm text-gray-900  dark:text-white">{log.activity_type} </div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap py-4">
+                <TableCell className="min-w-40 py-4">
                   <div className="text-sm text-gray-900  dark:text-white">{log.description} </div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4">
                   <div className="text-sm text-gray-900  dark:text-white">{log.ip_address} </div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900  dark:text-white">{log.user_agent} </div>
+                <TableCell className="min-w-56 py-4">
+                  <div className="line-clamp-2 break-all text-xs" title={log.user_agent}>{log.user_agent} </div>
                 </TableCell>
                 {view && <TableCell className="whitespace-nowrap py-4">
                   <div className="text-sm text-gray-900  dark:text-white">

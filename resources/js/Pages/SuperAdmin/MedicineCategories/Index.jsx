@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from "flowbite-react";
+import { formatDate } from '@/utils/formatCurrency';
 import CardContainer from '@/Components/UI/CardContainer';
 import AddButton from '@/Components/Buttons/AddButton';
 import Icons from '@/Components/UI/Icons';
@@ -91,11 +92,11 @@ function Index({ categories = [] }) {
             </Modal>
 
             <CardContainer className='w-full'>
-                <h1 className="text-3xl md:text-4xl font-mono text-mainColor font-bold text-start my-6 md:my-10">
+                <h1 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">
                     Medicine Categories
                 </h1>
 
-                <div className='my-5 mx-10 flex items-end justify-end gap-x-2'>
+                <div className='my-5 flex items-end justify-end gap-x-2'>
                     <AddButton onClick={() => { setIsCategoryEdit(false); categoryForm.reset(); setOpenCategoryModal(true); }}>Add</AddButton>
                 </div>
 
@@ -120,7 +121,7 @@ function Index({ categories = [] }) {
                                     {cat.name}
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap py-4 text-gray-500">
-                                    {cat.created_at ? new Date(cat.created_at).toLocaleDateString() : 'N/A'}
+                                    {formatDate(cat.created_at)}
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap py-4 flex gap-x-2">
                                     <button onClick={() => {
