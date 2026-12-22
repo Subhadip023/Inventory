@@ -302,7 +302,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
 
             <CardContainer className='w-full'>
                 <div className='flex items-center justify-between w-full mt-4 mb-4'>
-                    <h1 className="text-3xl font-bold text-mainColor">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">
                         Stock Inventory & Batches
                     </h1>
                     <AddButton onClick={openAdd}>Add Stock</AddButton>

@@ -138,7 +138,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                             <MdArrowBack className="text-2xl hover:scale-110 text-slate-700 dark:text-slate-200" />
                         </Link>
                         <div>
-                            <h1 className="text-3xl font-bold text-mainColor">{customer.name}</h1>
+                            <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">{customer.name}</h1>
                             <div className="text-sm text-slate-500 dark:text-slate-400">Customer since {formatDate(customer.created_at)}</div>
                         </div>
                     </div>

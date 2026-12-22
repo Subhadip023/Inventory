@@ -124,7 +124,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
             <CardContainer className="w-full">
                 <div className="flex flex-wrap items-center justify-between gap-2 mt-4 mb-6">
                     <div>
-                        <h1 className="text-3xl font-bold text-mainColor">New Bill</h1>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">New Bill</h1>
                         <div className="text-sm text-slate-500 dark:text-slate-400">
                             {shopType} shop · {gstRegistered ? `prices ${pricesIncludeTax ? 'include GST' : 'exclude GST (GST added on top)'}` : 'GST not charged'} · stock is taken from the earliest-expiring batch first
                             {isWholesale && <> · batches without a wholesale rate are billed at {usesFormula ? "the shop's pricing formula" : pricesFromCost ? "the shop's markup on cost" : `MRP less GST and ${wholesaleMargin}%`}</>}

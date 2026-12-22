@@ -50,7 +50,7 @@ const Index = ({ allOrder }) => {
               <TableHead>
                 <TableRow>
                   <TableHeadCell className="w-4">
-                    <Checkbox checked={allTicked} onChange={toggleAll} title="Select all bills" />
+                    <Checkbox checked={allTicked} onChange={toggleAll} title="Select all bills" aria-label="Select all bills" />
                   </TableHeadCell>
                   <TableHeadCell>Bill</TableHeadCell>
                   <TableHeadCell>Customer</TableHeadCell>
@@ -71,7 +71,7 @@ const Index = ({ allOrder }) => {
                   return (
                     <TableRow key={order.id} className={selected.includes(order.id) ? 'bg-blue-50 dark:bg-gray-700' : ''}>
                       <TableCell>
-                        <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} title="Select to print" />
+                        <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} title="Select to print" aria-label={`Select bill #${order.id}`} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <Link href={route('orders.show', order.id)} className="font-semibold text-blue-600 hover:underline">#{order.id}</Link>

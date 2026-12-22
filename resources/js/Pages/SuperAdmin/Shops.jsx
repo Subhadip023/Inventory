@@ -68,7 +68,7 @@ const Shops = ({ shops, filters = {}, counts }) => {
             <CardContainer className="w-full h-fit my-auto">
                 <div className="mx-2 my-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold text-slate-800 dark:text-white">All Shops</h1>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">All Shops</h1>
                         <div className="mt-2 flex gap-1">
                             {tabs.map((tab) => (
                                 <button

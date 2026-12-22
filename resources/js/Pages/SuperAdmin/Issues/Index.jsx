@@ -176,6 +176,7 @@ export default function IssuesIndex({ issues = [], apiError = null }) {
 
                     {/* Type Dropdown */}
                     <select
+                        aria-label="Type"
                         value={selectedType}
                         onChange={(e) => setSelectedType(e.target.value)}
                         className="py-2 px-3 text-xs rounded-lg border border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-mainColor focus:border-mainColor cursor-pointer shrink-0"
@@ -189,6 +190,7 @@ export default function IssuesIndex({ issues = [], apiError = null }) {
 
                     {/* Priority Dropdown */}
                     <select
+                        aria-label="Priority"
                         value={selectedPriority}
                         onChange={(e) => setSelectedPriority(e.target.value)}
                         className="py-2 px-3 text-xs rounded-lg border border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-mainColor focus:border-mainColor cursor-pointer shrink-0"
@@ -202,6 +204,7 @@ export default function IssuesIndex({ issues = [], apiError = null }) {
 
                     {/* Status Dropdown */}
                     <select
+                        aria-label="Status"
                         value={selectedStatus}
                         onChange={(e) => setSelectedStatus(e.target.value)}
                         className="py-2 px-3 text-xs rounded-lg border border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-mainColor focus:border-mainColor cursor-pointer shrink-0"

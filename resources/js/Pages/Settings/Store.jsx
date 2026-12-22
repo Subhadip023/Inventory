@@ -44,13 +44,13 @@ const Store = ({setting}) => {
        <DashboardLayout head={'Settings'}>
 
         <CardContainer>
-            <h1 className="text-3xl md:text-4xl font-mono text-mainColor dark:text-white font-bold text-start my-6 md:my-10">
+            <h1 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">
                 Settings
             </h1>
        
             <section>
               <div>
-                <FormSelect id={'theme'} label={'Theme'} options={themes} width='w-1/4' value={settingsForm.data.theme} onChange={changeTheme}/>
+                <FormSelect id={'theme'} label={'Theme'} options={themes} width='w-full sm:w-64' value={settingsForm.data.theme} onChange={changeTheme}/>
               </div>
               <div className='flex justify-end mt-5'>
                 <SaveButton onClick={saveSetting}>Save</SaveButton>

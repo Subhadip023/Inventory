@@ -163,11 +163,11 @@ const deleteRole = (role) => {
                 </div>
             </Modal>
             <CardContainer className='w-full '>
-                <h1 className="text-3xl md:text-4xl font-mono text-mainColor font-bold text-center my-6 md:my-10">
+                <h1 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">
                     Role
                 </h1>
 
-                <div className='my-5 mx-10 flex items-end justify-end gap-x-2'>
+                <div className='my-5 flex items-end justify-end gap-x-2'>
                     <AddButton onClick={() => setOpenAddRoleModal(true)}>Add</AddButton>
                     <button onClick={() => setShowPermissionModal(true)} className='flex items-center gap-x-1 justify-center h-10 bg-gray-400 text-white py-2 px-4 rounded-lg'><Icons name='view' /> Permissions </button>                </div>
 
@@ -176,7 +176,7 @@ const deleteRole = (role) => {
                         <TableRow>
                             <TableHeadCell>ID</TableHeadCell>
                             <TableHeadCell>Name</TableHeadCell>
-                            <TableHeadCell>Permissons</TableHeadCell>
+                            <TableHeadCell>Permissions</TableHeadCell>
                             <TableHeadCell>
                                 <span className="sr-only">Edit</span>
                             </TableHeadCell>
@@ -209,7 +209,7 @@ const deleteRole = (role) => {
                 </div>
 
                 <Modal show={showPermissionModal} onClose={() => setShowPermissionModal(false)} maxWidth='md:w-1/2' className='w-full' >
-                    <h1 className="text-3xl md:text-4xl font-mono text-mainColor font-bold text-center my-6 md:my-10">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">
                         Permissions
                     </h1>
 

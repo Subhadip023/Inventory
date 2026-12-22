@@ -6,6 +6,7 @@ import { Link, useForm } from '@inertiajs/react';
 
 import CardContainer from '@/Components/UI/CardContainer';
 import Icons from '@/Components/UI/Icons';
+import { formatCurrency } from '@/utils/formatCurrency';
 const Index = ({ products }) => {
 
   const deleteFrom = useForm();
@@ -16,7 +17,8 @@ const Index = ({ products }) => {
   }
   return (
     <DashboardLayout head={"Dashboard | Product"}>
-      <div className='flex items-center justify-end'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">Products</h1>
         {/* New products come in with their first stock batch. */}
         <Button as={Link} href={route('batches.index', { add: 1 })} color="green">Add Product / Stock</Button>
       </div>
@@ -25,7 +27,7 @@ const Index = ({ products }) => {
           <TableHead>
             <TableRow >
               <TableHeadCell>Product name</TableHeadCell>
-              <TableHeadCell>description</TableHeadCell>
+              <TableHeadCell className="hidden md:table-cell">Description</TableHeadCell>
               <TableHeadCell>Quantity</TableHeadCell>
               <TableHeadCell>Price</TableHeadCell>
               <TableHeadCell>
@@ -36,18 +38,18 @@ const Index = ({ products }) => {
           <TableBody className="divide-y">
             {products.map((product) => (
               <TableRow key={product.id}>
-                <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900">{product.universal_product.name}</div>
+                <TableCell className="py-4">
+                  <div className="text-sm text-gray-900 dark:text-white">{product.universal_product.name}</div>
                 </TableCell>
 
-                <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900">{product.universal_product.description == ' ' ? 'No description' : product.universal_product.description}</div>
+                <TableCell className="hidden py-4 md:table-cell">
+                  <div className="text-sm text-gray-900 dark:text-white">{product.universal_product.description == ' ' ? 'No description' : product.universal_product.description}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900">{product.quantity}</div>
+                  <div className="text-sm text-gray-900 dark:text-white">{product.quantity}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900">{product.price}</div>
+                  <div className="text-sm text-gray-900 dark:text-white">{formatCurrency(product.price)}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4 flex items-center justify-center gap-x-2 ">
                   <div className="text-sm text-gray-900 duration-200">

@@ -66,7 +66,7 @@ function Tax({ taxes }) {
             <ConfirmModal open={confirmModal} title={'Delete'} message={`Are you sure you want to delete ${taxForm.data.name} tax?`} onConfirm={deleteCatSubmit} onCancel={() => setConfirmModal(false)} />
             <Modal show={openCategoryModal} onClose={() => {setOpenCategoryModal(false);taxForm.reset();}} maxWidth='md:w-1/3'>
                 <div className='px-10 py-5'>
-                    <h1 className="text-2xl md:text-3xl font-mono text-mainColor font-bold text-start my-6 md:my-10">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">
                         {taxForm.data.id ? 'Update' : 'Create'} Tax
                     </h1>
                         <FormInput id='name' label='Tax Name' type='text' placeholder='Tax Name' value={taxForm.data.name} onChange={(e) => taxForm.setData('name', e.target.value)} error={taxForm.errors.name} />
@@ -80,11 +80,11 @@ function Tax({ taxes }) {
             </Modal>
 
             <CardContainer className='w-full'>
-                <h1 className="text-3xl md:text-4xl font-mono text-mainColor font-bold text-start my-6 md:my-10">
+                <h1 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">
                     Taxes
                 </h1>
 
-                <div className='my-5 mx-10 flex items-end justify-end gap-x-2'>
+                <div className='my-5 flex items-end justify-end gap-x-2'>
                     <AddButton onClick={() => {setOpenCategoryModal(true);taxForm.reset();}}>Add</AddButton>
                 </div>
                 <Table hoverable className='w-full'>

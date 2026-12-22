@@ -72,7 +72,7 @@ function GstRates({ rules, slabs }) {
             {/* Add / edit rule */}
             <Modal show={formOpen} onClose={() => setFormOpen(false)} maxWidth="md:w-1/3">
                 <form onSubmit={save} className="px-8 py-5">
-                    <h2 className="text-2xl font-mono text-mainColor font-bold my-4">{form.data.id ? 'Edit' : 'Add'} GST rule</h2>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">{form.data.id ? 'Edit' : 'Add'} GST rule</h2>
                     <FormInput id="hsn_prefix" label="HSN code or prefix *" placeholder="e.g. 30 or 3004 or 30049099" value={form.data.hsn_prefix} onChange={(e) => form.setData('hsn_prefix', e.target.value)} error={form.errors.hsn_prefix} />
                     <p className="text-xs text-gray-500 -mt-1 mb-2">A longer code wins over a shorter one: a rule for 300490 overrides the rule for 30.</p>
                     <FormSelect
@@ -96,7 +96,7 @@ function GstRates({ rules, slabs }) {
             <Modal show={!!preview} onClose={() => setPreview(null)} maxWidth="md:w-2/3">
                 {preview && (
                     <div className="px-8 py-5">
-                        <h2 className="text-2xl font-mono text-mainColor font-bold my-4">
+                        <h2 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">
                             Apply {preview.rule.gst_rate}% to HSN {preview.rule.hsn_prefix}*
                         </h2>
                         {preview.count === 0 ? (
@@ -136,7 +136,7 @@ function GstRates({ rules, slabs }) {
             </Modal>
 
             <CardContainer className="w-full">
-                <h1 className="text-3xl md:text-4xl font-mono text-mainColor font-bold text-start my-6 md:my-10">GST by HSN</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">GST by HSN</h1>
                 <p className="text-sm text-gray-600 -mt-4 mb-4 max-w-3xl">
                     Rules suggest a product's GST rate from its HSN code and flag products whose rate doesn't match.
                     When the government changes a rate, add a rule with the new rate and its start date, then use <strong>Preview &amp; apply</strong> to update the catalogue.

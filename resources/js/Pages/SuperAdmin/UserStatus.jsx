@@ -49,7 +49,7 @@ const UserStatus = ({ allStatus = [] }) => {
             <Modal show={openEditModal} onClose={closeEditModal} maxWidth='md:w-1/3'>
                 <section className='m-5 '>
                     <div className=' flex items-center justify-between'>
-                        <h2 className='text-2xl font-bold '>Edit Status</h2>
+                        <h2 className="text-2xl sm:text-3xl font-bold text-mainColor">Edit Status</h2>
                         <RxCross2 className='text-2xl hover:scale-110 duration-200' onClick={closeEditModal} />
                     </div>
                     <div className='w-full border-b border-gray-400 my-2'></div>
@@ -153,8 +153,8 @@ const UserStatus = ({ allStatus = [] }) => {
             </Modal>
 
             <CardContainer className='w-full h-fit my-auto'>
-                <div className='mx-5 my-10 flex items-center justify-between '>
-                    <h1 className='text-2xl font-bold '>All Status</h1>
+                <div className='mt-2 mb-4 flex items-center justify-between'>
+                    <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">All Status</h1>
                     {/* <Button color="green" onClick={() => setAddUserModal(true)}>Add User</Button> */}
                 </div>
                 {allStatus.length > 0 ? <Table hoverable>
@@ -162,10 +162,10 @@ const UserStatus = ({ allStatus = [] }) => {
                         <TableRow>
                             <TableHeadCell>ID</TableHeadCell>
                             <TableHeadCell>Name</TableHeadCell>
-                            <TableHeadCell>description</TableHeadCell>
+                            <TableHeadCell>Description</TableHeadCell>
                             <TableHeadCell>Manual</TableHeadCell>
                             <TableHeadCell>Show</TableHeadCell>
-                            <TableHeadCell>svg</TableHeadCell>
+                            <TableHeadCell>Icon</TableHeadCell>
 
                             <TableHeadCell>
                                 <span className="sr-only">Edit</span>

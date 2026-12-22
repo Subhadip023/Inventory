@@ -3,7 +3,7 @@ export function formatToIST(dateString) {
 
   try {
     // Ensure the date is treated as UTC
-    const utcDate = new Date(dateString.endsWith("Z") ? dateString : dateString + "Z");
+    const utcDate = new Date(dateString.endsWith("Z") ? dateString : dateString.replace(" ", "T") + "Z");
 
     // Convert to IST and format nicely
     return utcDate.toLocaleString("en-IN", {

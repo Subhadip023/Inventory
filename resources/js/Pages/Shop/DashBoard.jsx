@@ -16,7 +16,7 @@ const DashBoard = ({ curent_shop, expiry, can_edit_shop = false }) => {
             <CardContainer className="w-full">
                 <div className="mt-4 mb-6 flex items-start justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold text-mainColor">{curent_shop.name}</h1>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">{curent_shop.name}</h1>
                         <div className="text-sm text-slate-500 dark:text-slate-400">{curent_shop.type_name} pharmacy</div>
                     </div>
                     {can_edit_shop && (

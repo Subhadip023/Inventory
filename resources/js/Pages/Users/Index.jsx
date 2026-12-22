@@ -320,7 +320,7 @@ const Index = ({ users, allCountry, defult_selected_country_id, allState, allCit
         </section>
       </Modal>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <h1 className='text-2xl font-bold '>All Users</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">All Users</h1>
         <Button color="green" onClick={() => setAddUserModal(true)}>Add User</Button>
       </div>
       <CardContainer>
@@ -341,22 +341,22 @@ const Index = ({ users, allCountry, defult_selected_country_id, allState, allCit
             {users.map((user) => (
               <TableRow key={user.id}>
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900">{user.name} - {userType[user.user_type]}</div>
+                  <div className="text-sm text-gray-900 dark:text-white">{user.name} - {userType[user.user_type]}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900">
+                  <div className="text-sm text-gray-900 dark:text-white">
                     <Avatar img={`${user.profile_image ? '/storage/' + user.profile_image : 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'}`} />
                   </div>
                 </TableCell>
 
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className={`text-sm ${user.email_verified_at ? "text-green-600" : "text-gray-900"}`}>{user.email}</div>
+                  <div className={`text-sm ${user.email_verified_at ? "text-green-600" : "text-gray-900 dark:text-white"}`}>{user.email}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900">{user.phone_number || "N/A"}</div>
+                  <div className="text-sm text-gray-900 dark:text-white">{user.phone_number || "N/A"}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className="text-sm text-gray-900">{user.full_address || "N/A"}</div>
+                  <div className="text-sm text-gray-900 dark:text-white">{user.full_address || "N/A"}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4 flex items-center justify-center gap-x-2 ">
                   <Link href={route('users.edit', user.id)} ><Icons name="edit" /></Link>

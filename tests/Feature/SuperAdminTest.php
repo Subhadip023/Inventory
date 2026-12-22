@@ -201,4 +201,21 @@ class SuperAdminTest extends TestCase
             ->patch("/superadmin/shops/{$shop->id}/status", ['status' => 'deleted'])
             ->assertSessionHasErrors('status');
     }
+
+    /** These add and edit in a pop-up; their unused addresses used to open blank or crash. */
+    public function test_pages_that_do_not_exist_are_not_routed(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        foreach (['role', 'permission', 'tax', 'users-status', 'medicine-categories', 'universal-products'] as $page) {
+            foreach (['create', '1', '1/edit'] as $path) {
+                $status = $this->get("/superadmin/{$page}/{$path}")->status();
+                $this->assertContains($status, [404, 405], "/superadmin/{$page}/{$path} answered {$status}");
+            }
+        }
+
+        foreach (['role', 'tax', 'users-status', 'medicine-categories', 'universal-products'] as $page) {
+            $this->get("/superadmin/{$page}")->assertOk();
+        }
+    }
 }
