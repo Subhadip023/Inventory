@@ -115,24 +115,19 @@ class ShopController extends Controller
 
         try {
             $valData = $request->validated();
-            $city = $valData['city'] ?? null;
-            if (!$city) {
-                $valData['country'] = null;
-                $valData['state']   = null;
-            }
-            $valData = array_filter($valData);
-            // array_filter() drops 0, which is a valid margin or markup.
-            foreach (['wholesale_margin', 'wholesale_markup'] as $percent) {
-                if ($request->filled($percent)) {
-                    $valData[$percent] = $request->validated($percent);
+            // A blank field means "clear it", except where blank is not a real choice:
+            // these always hold a value.
+            foreach (['type', 'wholesale_margin', 'wholesale_pricing', 'wholesale_markup'] as $field) {
+                if (blank($valData[$field] ?? null)) {
+                    unset($valData[$field]);
                 }
             }
-            // array_filter() also drops blanks, but clearing the GSTIN must stick:
-            // without one the shop stops charging GST.
-            if ($request->has('gst_number')) {
-                $valData['gst_number'] = $request->validated('gst_number');
+            // The form has no "no city" option: it sends a blank city when none was
+            // picked. Keep the saved location rather than wipe it unasked.
+            if (empty($valData['city'])) {
+                unset($valData['city'], $valData['state'], $valData['country']);
             }
-            
+
             $new_slug = Str::slug($valData['name']).'-'.$store->user_id;
             $old_slug = $store->slug;
             if ($new_slug != $old_slug) {
