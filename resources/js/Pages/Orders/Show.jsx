@@ -4,37 +4,35 @@ import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from 
 import { Link } from '@inertiajs/react';
 import { MdArrowBack } from "react-icons/md";
 import { HiPrinter } from "react-icons/hi";
+import { formatCurrency } from '@/utils/formatCurrency';
 
 const Show = ({ order }) => {
     return (
-        <DashboardLayout>
-            <div className='flex items-center  my-4 mx-10 gap-x-2'>
+        <DashboardLayout head={`Bill #${order.id}`}>
+            <div className='flex items-center gap-x-2'>
                  <Link href={route('orders.index')} className=""><MdArrowBack className='text-2xl hover:scale-110' /></Link>
-                <h2 className="text-2xl font-semibold">Show Order</h2>
+                <h1 className="text-2xl font-bold text-mainColor sm:text-3xl">Bill #{order.id}</h1>
                 <Link href={route('orders.invoice', order.id)} className="ml-auto flex items-center gap-x-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
                     <HiPrinter className="text-lg" /> Print Invoice
                 </Link>
             </div>
-            <div className='grid grid-cols-3 gap-4 my-10 mx-10 '>
-                <h3><span className='font-bold text-blue-600'>Order ID: </span>  {order.id}</h3>
-                <h3><span className='font-bold text-blue-600'>Order Created By: </span> {order.created_by?.name??""}</h3>
+            <div className='grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3'>
+                <h3><span className='font-bold text-blue-600'>Billed by: </span> {order.created_by?.name??""}</h3>
                 {order.credit_override_by && (
                     <h3 className='text-amber-700 dark:text-amber-400'>
                         <span className='font-bold'>Credit limit override approved by: </span> {order.credit_override_by?.name ?? 'a removed user'}
                     </h3>
                 )}
-                <h3><span className='font-bold text-blue-600'>Customer Name : </span>  {order.customer
+                <h3><span className='font-bold text-blue-600'>Customer: </span>  {order.customer
                     ? <Link href={route('customers.show', order.customer.id)} className='text-blue-600 hover:underline'>{order.customer.name}</Link>
                     : "Guest"}</h3>
             </div>
            
 
-            <div>
-                <h2 className="text-xl font-semibold my-4 mx-10">Order Items</h2>
-            </div>
+            <h2 className="text-xl font-semibold">Items</h2>
 
 
-            <div className="overflow-x-auto my-4 mx-10">
+            <div className="overflow-x-auto">
                 <Table>
                     <TableHead>
                         <TableRow>
@@ -52,11 +50,11 @@ const Show = ({ order }) => {
                                 <TableCell className="whitespace-nowrap font-medium text-gray-900 dark:text-white">
                                     {item.product?.universal_product?.name ?? `Product #${item.product_id}`}
                                 </TableCell>
-                                <TableCell>{item.price}</TableCell>
+                                <TableCell>{formatCurrency(item.price)}</TableCell>
 
                                 <TableCell>{item.quantity}</TableCell>
-                                <TableCell>{item.gst_rate}</TableCell>
-                                <TableCell>{item.total}</TableCell>
+                                <TableCell>{Number(item.gst_rate)}%</TableCell>
+                                <TableCell>{formatCurrency(item.total)}</TableCell>
 
                             </TableRow>
                         ))
@@ -65,22 +63,22 @@ const Show = ({ order }) => {
                 </Table>
             </div>
 
-            <div className='grid grid-cols-4 gap-4 my-10 mx-10 '>
+            <div className='grid grid-cols-2 gap-4 md:grid-cols-4'>
                 <h3>
                     <span className='font-bold text-green-600'>Total:</span>  
-                    {order.grand_total} rs
+                    {' '}{formatCurrency(order.grand_total)}
                 </h3>
                 <h3>
                     <span className='font-bold text-red-600'>GST{order.prices_include_tax ? ' (included)' : ''}: </span>
-                    {order.tax_amount} rs
+                    {formatCurrency(order.tax_amount)}
                 </h3>
                 <h3>
-                    <span className='font-bold text-blue-600'>Discount : </span>
-                    {order.discount_amount} rs
+                    <span className='font-bold text-blue-600'>Discount: </span>
+                    {formatCurrency(order.discount_amount)}
                 </h3>
                 <h3>
-                    <span className='font-bold text-orange-600'>Net Total : </span>  
-                    {order.net_amount} rs
+                    <span className='font-bold text-orange-600'>Net total: </span>  
+                    {formatCurrency(order.net_amount)}
                 </h3>
             </div>
 

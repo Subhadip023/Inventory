@@ -105,8 +105,8 @@ export default function IssuesIndex({ issues = [], apiError = null }) {
                 </p>
             </div>
 
-            {/* Stat Cards Overview (All 4 in 1 Row) */}
-            <div className="grid grid-cols-4 gap-2 sm:gap-4 mb-6">
+            {/* Stat Cards Overview (2 per row on a phone, else 4) */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4 mb-6">
                 <div className="p-3 sm:p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex items-center gap-2.5 sm:gap-3">
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shrink-0">
                         <HiClipboardList className="w-4 h-4 sm:w-5 sm:h-5" />

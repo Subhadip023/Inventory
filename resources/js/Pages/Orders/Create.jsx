@@ -140,8 +140,9 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
 
                 {/* Customer */}
                 <div className="mb-6 max-w-md">
-                    <label className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Customer</label>
+                    <label htmlFor="customer" className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Customer</label>
                     <Select
+                        inputId="customer"
                         options={customerOptions}
                         value={customerOptions.find((o) => o.value === customerId) || null}
                         onChange={(o) => setCustomerId(o.value)}
@@ -180,8 +181,9 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
 
                 {/* Items */}
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead>
+                    {/* On a phone each line is a small card; from lg up it is a table. */}
+                    <table className="block w-full text-sm lg:table">
+                        <thead className="hidden lg:table-header-group">
                             <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs uppercase text-slate-500 dark:text-slate-400">
                                 <th className="py-2 pr-2 w-[34%]">Product</th>
                                 <th className="py-2 px-2 w-24">Qty</th>
@@ -191,14 +193,15 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                 <th className="py-2 pl-2 w-10" />
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="block lg:table-row-group">
                             {priced.map(({ row, product, parts, lines, shortBy }, index) => {
                                 const stock = product ? product.batches.reduce((s, b) => s + b.quantity, 0) : 0;
                                 const amount = lines.reduce((s, l) => s + l.total, 0);
                                 return (
-                                    <tr key={index} className="border-b border-slate-100 dark:border-slate-700 align-top">
-                                        <td className="py-2 pr-2">
+                                    <tr key={index} className="relative flex flex-wrap items-start gap-x-3 border-b border-slate-200 py-2 align-top dark:border-slate-700 lg:table-row">
+                                        <td className="block w-full py-2 pr-9 lg:table-cell lg:w-auto lg:pr-2">
                                             <Select
+                                                aria-label="Product"
                                                 options={optionsFor(row)}
                                                 value={optionsFor(row).find((o) => o.value === row.productId) || null}
                                                 onChange={(o) => setRow(index, { productId: o.value })}
@@ -218,8 +221,9 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                                 styles={{ menuPortal: (base) => ({ ...base, zIndex: 50 }) }}
                                             />
                                         </td>
-                                        <td className="py-2 px-2">
+                                        <td className="block w-24 py-2 lg:table-cell lg:px-2">
                                             <TextInput
+                                                aria-label="Quantity"
                                                 type="number"
                                                 min={1}
                                                 max={stock || undefined}
@@ -235,7 +239,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                             />
                                             {product && <div className={`mt-1 text-xs ${shortBy > 0 ? 'text-red-600' : 'text-slate-500'}`}>of {stock}</div>}
                                         </td>
-                                        <td className="py-2 px-2 font-mono text-xs leading-6">
+                                        <td className="block min-w-0 grow basis-[calc(100%-6.75rem)] py-2 font-mono text-xs leading-6 lg:table-cell lg:px-2">
                                             {parts.length === 0 && <span className="text-slate-400">—</span>}
                                             {parts.map(({ batch, quantity }) => (
                                                 <div key={batch.id}>
@@ -251,10 +255,12 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                                 </div>
                                             ))}
                                         </td>
-                                        <td className="py-2 px-2 text-right font-mono text-xs leading-6">{product ? `${product.gst_rate}%` : ''}</td>
-                                        <td className="py-2 px-2 text-right font-mono font-semibold leading-6">{lines.length ? formatCurrency(amount) : ''}</td>
-                                        <td className="py-2 pl-2">
-                                            <button type="button" onClick={() => removeRow(index)} title="Remove line" className="mt-2 text-slate-400 hover:text-red-600">
+                                        <td className="block w-24 font-mono text-xs leading-6 lg:table-cell lg:w-auto lg:px-2 lg:py-2 lg:text-right">
+                                            {product && <><span className="lg:hidden">GST </span>{product.gst_rate}%</>}
+                                        </td>
+                                        <td className="ml-auto block text-right font-mono font-semibold leading-6 lg:table-cell lg:px-2 lg:py-2">{lines.length ? formatCurrency(amount) : ''}</td>
+                                        <td className="absolute right-0 top-2 lg:static lg:table-cell lg:py-2 lg:pl-2">
+                                            <button type="button" onClick={() => removeRow(index)} title="Remove line" className="mt-4 lg:mt-2 text-slate-400 hover:text-red-600">
                                                 <HiTrash className="h-5 w-5" />
                                             </button>
                                         </td>
@@ -276,12 +282,13 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Bill discount (%)</label>
-                                <TextInput type="number" min={0} max={90} value={discount} onChange={(e) => setDiscount(e.target.value)} />
+                                <label htmlFor="discount" className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Bill discount (%)</label>
+                                <TextInput id="discount" type="number" min={0} max={90} value={discount} onChange={(e) => setDiscount(e.target.value)} />
                             </div>
                             <div>
-                                <label className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Amount paid now (₹)</label>
+                                <label htmlFor="paid" className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Amount paid now (₹)</label>
                                 <TextInput
+                                    id="paid"
                                     type="number"
                                     min={0}
                                     value={paid}

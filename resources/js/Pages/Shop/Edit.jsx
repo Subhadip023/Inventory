@@ -74,16 +74,16 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
 
     return (
        <DashboardLayout>
-         <section className='flex items-center justify-center h-full'>
-            <Head title={'Create Shop'} />
+         <section>
+            <Head title={'Edit Shop'} />
 
-            <CardContainer className='w-2/3 bg-white/95 dark:bg-gray-800/95'>
+            <CardContainer className='max-w-5xl'>
 
                 <h1 className='text-2xl font-bold dark:text-white '>Edit Shop - {store.name}</h1>
                     <div className='border-b border-gray-300 mt-5'></div>
                 <form onSubmit={submit}>
-                    <div className='w-full p-5 flex items-center justify-center'>
-                        <div className='w-1/2 p-5 '>
+                    <div className='grid w-full grid-cols-1 gap-x-10 py-5 lg:grid-cols-2 lg:px-5'>
+                        <div>
                             <div className='w-fit flex items-center justify-center dark:bg-slate-500  border-2 border-gray-300 hover:border-gray-400 hover:cursor-pointer ' onClick={() => document.getElementById('logo').click()}>
                                 <img 
                                 className='h-32' 
@@ -101,7 +101,7 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
                             </div>
                                                             <button type='button' className=' text-green-600' onClick={saveChangeLogo}>Change</button>
 
-                            <div className='my-2 flex items-center gap-x-2 '>
+                            <div className='my-2 grid grid-cols-1 gap-x-2 sm:grid-cols-3'>
 
                                 <FormSelect id='country' name='country' label='Country' options={allCountry} value={createForm.data.country} onChange={(e) => createForm.setData('country', e.target.value)} error={createForm.errors.country} defaultValue={defult_selected_country_id} />
                                 <FormSelect id='state' name='state' label='State' options={allState} value={createForm.data.state} onChange={stateValueChange} error={createForm.errors.state} defaultValue={defult_selected_state_id} />
@@ -109,18 +109,19 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
 
                             </div>
 
-                            <div className='my-2 flex items-center gap-x-2 '>
-                                <FormInput id={'pincode'} label='Pincode' type='number' placeholder='Enter Pincode' value={createForm.data.pincode} onChange={(e) => createForm.setData('pincode', e.target.value)} error={createForm.errors.pincode} widht='w-1/3' />
-                                <FormInput id={'landmark'} label='Landmark' type='text' placeholder='Enter Landmark' value={createForm.data.landmark} onChange={(e) => createForm.setData('landmark', e.target.value)} error={createForm.errors.landmark} widht='w-2/3' />
+                            <div className='my-2 grid grid-cols-1 gap-x-2 sm:grid-cols-3'>
+                                <FormInput id={'pincode'} label='Pincode' type='number' placeholder='Enter Pincode' value={createForm.data.pincode} onChange={(e) => createForm.setData('pincode', e.target.value)} error={createForm.errors.pincode} widht='w-full' />
+                                <FormInput id={'landmark'} label='Landmark' type='text' placeholder='Enter Landmark' value={createForm.data.landmark} onChange={(e) => createForm.setData('landmark', e.target.value)} error={createForm.errors.landmark} widht='sm:col-span-2' />
                             </div>
-                            <div className='my-2 flex items-center gap-x-2 '>
-                                <FormInput id={'street_number'} label={'House Number'} type='number' placeholder='Enter House Number' value={createForm.data.street_number} onChange={(e) => createForm.setData('street_number', e.target.value)} error={createForm.errors.street_number} widht='w-1/3' />
-                                <FormInput id={'street_name'} label={'Enter Street Name'} type='text' placeholder='Enter Street Name' value={createForm.data.street_name} onChange={(e) => createForm.setData('street_name', e.target.value)} error={createForm.errors.street_name} widht='w-2/3' />
+                            <div className='my-2 grid grid-cols-1 gap-x-2 sm:grid-cols-3'>
+                                <FormInput id={'street_number'} label={'House Number'} type='number' placeholder='Enter House Number' value={createForm.data.street_number} onChange={(e) => createForm.setData('street_number', e.target.value)} error={createForm.errors.street_number} widht='w-full' />
+                                <FormInput id={'street_name'} label={'Street Name'} type='text' placeholder='Enter Street Name' value={createForm.data.street_name} onChange={(e) => createForm.setData('street_name', e.target.value)} error={createForm.errors.street_name} widht='sm:col-span-2' />
                             </div>
 
 
                         </div>
-                        <div className='w-1/2 p-5 '>
+                        {/* First on a phone: the name matters more than the logo and address. */}
+                        <div className='order-first lg:order-none'>
                             <FormInput id='name' label='Name' type='text' placeholder='Enter Shop Name' value={createForm.data.name} onChange={(e) => createForm.setData('name', e.target.value)} error={createForm.errors.name} />
                             <FormInput id='email' label='Email' type='email' placeholder='Enter Shop Email' error={createForm.errors.shop_email} value={createForm.data.shop_email} onChange={(e) => createForm.setData('shop_email', e.target.value)} />
                             <FormInput id='phone_number' label='Phone Number' type='number' placeholder='Enter Shop Phone Number' error={createForm.errors.shop_phone_number} value={createForm.data.shop_phone_number} onChange={(e) => createForm.setData('shop_phone_number', e.target.value)} />
@@ -133,13 +134,13 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
                     </div>
 
                     <div className='border-b border-gray-300 mb-5'></div>
-                    <div className='flex justify-end w-full px-10 gap-x-2'>
+                    <div className='flex justify-end w-full gap-x-2 lg:px-5'>
                         <SaveButton onClick={submit} >Update Shop </SaveButton>
                         <CancelButton as={Link} href={route('home')}>Cancel</CancelButton>
                     </div>
                 </form>
 
-                {store.can_delete && <DeleteShopForm store={store} className='mx-10 mt-8' />}
+                {store.can_delete && <DeleteShopForm store={store} className='mt-8 lg:mx-5' />}
             </CardContainer>
         </section>
        </DashboardLayout>
