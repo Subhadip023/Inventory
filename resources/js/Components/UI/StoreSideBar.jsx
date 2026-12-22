@@ -7,6 +7,7 @@ import {
     HiClock,
     HiOutlineMinusSm,
     HiOutlinePlusSm,
+    HiDocumentText,
     HiShoppingBag,
     HiUser,
     HiUserGroup,
@@ -35,7 +36,7 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
 
                         <SidebarCollapse
                             icon={HiShoppingBag}
-                            label="Inventory & Sales"
+                            label="Inventory"
                             renderChevronIcon={(theme, open) => {
                                 const IconComponent = open ? HiOutlineMinusSm : HiOutlinePlusSm;
                                 return <IconComponent aria-hidden className={twMerge(theme.label.icon.open[open ? "on" : "off"])} />;
@@ -43,11 +44,7 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                             open={
                                 route().current('products.index') ||
                                 route().current('products.edit') ||
-                                route().current('batches.index') ||
-                                route().current('orders.index') ||
-                                route().current('orders.create') ||
-                                route().current('orders.edit') ||
-                                route().current('orders.show')
+                                route().current('batches.index')
                             }
                         >
                             <SidebarItem as={Link} href={route('products.index')} active={route().current('products.index')}>
@@ -56,10 +53,11 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                             <SidebarItem as={Link} href={route('batches.index')} active={route().current('batches.index')}>
                                 Stock / Batches
                             </SidebarItem>
-                            <SidebarItem as={Link} href={route('orders.index')} active={route().current('orders.index') || route().current('orders.create') || route().current('orders.edit') || route().current('orders.show')}>
-                                Orders
-                            </SidebarItem>
                         </SidebarCollapse>
+
+                        <SidebarItem as={Link} href={route('orders.index')} active={route().current('orders.*')} icon={HiDocumentText}>
+                            Orders
+                        </SidebarItem>
 
                         <SidebarItem
                             as={Link}
