@@ -1,6 +1,7 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
 import flowbite from 'flowbite/plugin';
+import { paletteBorderColors, paletteColors, paletteCss, paletteTextColors } from './tailwind.palette';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -19,11 +20,12 @@ export default {
         sans: ['Figtree', ...defaultTheme.fontFamily.sans],
       },
       colors:{
-        mainColor: '#119ABF',
+        ...paletteColors,
         primary: '#119ABF',
-
-      }
+      },
+      textColor: paletteTextColors,
+      borderColor: paletteBorderColors,
     },
   },
-  plugins: [forms, flowbite],
+  plugins: [paletteCss, forms, flowbite],
 };

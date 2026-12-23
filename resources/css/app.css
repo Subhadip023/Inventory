@@ -7,10 +7,18 @@
 @media screen {
     .dark {
         color-scheme: dark;
+        --toastify-color-dark: theme('colors.slate.700');
     }
     .dark body {
         @apply bg-slate-900;
     }
+}
+
+/* A tick is white, so its box must stay dark enough to see it. */
+.dark [type='checkbox']:checked,
+.dark [type='checkbox']:indeterminate,
+.dark [type='radio']:checked {
+    @apply border-blue-500 bg-blue-500 text-blue-500;
 }
 
 /* react-select has no dark mode of its own. */
@@ -40,10 +48,10 @@
     @apply text-gray-400;
 }
 .dark .ql-snow .ql-stroke {
-    stroke: #cbd5e1;
+    stroke: theme('colors.slate.300');
 }
 .dark .ql-snow .ql-fill {
-    fill: #cbd5e1;
+    fill: theme('colors.slate.300');
 }
 .dark .ql-snow .ql-picker {
     @apply text-slate-300;

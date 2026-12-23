@@ -24,7 +24,7 @@ export default forwardRef(function PasswordInput(
             <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-[#119ABF] dark:text-gray-500 dark:hover:text-[#119ABF] focus:outline-none transition-colors cursor-pointer"
+                className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-mainColor dark:text-gray-500 dark:hover:text-mainColor focus:outline-none transition-colors cursor-pointer"
                 tabIndex={-1}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
