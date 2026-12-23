@@ -62,6 +62,12 @@ class HandleInertiaRequests extends Middleware
 
                 return $shop !== null && ($request->user()?->canManagePricing($shop) ?? false);
             },
+            // Shows "Purchases" and "Suppliers" in the store sidebar.
+            'can_manage_purchases' => function () use ($request) {
+                $shopId = (int) session()->get('current_shop');
+
+                return $shopId > 0 && ($request->user()?->canManagePurchases($shopId) ?? false);
+            },
             'theme_mode'=>session()->get('theme_mode') ?? 'light',
             // Rarely changes; don't query it on every request.
             'user_status'=>fn () => Cache::remember('user_statuses', 600, fn () => UserStatus::all()),

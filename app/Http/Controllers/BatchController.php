@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Batch;
 use App\Models\Product;
 use App\Models\Shop;
-use App\Models\UniversalProduct;
+use App\Services\StockService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
@@ -75,7 +75,7 @@ class BatchController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, StockService $stock)
     {
         $shopId = $this->getCurrentShopId();
 
@@ -94,42 +94,31 @@ class BatchController extends Controller
             'universal_product_id.required_without' => 'Choose a medicine.',
         ]);
 
-        $added = DB::transaction(function () use ($validated, $shopId) {
-            $isNew = false;
-            if (! empty($validated['universal_product_id'])) {
-                $item = UniversalProduct::with('manufacturerRef')->findOrFail($validated['universal_product_id']);
-                $product = Product::where('shop_id', $shopId)->where('universal_product_id', $item->id)->first();
-
-                if (! $product) {
-                    // New to this shop: a manufacturer that stopped selling can't be stocked.
-                    if ($item->manufacturerRef && ! $item->manufacturerRef->is_active) {
-                        throw ValidationException::withMessages([
-                            'universal_product_id' => "{$item->manufacturerRef->name} products are no longer available.",
-                        ]);
-                    }
-                    $price = (float) ($validated['selling_price'] ?? $validated['mrp'] ?? 0);
-                    $product = Product::forShop($shopId, $item, $price);
-                    $isNew = true;
+        try {
+            [$batch, $isNew] = DB::transaction(function () use ($validated, $shopId, $stock) {
+                if (! empty($validated['universal_product_id'])) {
+                    $product = $stock->productFor($shopId, (int) $validated['universal_product_id'],
+                        (float) ($validated['selling_price'] ?? $validated['mrp'] ?? 0));
+                } else {
+                    // Verify product belongs to shop
+                    $product = Product::where('id', $validated['product_id'])
+                        ->where('shop_id', $shopId)
+                        ->firstOrFail();
                 }
-            } else {
-                // Verify product belongs to shop
-                $product = Product::where('id', $validated['product_id'])
-                    ->where('shop_id', $shopId)
-                    ->firstOrFail();
-            }
+                $isNew = $product->wasRecentlyCreated;
 
-            $data = collect($validated)->except(['universal_product_id', 'product_id'])->all();
-            Batch::updateOrCreate(
-                ['shop_id' => $shopId, 'product_id' => $product->id, 'batch_no' => $validated['batch_no']],
-                $data + ['shop_id' => $shopId, 'product_id' => $product->id]
-            );
+                return [$stock->receive($product, $validated['batch_no'], (int) $validated['quantity'],
+                    collect($validated)->only(['expiry_date', 'purchase_price', 'mrp', 'selling_price'])->all())->setRelation('product', $product), $isNew];
+            });
+        } catch (\DomainException $e) {
+            throw ValidationException::withMessages(['universal_product_id' => $e->getMessage()]);
+        }
 
-            return $isNew ? $product->universalProduct->name : null;
+        return redirect()->back()->with('success', match (true) {
+            $isNew => "{$batch->product->universalProduct->name} added to your products with this stock batch.",
+            ! $batch->wasRecentlyCreated => "Added to batch {$batch->batch_no}: it now has {$batch->quantity}.",
+            default => 'Stock batch added successfully.',
         });
-
-        return redirect()->back()->with('success', $added
-            ? "{$added} added to your products with this stock batch."
-            : 'Stock batch added successfully.');
     }
 
     public function update(Request $request, Batch $batch)

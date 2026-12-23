@@ -5,25 +5,14 @@ import { MdArrowBack } from 'react-icons/md';
 import { HiCash, HiPencil, HiPrinter, HiTrash } from 'react-icons/hi';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
-import Modal from '@/Components/Modal/Modal';
+import StatCard from '@/Components/UI/StatCard';
+import PaymentModal from '@/Components/Modal/PaymentModal';
 import ConfirmModal from '@/Components/Modal/ConfirmModal';
 import CustomerFormModal from '@/Components/Modal/CustomerFormModal';
-import FormInput from '@/Components/Form/FormInput';
-import FormSelect from '@/Components/Form/FormSelect';
-import CancelButton from '@/Components/Buttons/CancelButton';
-import SaveButton from '@/Components/Buttons/SaveButton';
 import { formatCurrency, formatDate } from '@/utils/formatCurrency';
 
 const STATUS_COLOR = { paid: 'success', partial: 'warning', unpaid: 'failure' };
 const ENTRY_LABEL = { sale: 'Bill', payment: 'Payment', adjustment: 'Adjustment' };
-
-const Stat = ({ label, value, tone = 'text-slate-800 dark:text-white', sub }) => (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 bg-white dark:bg-slate-800">
-        <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
-        <div className={`mt-1 text-2xl font-bold font-mono ${tone}`}>{value}</div>
-        {sub && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
-    </div>
-);
 
 const Detail = ({ label, children }) => (
     <div>
@@ -31,73 +20,6 @@ const Detail = ({ label, children }) => (
         <dd className="text-sm text-slate-800 dark:text-slate-200 break-words">{children || '—'}</dd>
     </div>
 );
-
-const ReceivePaymentModal = ({ show, onClose, customer, outstanding }) => {
-    const form = useForm({ amount: '', mode: 'cash', reference_no: '' });
-
-    const close = () => {
-        form.reset();
-        form.clearErrors();
-        onClose();
-    };
-
-    const submit = (e) => {
-        e.preventDefault();
-        form.post(route('customers.payments.store', customer.id), {
-            preserveScroll: true,
-            onSuccess: close,
-        });
-    };
-
-    return (
-        <Modal show={show} onClose={close} maxWidth="lg">
-            <form onSubmit={submit} className="mx-8 my-5 space-y-2">
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-white mt-4">Receive Payment</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Outstanding: <span className="font-semibold text-red-600">{formatCurrency(outstanding)}</span>. The payment is applied to the oldest unpaid bills first.
-                </p>
-
-                <FormInput
-                    id="amount"
-                    label="Amount (₹)"
-                    type="number"
-                    placeholder="0.00"
-                    value={form.data.amount}
-                    onChange={(e) => form.setData('amount', e.target.value)}
-                    error={form.errors.amount}
-                />
-                <button
-                    type="button"
-                    className="text-xs text-blue-600 hover:underline"
-                    onClick={() => form.setData('amount', Number(outstanding).toFixed(2))}
-                >
-                    Pay full outstanding
-                </button>
-                <FormSelect
-                    id="mode"
-                    label="Mode"
-                    options={[{ id: 'cash', name: 'Cash' }, { id: 'online', name: 'Online / UPI' }]}
-                    value={form.data.mode}
-                    onChange={(e) => form.setData('mode', e.target.value)}
-                    error={form.errors.mode}
-                />
-                <FormInput
-                    id="reference_no"
-                    label="Reference No. (optional)"
-                    placeholder="UPI / transaction ID"
-                    value={form.data.reference_no}
-                    onChange={(e) => form.setData('reference_no', e.target.value)}
-                    error={form.errors.reference_no}
-                />
-
-                <div className="flex justify-end items-center gap-x-2 pt-4 border-t border-slate-200 dark:border-slate-700">
-                    <CancelButton type="button" onClick={close}>Cancel</CancelButton>
-                    <SaveButton type="submit" disabled={form.processing}>Record Payment</SaveButton>
-                </div>
-            </form>
-        </Modal>
-    );
-};
 
 function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholesale = false }) {
     const [tab, setTab] = useState('bills');
@@ -121,7 +43,9 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
     return (
         <DashboardLayout head={`Customer · ${customer.name}`}>
             <CustomerFormModal show={editOpen} onClose={() => setEditOpen(false)} customer={customer} isWholesale={isWholesale} />
-            <ReceivePaymentModal show={payOpen} onClose={() => setPayOpen(false)} customer={customer} outstanding={summary.outstanding} />
+            <PaymentModal show={payOpen} onClose={() => setPayOpen(false)} url={route('customers.payments.store', customer.id)} title="Receive Payment" fullAmount={summary.outstanding}>
+                Outstanding: <span className="font-semibold text-red-600">{formatCurrency(summary.outstanding)}</span>. The payment is applied to the oldest unpaid bills first.
+            </PaymentModal>
             <ConfirmModal
                 open={deleteOpen}
                 title="Delete Customer"
@@ -161,15 +85,15 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
 
                 {/* Summary */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                    <Stat label="Total Billed" value={formatCurrency(summary.total_billed)} sub={`${summary.orders_count} bill(s)`} />
-                    <Stat label={summary.total_paid < 0 ? 'Refunded' : 'Total Paid'} value={formatCurrency(Math.abs(summary.total_paid))} tone="text-green-600" />
-                    <Stat
+                    <StatCard label="Total Billed" value={formatCurrency(summary.total_billed)} sub={`${summary.orders_count} bill(s)`} />
+                    <StatCard label={summary.total_paid < 0 ? 'Refunded' : 'Total Paid'} value={formatCurrency(Math.abs(summary.total_paid))} tone="text-green-600" />
+                    <StatCard
                         label={summary.balance < 0 ? 'Advance' : 'Outstanding'}
                         value={formatCurrency(Math.abs(summary.balance))}
                         tone={summary.balance > 0 ? 'text-red-600' : 'text-green-600'}
                         sub={creditLimit > 0 ? `Credit limit ${formatCurrency(creditLimit)}` : isWholesale ? 'No credit: bills must be paid in full' : 'No credit limit set'}
                     />
-                    <Stat label="Last Purchase" value={formatDate(summary.last_purchase_at)} />
+                    <StatCard label="Last Purchase" value={formatDate(summary.last_purchase_at)} />
                 </div>
 
                 {overLimit && (

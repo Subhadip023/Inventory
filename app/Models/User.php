@@ -131,6 +131,13 @@ class User extends Authenticatable
         return $this->ownsShop($shopId) || $this->checkPermissionTo('orders.return_items');
     }
 
+    /** Suppliers and purchase bills: the owner, or a role with purchases.manage. */
+    public function canManagePurchases(int $shopId): bool
+    {
+        return $this->ownsShop($shopId)
+            || ($this->belongsToShop($shopId) && $this->checkPermissionTo('purchases.manage'));
+    }
+
     /** Pricing formulas: wholesale shops only, for the owner or a super admin. */
     public function canManagePricing(Shop $shop): bool
     {

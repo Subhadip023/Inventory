@@ -4,8 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow, TextIn
 import CardContainer from '@/Components/UI/CardContainer';
 import AddButton from '@/Components/Buttons/AddButton';
 import { FaSearch } from "react-icons/fa";
-import AsyncSelect from 'react-select/async';
-import axios from 'axios';
+import MedicineSelect from '@/Components/Form/MedicineSelect';
 import { useForm } from '@inertiajs/react';
 import Icons from '@/Components/UI/Icons';
 import ConfirmModal from '@/Components/Modal/ConfirmModal';
@@ -53,36 +52,6 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
     const [medicine, setMedicine] = useState(null);
     const [editProductName, setEditProductName] = useState('');
     const inShop = useMemo(() => new Set(products.map(p => p.universal_product_id)), [products]);
-
-    const loadMedicines = (text, callback) => {
-        if (!text || text.trim().length < 2) { callback([]); return; }
-        axios.post(route('products.search'), { search: text })
-            .then(({ data }) => callback((data.data ?? []).map(p => ({
-                value: p.id,
-                label: p.name,
-                manufacturer: p.manufacturer,
-                salt: p.salt_composition,
-                inShop: inShop.has(p.id),
-            }))))
-            .catch(() => callback([]));
-    };
-
-    const formatMedicine = (o, { context }) => (
-        <div className="flex items-start justify-between gap-2 leading-tight">
-            <div>
-                <div>{o.label}</div>
-                <div className="text-xs text-gray-500">
-                    {o.manufacturer || 'Unknown manufacturer'}
-                    {context === 'menu' && o.salt ? ` · ${o.salt}` : ''}
-                </div>
-            </div>
-            {context === 'menu' && (
-                o.inShop
-                    ? <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">In your products</span>
-                    : <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">New</span>
-            )}
-        </div>
-    );
 
     const submitBatch = (e) => {
         e.preventDefault();
@@ -191,23 +160,13 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                 <div className='px-3 py-2 rounded-lg border border-gray-300 bg-gray-50 dark:bg-gray-700 dark:border-gray-600 text-sm'>{editProductName}</div>
                             ) : (
                                 <>
-                                    <AsyncSelect
-                                        inputId='medicine'
-                                        loadOptions={loadMedicines}
+                                    <MedicineSelect
+                                        id='medicine'
                                         value={medicine}
                                         onChange={(o) => { setMedicine(o); batchForm.setData('universal_product_id', o?.value ?? ''); }}
-                                        formatOptionLabel={formatMedicine}
-                                        isClearable
-                                        placeholder='Search medicine by name or salt...'
-                                        noOptionsMessage={({ inputValue }) => inputValue.trim().length < 2 ? 'Type at least 2 letters' : 'Not in the catalogue'}
-                                        loadingMessage={() => 'Searching...'}
-                                        classNamePrefix='react-select'
-                                        menuPlacement='auto'
-                                        styles={{
-                                            control: (base) => ({ ...base, minHeight: '42px', borderRadius: '0.5rem', fontSize: '0.875rem' }),
-                                            menu: (base) => ({ ...base, fontSize: '0.875rem', zIndex: 20 }),
-                                        }}
+                                        inShop={inShop}
                                     />
+                                    {!isEdit && <p className='text-xs text-slate-500 dark:text-slate-400 mt-1'>A batch number you already have gets this quantity added to what is left.</p>}
                                     {medicine && !medicine.inShop && (
                                         <p className='text-xs text-green-700 dark:text-green-400 mt-1'>New to your shop: it will be added to your products with this batch.</p>
                                     )}

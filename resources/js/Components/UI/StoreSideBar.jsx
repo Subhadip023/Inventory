@@ -9,6 +9,8 @@ import {
     HiOutlinePlusSm,
     HiDocumentText,
     HiShoppingBag,
+    HiOfficeBuilding,
+    HiTruck,
     HiIdentification,
     HiUserCircle,
     HiUserGroup,
@@ -24,7 +26,7 @@ const customSidebarTheme = {
 };
 
 const StoreSideBar = ({ classNames = '', signOut }) => {
-    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing } = usePage().props;
+    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing, can_manage_purchases: canManagePurchases } = usePage().props;
 
     return (
         <section className={`h-full ${classNames}`}>
@@ -59,6 +61,18 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                         <SidebarItem as={Link} href={route('orders.index')} active={route().current('orders.*')} icon={HiDocumentText}>
                             Orders
                         </SidebarItem>
+
+                        {canManagePurchases && (
+                            <SidebarItem as={Link} href={route('purchases.index')} active={route().current('purchases.*')} icon={HiTruck}>
+                                Purchases
+                            </SidebarItem>
+                        )}
+
+                        {canManagePurchases && (
+                            <SidebarItem as={Link} href={route('suppliers.index')} active={route().current('suppliers.*')} icon={HiOfficeBuilding}>
+                                Suppliers
+                            </SidebarItem>
+                        )}
 
                         <SidebarItem
                             as={Link}
