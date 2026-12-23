@@ -6,7 +6,6 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Foundation\Application;
-use App\Models\UserSetting;
 use App\Models\MedicineCategory;
 use App\Models\UniversalProduct;
 use App\Models\Order;
@@ -20,9 +19,6 @@ class HomeController extends Controller
 
         if (auth()->check()) {
             $stores = auth()->user()->shops()->get();
-            $setting=UserSetting::where('user_id', auth()->user()->id)->select('theme')->first();
-            
-            session()->put('theme_mode', $setting->theme ?? 'light');   
             log_user_activity('welcome', 'User visited home page');
      
         }

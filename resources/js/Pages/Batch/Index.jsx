@@ -248,7 +248,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                 onChange={(e) => batchForm.setData('selling_price', e.target.value)}
                                 error={batchForm.errors.selling_price}
                             />
-                            {typedBelowCost && <p className="text-xs text-red-600">This rate is below the purchase price: you lose money on every unit.</p>}
+                            {typedBelowCost && <p className="text-xs text-red-600 dark:text-red-400">This rate is below the purchase price: you lose money on every unit.</p>}
                         </div>
                     </div>
 
@@ -310,7 +310,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                         {b.product?.universal_product?.name || `Product #${b.product_id}`}
                                     </TableCell>
                                     <TableCell className="py-3 text-xs">
-                                        <div className="text-purple-600 font-medium">
+                                        <div className="text-purple-600 dark:text-purple-400 font-medium">
                                             {b.product?.universal_product?.medicine_category?.name || 'N/A'}
                                         </div>
                                         <div className="text-slate-400 font-mono text-[11px]">
@@ -322,7 +322,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                         {b.quantity > 0 && <div className="mt-1"><ExpiryBadge daysLeft={daysUntil(b.expiry_date)} /></div>}
                                     </TableCell>
                                     <TableCell className="py-3 font-bold font-mono">
-                                        <span className={b.quantity > 10 ? 'text-green-600' : b.quantity > 0 ? 'text-amber-600' : 'text-red-600'}>
+                                        <span className={b.quantity > 10 ? 'text-green-600 dark:text-green-400' : b.quantity > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}>
                                             {b.quantity}
                                         </span>
                                     </TableCell>
@@ -338,12 +338,12 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                         ) : b.wholesale?.rate ? (
                                             <span title={`${estimateNote(b.wholesale.source, shop)} Set a rate to override.`}>
                                                 ₹{Number(b.wholesale.rate).toFixed(2)}{' '}
-                                                <span className="text-xs text-amber-600">est.</span>
+                                                <span className="text-xs text-amber-600 dark:text-amber-400">est.</span>
                                             </span>
                                         ) : (
                                             <span className="text-xs text-slate-400">{wholesale ? 'no rate' : '= MRP'}</span>
                                         )}
-                                        {b.wholesale?.below_cost && <div className="text-xs font-sans text-red-600">Below cost</div>}
+                                        {b.wholesale?.below_cost && <div className="text-xs font-sans text-red-600 dark:text-red-400">Below cost</div>}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap py-3 space-x-2">
                                         <button onClick={() => openEdit(b)} title="Edit Batch">

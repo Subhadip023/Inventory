@@ -104,20 +104,20 @@ export default function ImportModal({ show, onClose, limits }) {
                             onChange={pickFile}
                             className="block w-full text-sm border border-slate-300 dark:border-slate-600 rounded-lg cursor-pointer bg-slate-50 dark:bg-slate-700 file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-indigo-600 file:text-white"
                         />
-                        <p className="text-xs text-slate-500 mt-1">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             Columns: name, salt_composition, manufacturer, category, hsn_code, gst_rate, drug_schedule, description.
                             Leave GST blank to fill it from the HSN rule. From Excel: File → Save As → CSV UTF-8.
                         </p>
                         {limits && (
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                                 Up to <strong>{limits.effective_mb} MB</strong> and {Number(limits.max_rows).toLocaleString('en-IN')} rows per file.
                                 {serverIsLimit && (
-                                    <span className="text-amber-600"> The server's PHP upload limit ({limits.server_mb} MB) is lower than the app's ({limits.app_mb} MB): raise upload_max_filesize and post_max_size to allow bigger files.</span>
+                                    <span className="text-amber-600 dark:text-amber-400"> The server's PHP upload limit ({limits.server_mb} MB) is lower than the app's ({limits.app_mb} MB): raise upload_max_filesize and post_max_size to allow bigger files.</span>
                                 )}
                             </p>
                         )}
                     </div>
-                    <a href={route('universal-products.import.template')} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline whitespace-nowrap">
+                    <a href={route('universal-products.import.template')} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap">
                         <HiDownload /> Download template
                     </a>
                     <SaveButton type="button" onClick={runPreview} disabled={!file || busy || tooBig}>{busy && !result ? 'Checking… (large files take a while)' : 'Check file'}</SaveButton>
@@ -136,7 +136,7 @@ export default function ImportModal({ show, onClose, limits }) {
                             onChange={(e) => setOption('default_hsn', e.target.value)}
                             className="w-full text-sm rounded-lg border-slate-300 dark:border-slate-600 dark:bg-slate-700"
                         />
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                             Used for rows with no HSN, so GST is filled from its rule. 30049099 (medicines in measured doses) suits most
                             medicine lists; confirm with your CA. Leave blank to keep rows without HSN as errors.
                         </p>
@@ -145,19 +145,19 @@ export default function ImportModal({ show, onClose, limits }) {
                         <Checkbox checked={options.create_categories} onChange={(e) => setOption('create_categories', e.target.checked)} />
                         <span>
                             <strong>Add missing categories</strong>
-                            <span className="block text-[11px] text-slate-500">Dosage forms like "Infusion" or "Spray" are created instead of being errors.</span>
+                            <span className="block text-[11px] text-slate-500 dark:text-slate-400">Dosage forms like "Infusion" or "Spray" are created instead of being errors.</span>
                         </span>
                     </label>
                     <label className="flex items-start gap-2 text-sm">
                         <Checkbox checked={options.skip_discontinued} onChange={(e) => setOption('skip_discontinued', e.target.checked)} />
                         <span>
                             <strong>Skip discontinued</strong>
-                            <span className="block text-[11px] text-slate-500">Rows whose status is Discontinued / Inactive are not imported.</span>
+                            <span className="block text-[11px] text-slate-500 dark:text-slate-400">Rows whose status is Discontinued / Inactive are not imported.</span>
                         </span>
                     </label>
                 </div>
 
-                {error && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/30 rounded-lg p-3">{error}</div>}
+                {error && <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 rounded-lg p-3">{error}</div>}
 
                 {result && (
                     <>
@@ -181,7 +181,7 @@ export default function ImportModal({ show, onClose, limits }) {
                             </p>
                         )}
                         {result.truncated && (
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
                                 Showing a sample: all rows with errors first (up to 500), then examples of new and duplicate rows. The counts above cover every row.
                             </p>
                         )}
@@ -201,20 +201,20 @@ export default function ImportModal({ show, onClose, limits }) {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {rows.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-slate-500">No rows here.</td></tr>}
+                                    {rows.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-slate-500 dark:text-slate-400">No rows here.</td></tr>}
                                     {rows.map((r) => (
                                         <tr key={r.line} className="border-t border-slate-100 dark:border-slate-700 align-top">
-                                            <td className="p-2 font-mono text-slate-500">{r.line}</td>
+                                            <td className="p-2 font-mono text-slate-500 dark:text-slate-400">{r.line}</td>
                                             <td className="p-2"><span className={`px-2 py-0.5 rounded font-semibold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span></td>
-                                            <td className="p-2 font-semibold">{r.data.name}<span className="block font-normal text-slate-500">{r.data.salt_composition}</span></td>
+                                            <td className="p-2 font-semibold">{r.data.name}<span className="block font-normal text-slate-500 dark:text-slate-400">{r.data.salt_composition}</span></td>
                                             <td className="p-2">{r.data.manufacturer}</td>
                                             <td className="p-2">{r.data.category}</td>
                                             <td className="p-2 font-mono">{r.data.hsn_code}</td>
                                             <td className="p-2 text-right font-mono">{r.data.gst_rate === null ? '–' : `${r.data.gst_rate}%`}</td>
                                             <td className="p-2">{r.data.drug_schedule}</td>
                                             <td className="p-2">
-                                                {r.errors.map((m, i) => <div key={`e${i}`} className="text-red-600">{m}</div>)}
-                                                {r.warnings.map((m, i) => <div key={`w${i}`} className="text-amber-600">{m}</div>)}
+                                                {r.errors.map((m, i) => <div key={`e${i}`} className="text-red-600 dark:text-red-400">{m}</div>)}
+                                                {r.warnings.map((m, i) => <div key={`w${i}`} className="text-amber-600 dark:text-amber-400">{m}</div>)}
                                             </td>
                                         </tr>
                                     ))}
@@ -227,7 +227,7 @@ export default function ImportModal({ show, onClose, limits }) {
                             Mark imported products as verified
                         </label>
                         {s.error > 0 && (
-                            <p className="text-xs text-amber-700">Rows with errors will be skipped. Fix them in the file and import again: rows already imported will show as duplicates.</p>
+                            <p className="text-xs text-amber-700 dark:text-amber-400">Rows with errors will be skipped. Fix them in the file and import again: rows already imported will show as duplicates.</p>
                         )}
                     </>
                 )}

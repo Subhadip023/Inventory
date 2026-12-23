@@ -79,7 +79,7 @@ const Create = ({ suppliers, supplierId = null, today, gstSlabs, isWholesale = f
                                 {!gstRegistered && ' Your shop has no GSTIN, so the GST you pay is counted in the cost.'}
                             </p>
                         </div>
-                        <Link href={route('purchases.index')} className="text-sm text-blue-600 hover:underline">Back to purchases</Link>
+                        <Link href={route('purchases.index')} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Back to purchases</Link>
                     </div>
 
                     <div className="mb-6 grid grid-cols-1 gap-x-4 md:grid-cols-3">
@@ -96,7 +96,7 @@ const Create = ({ suppliers, supplierId = null, today, gstSlabs, isWholesale = f
                                 styles={{ menuPortal: (base) => ({ ...base, zIndex: 50 }) }}
                             />
                             {errors.supplier_id && <div className="text-red-500">{errors.supplier_id}</div>}
-                            <button type="button" className="mt-1 text-xs text-blue-600 hover:underline" onClick={() => setAddingSupplier(true)}>Add a new supplier</button>
+                            <button type="button" className="mt-1 text-xs text-blue-600 dark:text-blue-400 hover:underline" onClick={() => setAddingSupplier(true)}>Add a new supplier</button>
                         </div>
                         {input('bill_no', 'Bill no.', { placeholder: 'As printed on the bill' })}
                         {input('bill_date', 'Bill date', { type: 'date' })}
@@ -144,9 +144,9 @@ const Create = ({ suppliers, supplierId = null, today, gstSlabs, isWholesale = f
                                     The printed total is {formatCurrency(Math.abs(difference))} {difference > 0 ? 'more' : 'less'}. Check each line against the bill.
                                 </p>
                             )}
-                            {errors.bill && <p className="mt-2 text-sm font-semibold text-red-600">{errors.bill}</p>}
-                            {errors.items && <p className="mt-2 text-sm text-red-600">{errors.items}</p>}
-                            {Object.keys(errors).length > 0 && !errors.bill && <p className="mt-2 text-sm text-red-600">Not saved. Fix the fields marked in red.</p>}
+                            {errors.bill && <p className="mt-2 text-sm font-semibold text-red-600 dark:text-red-400">{errors.bill}</p>}
+                            {errors.items && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{errors.items}</p>}
+                            {Object.keys(errors).length > 0 && !errors.bill && <p className="mt-2 text-sm text-red-600 dark:text-red-400">Not saved. Fix the fields marked in red.</p>}
                             <Button type="submit" color="green" size="lg" className="mt-4 w-full" disabled={form.processing || !totalTyped || mismatch}>
                                 {form.processing ? 'Saving…' : totalTyped ? 'Save bill and add stock' : 'Enter the printed total to save'}
                             </Button>

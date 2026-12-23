@@ -21,7 +21,6 @@ class UserSettingController extends Controller
     public function store(StoreUserSettingRequest $request)
     {
         $userSettingData = $request->validated();
-        session(['theme_mode' => $userSettingData['theme']]);
 
         // First array = lookup keys, second = values. Passing a single array
         // made every theme change insert a new row instead of updating.

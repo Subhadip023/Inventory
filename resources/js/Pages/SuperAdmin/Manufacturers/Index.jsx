@@ -165,7 +165,7 @@ export default function Index({ manufacturers, filters = {} }) {
                         required
                     />
                     {form.data.id && (
-                        <p className='text-sm text-gray-500 mt-1'>Every product of this manufacturer shows the new name.</p>
+                        <p className='text-sm text-gray-500 dark:text-gray-400 mt-1'>Every product of this manufacturer shows the new name.</p>
                     )}
                     <div className='flex justify-end items-center gap-x-2 my-5'>
                         <CancelButton type='button' onClick={closeForm}>Cancel</CancelButton>
@@ -243,7 +243,7 @@ export default function Index({ manufacturers, filters = {} }) {
                         <TableBody className='divide-y'>
                             {manufacturers.data.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={4} className='text-center py-6 text-gray-500'>No manufacturers found.</TableCell>
+                                    <TableCell colSpan={4} className='text-center py-6 text-gray-500 dark:text-gray-400'>No manufacturers found.</TableCell>
                                 </TableRow>
                             )}
                             {manufacturers.data.map((m) => (
@@ -251,7 +251,7 @@ export default function Index({ manufacturers, filters = {} }) {
                                     <TableCell className={`font-semibold ${m.is_active ? 'text-gray-900 dark:text-white' : 'text-gray-400'}`}>{m.name}</TableCell>
                                     <TableCell>
                                         {m.universal_products_count > 0 ? (
-                                            <Link href={route('universal-products.index', { manufacturer_id: m.id })} className='text-blue-600 hover:underline'>
+                                            <Link href={route('universal-products.index', { manufacturer_id: m.id })} className='text-blue-600 dark:text-blue-400 hover:underline'>
                                                 {m.universal_products_count}
                                             </Link>
                                         ) : <span className='text-gray-400'>0</span>}
@@ -264,22 +264,22 @@ export default function Index({ manufacturers, filters = {} }) {
                                     <TableCell>
                                         <div className='flex items-center justify-end gap-3 text-lg'>
                                             <Tooltip content={m.is_active ? 'Disable (stopped selling)' : 'Enable'}>
-                                                <button type='button' onClick={() => setToggling(m)} className={m.is_active ? 'text-gray-500 hover:text-gray-800' : 'text-green-600 hover:text-green-800'}>
+                                                <button type='button' onClick={() => setToggling(m)} className={m.is_active ? 'text-gray-500 dark:text-gray-400 hover:text-gray-800' : 'text-green-600 dark:text-green-400 hover:text-green-800'}>
                                                     {m.is_active ? <HiBan /> : <HiCheckCircle />}
                                                 </button>
                                             </Tooltip>
                                             <Tooltip content='Rename'>
-                                                <button type='button' onClick={() => openRename(m)} className='text-blue-600 hover:text-blue-800'><HiPencilAlt /></button>
+                                                <button type='button' onClick={() => openRename(m)} className='text-blue-600 dark:text-blue-400 hover:text-blue-800'><HiPencilAlt /></button>
                                             </Tooltip>
                                             <Tooltip content='Merge into another'>
-                                                <button type='button' onClick={() => openMerge(m)} className='text-amber-600 hover:text-amber-800'><HiSwitchHorizontal /></button>
+                                                <button type='button' onClick={() => openMerge(m)} className='text-amber-600 dark:text-amber-400 hover:text-amber-800'><HiSwitchHorizontal /></button>
                                             </Tooltip>
                                             <Tooltip content={m.universal_products_count > 0 ? 'Has products: merge instead' : 'Delete'}>
                                                 <button
                                                     type='button'
                                                     onClick={() => setDeleting(m)}
                                                     disabled={m.universal_products_count > 0}
-                                                    className='text-red-600 hover:text-red-800 disabled:text-gray-300 disabled:cursor-not-allowed'
+                                                    className='text-red-600 dark:text-red-400 hover:text-red-800 disabled:text-gray-300 disabled:cursor-not-allowed'
                                                 >
                                                     <HiTrash />
                                                 </button>

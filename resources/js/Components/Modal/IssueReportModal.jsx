@@ -241,7 +241,7 @@ export default function IssueReportModal({ show, onClose }) {
                 <div>
                     <div className="flex items-center justify-between mb-1">
                         <InputLabel htmlFor="issue-image" value="Screenshot / Image Attachment (Optional)" />
-                        <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                             Paste clipboard image (Ctrl+V) or Drag & Drop supported
                         </span>
                     </div>
@@ -286,7 +286,7 @@ export default function IssueReportModal({ show, onClose }) {
                                     id="issue-image"
                                     type="file"
                                     accept="image/*"
-                                    className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-mainColor/10 file:text-mainColor hover:file:bg-mainColor/20 cursor-pointer"
+                                    className="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-mainColor/10 file:text-mainColor hover:file:bg-mainColor/20 cursor-pointer"
                                     onChange={(e) => setImage(e.target.files?.[0] || null)}
                                 />
                             </div>

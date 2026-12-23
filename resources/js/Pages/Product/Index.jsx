@@ -52,10 +52,10 @@ const Index = ({ products }) => {
                   <div className="text-sm text-gray-900 dark:text-white">{formatCurrency(product.price)}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4 flex items-center justify-center gap-x-2 ">
-                  <div className="text-sm text-gray-900 duration-200">
+                  <div className="text-sm text-gray-900 dark:text-white duration-200">
                     <Link href={route('products.edit', product.id)} ><Icons name="edit" /></Link>
                   </div>
-                  <div className="text-sm text-gray-900 mt-1">
+                  <div className="text-sm text-gray-900 dark:text-white mt-1">
                     <button onClick={() => deleteProduct(product.id)} ><Icons name="delete" /></button>
                   </div>
                 </TableCell>

@@ -96,7 +96,7 @@ const OrderFilterBar = ({ filters, presets, staff, isDefaultView = false, onChan
                     );
                 })}
                 {!isDefaultView && (
-                    <button type="button" className="ml-auto text-sm text-blue-600 hover:underline" onClick={() => { setSearch(''); latest.current = {}; onReset(); }}>
+                    <button type="button" className="ml-auto text-sm text-blue-600 dark:text-blue-400 hover:underline" onClick={() => { setSearch(''); latest.current = {}; onReset(); }}>
                         Reset to today
                     </button>
                 )}

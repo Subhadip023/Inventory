@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { ToastContainer, toast } from 'react-toastify';
+import { isDark } from '@/utils/theme';
 import { HiOutlineCloudUpload, HiOutlineArrowLeft } from 'react-icons/hi';
 
 const Create = ({ allCountry, allState, allCity, defult_selected_country_id, defult_selected_state_id }) => {
@@ -32,7 +33,7 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
         street_name: '',
     });
 
-    const { flash } = usePage().props;
+    const { flash, theme_mode } = usePage().props;
     const [citys, setCitys] = useState(allCity || []);
     const [previewUrl, setPreviewUrl] = useState(null);
 
@@ -67,20 +68,20 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
-            <ToastContainer />
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-900 py-10 px-4 sm:px-6 lg:px-8">
+            <ToastContainer theme={isDark(theme_mode) ? 'dark' : 'light'} />
             <Head title="Create Shop" />
 
             <div className="max-w-4xl mx-auto">
                 {/* Header */}
                 <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Create New Shop</h1>
-                        <p className="text-sm text-gray-500 mt-1">Set up your store details, tax info, and business address.</p>
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Create New Shop</h1>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Set up your store details, tax info, and business address.</p>
                     </div>
                     <Link
                         href={route('home')}
-                        className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-mainColor transition-colors self-start sm:self-auto"
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-mainColor transition-colors self-start sm:self-auto"
                     >
                         <HiOutlineArrowLeft className="w-4 h-4" />
                         Cancel & Return
@@ -88,22 +89,22 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
                 </div>
 
                 {/* Main Form Card */}
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-6 sm:p-8">
+                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200/80 dark:border-gray-700 p-6 sm:p-8">
                     <form onSubmit={submit} className="space-y-8">
                         
                         {/* 1. General Info & Logo */}
                         <div>
-                            <h2 className="text-sm font-bold uppercase tracking-wider text-gray-700 mb-4 pb-2 border-b border-gray-100">
+                            <h2 className="text-sm font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 mb-4 pb-2 border-b border-gray-100 dark:border-gray-700">
                                 1. Shop Information
                             </h2>
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                 {/* Logo Upload Dropzone */}
                                 <div className="md:col-span-1 flex flex-col items-center">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2 w-full text-left">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2 w-full text-left">
                                         Shop Logo
                                     </label>
                                     <div
-                                        className="w-full h-44 border-2 border-dashed border-gray-300 hover:border-mainColor rounded-xl flex flex-col items-center justify-center p-4 bg-gray-50/50 hover:bg-gray-50 transition cursor-pointer relative overflow-hidden group"
+                                        className="w-full h-44 border-2 border-dashed border-gray-300 dark:border-gray-600 hover:border-mainColor rounded-xl flex flex-col items-center justify-center p-4 bg-gray-50/50 dark:bg-gray-700/50 hover:bg-gray-50 dark:hover:bg-gray-700 transition cursor-pointer relative overflow-hidden group"
                                         onClick={() => document.getElementById('logo-upload').click()}
                                     >
                                         {previewUrl ? (
@@ -122,7 +123,7 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
                                                 <div className="w-10 h-10 rounded-full bg-mainColor/10 text-mainColor flex items-center justify-center mb-2">
                                                     <HiOutlineCloudUpload className="w-6 h-6" />
                                                 </div>
-                                                <span className="text-xs font-semibold text-gray-700 group-hover:text-mainColor">Upload Logo</span>
+                                                <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 group-hover:text-mainColor">Upload Logo</span>
                                                 <span className="text-[11px] text-gray-400 mt-0.5">PNG, JPG up to 2MB</span>
                                             </>
                                         )}
@@ -190,7 +191,7 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
 
                         {/* 2. Business & Tax Details */}
                         <div>
-                            <h2 className="text-sm font-bold uppercase tracking-wider text-gray-700 mb-4 pb-2 border-b border-gray-100">
+                            <h2 className="text-sm font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 mb-4 pb-2 border-b border-gray-100 dark:border-gray-700">
                                 2. Business & Tax Details
                             </h2>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -236,7 +237,7 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
 
                         {/* 3. Address Details */}
                         <div>
-                            <h2 className="text-sm font-bold uppercase tracking-wider text-gray-700 mb-4 pb-2 border-b border-gray-100">
+                            <h2 className="text-sm font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 mb-4 pb-2 border-b border-gray-100 dark:border-gray-700">
                                 3. Store Location
                             </h2>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
@@ -313,10 +314,10 @@ const Create = ({ allCountry, allState, allCity, defult_selected_country_id, def
                         </div>
 
                         {/* Actions */}
-                        <div className="flex items-center justify-end gap-3 pt-6 border-t border-gray-100">
+                        <div className="flex items-center justify-end gap-3 pt-6 border-t border-gray-100 dark:border-gray-700">
                             <Link
                                 href={route('home')}
-                                className="px-5 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
+                                className="px-5 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition"
                             >
                                 Cancel
                             </Link>

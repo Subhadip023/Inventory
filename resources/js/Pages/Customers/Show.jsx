@@ -44,7 +44,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
         <DashboardLayout head={`Customer · ${customer.name}`}>
             <CustomerFormModal show={editOpen} onClose={() => setEditOpen(false)} customer={customer} isWholesale={isWholesale} />
             <PaymentModal show={payOpen} onClose={() => setPayOpen(false)} url={route('customers.payments.store', customer.id)} title="Receive Payment" fullAmount={summary.outstanding}>
-                Outstanding: <span className="font-semibold text-red-600">{formatCurrency(summary.outstanding)}</span>. The payment is applied to the oldest unpaid bills first.
+                Outstanding: <span className="font-semibold text-red-600 dark:text-red-400">{formatCurrency(summary.outstanding)}</span>. The payment is applied to the oldest unpaid bills first.
             </PaymentModal>
             <ConfirmModal
                 open={deleteOpen}
@@ -86,11 +86,11 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                 {/* Summary */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                     <StatCard label="Total Billed" value={formatCurrency(summary.total_billed)} sub={`${summary.orders_count} bill(s)`} />
-                    <StatCard label={summary.total_paid < 0 ? 'Refunded' : 'Total Paid'} value={formatCurrency(Math.abs(summary.total_paid))} tone="text-green-600" />
+                    <StatCard label={summary.total_paid < 0 ? 'Refunded' : 'Total Paid'} value={formatCurrency(Math.abs(summary.total_paid))} tone="text-green-600 dark:text-green-400" />
                     <StatCard
                         label={summary.balance < 0 ? 'Advance' : 'Outstanding'}
                         value={formatCurrency(Math.abs(summary.balance))}
-                        tone={summary.balance > 0 ? 'text-red-600' : 'text-green-600'}
+                        tone={summary.balance > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}
                         sub={creditLimit > 0 ? `Credit limit ${formatCurrency(creditLimit)}` : isWholesale ? 'No credit: bills must be paid in full' : 'No credit limit set'}
                     />
                     <StatCard label="Last Purchase" value={formatDate(summary.last_purchase_at)} />
@@ -146,10 +146,10 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                                                 <TableCell className="py-3 text-right font-mono">{o.order_items_count}</TableCell>
                                                 <TableCell className="py-3 text-right font-mono">
                                                     {formatCurrency(o.net_amount)}
-                                                    {Number(o.returned_amount) > 0 && <div className="text-xs text-amber-600">Returned {formatCurrency(o.returned_amount)}</div>}
+                                                    {Number(o.returned_amount) > 0 && <div className="text-xs text-amber-600 dark:text-amber-400">Returned {formatCurrency(o.returned_amount)}</div>}
                                                 </TableCell>
-                                                <TableCell className="py-3 text-right font-mono text-green-600">{formatCurrency(o.paid_amount)}</TableCell>
-                                                <TableCell className={`py-3 text-right font-mono ${due > 0 ? 'text-red-600 font-semibold' : 'text-slate-400'}`}>
+                                                <TableCell className="py-3 text-right font-mono text-green-600 dark:text-green-400">{formatCurrency(o.paid_amount)}</TableCell>
+                                                <TableCell className={`py-3 text-right font-mono ${due > 0 ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-slate-400'}`}>
                                                     {formatCurrency(due)}
                                                 </TableCell>
                                                 <TableCell className="py-3">
@@ -201,8 +201,8 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                                                     )}
                                                 </TableCell>
                                                 <TableCell className="py-3 text-right font-mono">{amt > 0 ? formatCurrency(amt) : ''}</TableCell>
-                                                <TableCell className="py-3 text-right font-mono text-green-600">{amt < 0 ? formatCurrency(-amt) : ''}</TableCell>
-                                                <TableCell className={`py-3 text-right font-mono font-semibold ${e.balance > 0 ? 'text-red-600' : 'text-slate-700 dark:text-slate-200'}`}>
+                                                <TableCell className="py-3 text-right font-mono text-green-600 dark:text-green-400">{amt < 0 ? formatCurrency(-amt) : ''}</TableCell>
+                                                <TableCell className={`py-3 text-right font-mono font-semibold ${e.balance > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-slate-200'}`}>
                                                     {formatCurrency(Math.abs(e.balance))}
                                                     {e.balance < 0 && <span className="text-xs font-normal"> adv</span>}
                                                 </TableCell>

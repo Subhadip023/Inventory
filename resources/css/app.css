@@ -3,6 +3,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Scrollbars, date pickers and other parts the browser draws. Never on paper. */
+@media screen {
+    .dark {
+        color-scheme: dark;
+    }
+    .dark body {
+        @apply bg-slate-900;
+    }
+}
+
 /* react-select has no dark mode of its own. */
 .dark .react-select__control,
 .dark .react-select__menu {
@@ -23,4 +33,21 @@
 }
 .dark .react-select__option--is-selected {
     @apply bg-blue-600;
+}
+
+/* Nor has the editor in Report Issue. */
+.dark .ql-editor.ql-blank::before {
+    @apply text-gray-400;
+}
+.dark .ql-snow .ql-stroke {
+    stroke: #cbd5e1;
+}
+.dark .ql-snow .ql-fill {
+    fill: #cbd5e1;
+}
+.dark .ql-snow .ql-picker {
+    @apply text-slate-300;
+}
+.dark .ql-snow .ql-picker-options {
+    @apply bg-gray-700;
 }

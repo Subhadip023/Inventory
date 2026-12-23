@@ -11,7 +11,7 @@ export const NeededBy = ({ date, today, open = true }) => {
     if (!date) return <span className="text-slate-400">No date</span>;
     const late = open && date <= today;
     return (
-        <span className={late ? 'font-semibold text-red-600' : ''}>
+        <span className={late ? 'font-semibold text-red-600 dark:text-red-400' : ''}>
             {formatDate(date)}{late && (date < today ? ' · late' : ' · today')}
         </span>
     );

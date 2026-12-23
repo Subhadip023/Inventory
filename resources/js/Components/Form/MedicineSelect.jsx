@@ -26,7 +26,7 @@ const MedicineSelect = ({ id, value, onChange, inShop = null, error, ...props })
         <div className="flex items-start justify-between gap-2 leading-tight">
             <div>
                 <div>{o.label}</div>
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-gray-500 dark:text-gray-400">
                     {o.manufacturer || 'Unknown manufacturer'}
                     {context === 'menu' && o.salt ? ` · ${o.salt}` : ''}
                 </div>

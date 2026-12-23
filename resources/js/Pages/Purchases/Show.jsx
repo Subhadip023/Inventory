@@ -62,7 +62,7 @@ const Show = ({ purchase, paid }) => {
                             Number(purchase.round_off) !== 0 && `Round off ${formatCurrency(purchase.round_off)}`,
                         ].filter(Boolean).join(' · ')}
                     />
-                    <StatCard label="You owe" value={formatCurrency(due)} tone={due > 0 ? 'text-red-600' : 'text-green-600'} />
+                    <StatCard label="You owe" value={formatCurrency(due)} tone={due > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'} />
                 </div>
 
                 <div className="overflow-x-auto">
@@ -87,7 +87,7 @@ const Show = ({ purchase, paid }) => {
                                         <div className="text-xs">{i.product?.universal_product?.manufacturer}</div>
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap py-3 font-mono text-xs">{i.batch_no} · {formatDate(i.expiry_date)}</TableCell>
-                                    <TableCell className="py-3 text-right font-mono">{i.quantity}{i.free_quantity > 0 && <div className="text-xs text-green-600">+ {i.free_quantity} free</div>}</TableCell>
+                                    <TableCell className="py-3 text-right font-mono">{i.quantity}{i.free_quantity > 0 && <div className="text-xs text-green-600 dark:text-green-400">+ {i.free_quantity} free</div>}</TableCell>
                                     <TableCell className="py-3 text-right font-mono">{formatCurrency(i.rate)}{Number(i.discount) > 0 && <div className="text-xs">less {Number(i.discount)}%</div>}</TableCell>
                                     <TableCell className="py-3 text-right font-mono">{Number(i.gst_rate)}%</TableCell>
                                     <TableCell className="py-3 text-right font-mono">{formatCurrency(i.mrp)}</TableCell>

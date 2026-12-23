@@ -31,21 +31,21 @@ const Edit = ({product}) => {
             <div>
               <Label htmlFor="sku">SKU</Label>
               <TextInput id="sku" type="text" placeholder="Unique product code" required value={data.sku} onChange={(e) => setData('sku', e.target.value)} />
-              <div className="text-red-600">{errors.sku}</div>
+              <div className="text-red-600 dark:text-red-400">{errors.sku}</div>
             </div>
 
             {/* Price */}
             <div>
               <Label htmlFor="price">Price</Label>
               <TextInput id="price" type="number" step="0.01" min="0" placeholder="0.00" required  value={data.price} onChange={(e) => setData('price', e.target.value)}/>
-                <div className='text-red-600'>{errors.price}</div>
+                <div className='text-red-600 dark:text-red-400'>{errors.price}</div>
             </div>
 
             {/* Stock is managed through batches */}
             <div>
               <Label htmlFor="quantity">Quantity in stock</Label>
               <TextInput id="quantity" type="number" value={product.quantity ?? 0} disabled />
-              <p className="text-sm text-gray-500 mt-1">Stock is managed from the Batches page.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Stock is managed from the Batches page.</p>
             </div>
 
             {/* Submit Button */}

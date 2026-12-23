@@ -148,12 +148,12 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                             {isWholesale && <> · batches without a wholesale rate are billed at {usesFormula ? "the shop's pricing formula" : pricesFromCost ? "the shop's markup on cost" : `MRP less GST and ${wholesaleMargin}%`}</>}
                         </div>
                         {!gstRegistered && (
-                            <div className="mt-1 text-sm text-amber-600">
+                            <div className="mt-1 text-sm text-amber-600 dark:text-amber-400">
                                 This shop has no GSTIN, so no GST is charged. GST paid on purchases cannot be claimed back: check that your rates cover it.
                             </div>
                         )}
                     </div>
-                    <Link href={route('orders.index')} className="text-sm text-blue-600 hover:underline">Back to orders</Link>
+                    <Link href={route('orders.index')} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Back to orders</Link>
                 </div>
 
                 {copy && (
@@ -164,7 +164,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                         {copy.request?.note && <div>Note: {copy.request.note}</div>}
                         {copy.promised?.length > 0 && <div>Price promised: {copy.promised.map((p) => `${p.name} ${formatCurrency(p.promised_price)}`).join(', ')}. The bill uses your shop's prices.</div>}
                         {copy.missing.length > 0 && <div className="font-semibold">{copy.order_id ? 'Not copied (no sellable stock)' : 'Not enough stock, left out'}: {copy.missing.join(', ')}</div>}
-                        {copy.request && customerId !== copy.customer_id && <div className="font-semibold text-red-600">You changed the customer, so this bill won't count for the phone order.</div>}
+                        {copy.request && customerId !== copy.customer_id && <div className="font-semibold text-red-600 dark:text-red-400">You changed the customer, so this bill won't count for the phone order.</div>}
                     </div>
                 )}
 
@@ -185,14 +185,14 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                             {customer.dl_number ? (
                                 <span className="font-mono font-semibold">{customer.dl_number}</span>
                             ) : (
-                                <Link href={route('customers.show', customer.id)} className="font-semibold text-red-600 underline">missing, add it</Link>
+                                <Link href={route('customers.show', customer.id)} className="font-semibold text-red-600 dark:text-red-400 underline">missing, add it</Link>
                             )}
                         </div>
                     )}
                     {customer && (
                         <div className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                             Current balance:{' '}
-                            <span className={customer.balance > 0 ? 'font-semibold text-red-600' : 'font-semibold text-green-600'}>
+                            <span className={customer.balance > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'font-semibold text-green-600 dark:text-green-400'}>
                                 {formatCurrency(Math.abs(customer.balance))} {customer.balance > 0 ? 'due' : customer.balance < 0 ? 'advance' : ''}
                             </span>
                             {customer.credit_ceiling === null
@@ -203,7 +203,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                         </div>
                     )}
                     {products.length === 0 && (
-                        <div className="mt-3 text-sm text-amber-700">
+                        <div className="mt-3 text-sm text-amber-700 dark:text-amber-400">
                             No sellable stock. <Link href={route('batches.index')} className="underline">Add stock batches</Link> first.
                         </div>
                     )}
@@ -239,7 +239,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                                     context === 'menu' ? (
                                                         <div className="flex justify-between gap-2">
                                                             <span>{o.label}</span>
-                                                            <span className="text-xs text-slate-500">{o.stock} in stock</span>
+                                                            <span className="text-xs text-slate-500 dark:text-slate-400">{o.stock} in stock</span>
                                                         </div>
                                                     ) : (
                                                         o.label
@@ -267,20 +267,20 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                                     }
                                                 }}
                                             />
-                                            {product && <div className={`mt-1 text-xs ${shortBy > 0 ? 'text-red-600' : 'text-slate-500'}`}>of {stock}</div>}
+                                            {product && <div className={`mt-1 text-xs ${shortBy > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>of {stock}</div>}
                                         </td>
                                         <td className="block min-w-0 grow basis-[calc(100%-6.75rem)] py-2 font-mono text-xs leading-6 lg:table-cell lg:px-2">
                                             {parts.length === 0 && <span className="text-slate-400">—</span>}
                                             {parts.map(({ batch, quantity }) => (
                                                 <div key={batch.id}>
                                                     {batch.batch_no} · {expiryShort(batch.expiry_date)} · {quantity} ×{' '}
-                                                    {batch.rate === null ? <span className="text-red-600">no price</span> : formatCurrency(batch.rate)}
-                                                    {batch.below_cost && <span className="ml-1 text-red-600">below cost</span>}
+                                                    {batch.rate === null ? <span className="text-red-600 dark:text-red-400">no price</span> : formatCurrency(batch.rate)}
+                                                    {batch.below_cost && <span className="ml-1 text-red-600 dark:text-red-400">below cost</span>}
                                                     {['cost_plus_markup', 'custom_formula'].includes(batch.rate_source) && (
-                                                        <span className="ml-1 text-amber-600" title="No wholesale rate on this batch: worked out by the shop's pricing method">est.</span>
+                                                        <span className="ml-1 text-amber-600 dark:text-amber-400" title="No wholesale rate on this batch: worked out by the shop's pricing method">est.</span>
                                                     )}
                                                     {batch.rate_source === 'mrp_less_margin' && (
-                                                        <span className="ml-1 text-amber-600" title={`No wholesale rate on this batch: MRP without GST, less ${wholesaleMargin}%`}>est.</span>
+                                                        <span className="ml-1 text-amber-600 dark:text-amber-400" title={`No wholesale rate on this batch: MRP without GST, less ${wholesaleMargin}%`}>est.</span>
                                                     )}
                                                 </div>
                                             ))}
@@ -328,7 +328,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                     }}
                                 />
                                 {paidTouched && (
-                                    <button type="button" className="mt-1 text-xs text-blue-600 hover:underline" onClick={() => setPaidTouched(false)}>
+                                    <button type="button" className="mt-1 text-xs text-blue-600 dark:text-blue-400 hover:underline" onClick={() => setPaidTouched(false)}>
                                         Pay full amount
                                     </button>
                                 )}
@@ -360,7 +360,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                     <label className="mt-2 flex items-center gap-2 font-semibold">
                                         <input
                                             type="checkbox"
-                                            className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                            className="rounded border-amber-400 text-amber-600 dark:text-amber-400 focus:ring-amber-500"
                                             checked={overrideCredit}
                                             onChange={(e) => setOverrideCredit(e.target.checked)}
                                         />
@@ -383,7 +383,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                 <label className="mt-2 flex items-center gap-2 font-semibold">
                                     <input
                                         type="checkbox"
-                                        className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                        className="rounded border-amber-400 text-amber-600 dark:text-amber-400 focus:ring-amber-500"
                                         checked={approveBelowCost}
                                         onChange={(e) => setApproveBelowCost(e.target.checked)}
                                     />
@@ -392,7 +392,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                             </div>
                         )}
                         {Object.values(form.errors).length > 0 && (
-                            <ul className="text-sm text-red-600 list-disc list-inside">
+                            <ul className="text-sm text-red-600 dark:text-red-400 list-disc list-inside">
                                 {Object.values(form.errors).map((e) => <li key={e}>{e}</li>)}
                             </ul>
                         )}
@@ -409,16 +409,16 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                         />
                         {totals.roundOff !== 0 && <SummaryRow label="Round off" value={formatCurrency(totals.roundOff)} />}
                         <SummaryRow label="Net total" value={formatCurrency(totals.net)} strong />
-                        <SummaryRow label="Paid now" value={formatCurrency(paidAmount)} tone="text-green-600" />
-                        {fromAdvance > 0 && <SummaryRow label="From customer's advance" value={formatCurrency(fromAdvance)} tone="text-green-600" />}
-                        {round2(due - fromAdvance) > 0 && <SummaryRow label="Due (added to customer balance)" value={formatCurrency(round2(due - fromAdvance))} tone="text-red-600 font-semibold" />}
+                        <SummaryRow label="Paid now" value={formatCurrency(paidAmount)} tone="text-green-600 dark:text-green-400" />
+                        {fromAdvance > 0 && <SummaryRow label="From customer's advance" value={formatCurrency(fromAdvance)} tone="text-green-600 dark:text-green-400" />}
+                        {round2(due - fromAdvance) > 0 && <SummaryRow label="Due (added to customer balance)" value={formatCurrency(round2(due - fromAdvance))} tone="text-red-600 dark:text-red-400 font-semibold" />}
 
                         {canManageProfit && soldLines.length > 0 && (
                             <div className="mt-2 border-t border-dashed border-slate-300 pt-2 dark:border-slate-600">
                                 <SummaryRow
                                     label="Your profit (not printed)"
                                     value={costUnknown ? 'Cost missing' : `${formatCurrency(profit)}${totals.taxable > 0 ? ` · ${((profit / totals.taxable) * 100).toFixed(1)}%` : ''}`}
-                                    tone={`font-semibold ${costUnknown ? 'text-slate-500 dark:text-slate-400' : profit < 0 ? 'text-red-600' : 'text-green-600'}`}
+                                    tone={`font-semibold ${costUnknown ? 'text-slate-500 dark:text-slate-400' : profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}
                                 />
                             </div>
                         )}

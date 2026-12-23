@@ -53,7 +53,7 @@ const Show = ({ request, isOpen, today }) => {
                 <div className="mb-4 space-y-1 text-sm text-slate-700 dark:text-slate-200">
                     <div>Needed by: <NeededBy date={request.needed_by} today={today} open={isOpen} /></div>
                     {request.note && <div>Note: {request.note}</div>}
-                    {request.cancel_reason && <div className="text-red-600">Cancelled: {request.cancel_reason}</div>}
+                    {request.cancel_reason && <div className="text-red-600 dark:text-red-400">Cancelled: {request.cancel_reason}</div>}
                 </div>
 
                 <div className="overflow-x-auto">
@@ -73,12 +73,12 @@ const Show = ({ request, isOpen, today }) => {
                                 <TableRow key={i.id}>
                                     <TableCell className="py-3 font-semibold text-slate-800 dark:text-white">
                                         {i.name}
-                                        {!i.universal_product_id && isOpen && <div className="text-xs font-normal text-amber-600">Not in the medicine list. To bill it, press Change and choose it once it is listed.</div>}
+                                        {!i.universal_product_id && isOpen && <div className="text-xs font-normal text-amber-600 dark:text-amber-400">Not in the medicine list. To bill it, press Change and choose it once it is listed.</div>}
                                     </TableCell>
                                     <TableCell className="py-3 text-right font-mono">{i.quantity}</TableCell>
                                     <TableCell className="py-3 text-right font-mono">{i.supplied_quantity}</TableCell>
-                                    <TableCell className={`py-3 text-right font-mono font-semibold ${i.left > 0 ? 'text-amber-600' : 'text-green-600'}`}>{i.left}</TableCell>
-                                    {isOpen && <TableCell className={`py-3 text-right font-mono ${i.stock < i.left ? 'text-red-600' : ''}`}>{i.stock}</TableCell>}
+                                    <TableCell className={`py-3 text-right font-mono font-semibold ${i.left > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'}`}>{i.left}</TableCell>
+                                    {isOpen && <TableCell className={`py-3 text-right font-mono ${i.stock < i.left ? 'text-red-600 dark:text-red-400' : ''}`}>{i.stock}</TableCell>}
                                     <TableCell className="py-3 text-right font-mono">{i.promised_price ? formatCurrency(i.promised_price) : '—'}</TableCell>
                                 </TableRow>
                             ))}

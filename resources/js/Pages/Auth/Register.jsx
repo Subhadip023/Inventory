@@ -31,7 +31,7 @@ export default function Register() {
             <div className="mb-6">
                 <Link
                     href="/"
-                    className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-mainColor transition-colors gap-1.5"
+                    className="inline-flex items-center text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-mainColor transition-colors gap-1.5"
                 >
                     <HiArrowLeft className="w-4 h-4" />
                     Back to home
@@ -142,7 +142,7 @@ export default function Register() {
                     </button>
                 </div>
 
-                <div className="text-center text-sm text-gray-500 pt-2">
+                <div className="text-center text-sm text-gray-500 dark:text-gray-400 pt-2">
                     Already registered?{' '}
                     <Link
                         href={route('login')}

@@ -60,7 +60,7 @@ const PurchaseLine = ({ n, line, total, gstSlabs, isWholesale, onChange, onRemov
                 {field('selling_price', isWholesale ? 'Your rate' : 'Selling price', { placeholder: 'Optional' })}
             </div>
             <div className="mt-2 flex flex-wrap justify-between gap-2 text-sm">
-                <span className="text-red-600">{aboveMrp && 'This costs more than its MRP. Check the rate and quantity.'}</span>
+                <span className="text-red-600 dark:text-red-400">{aboveMrp && 'This costs more than its MRP. Check the rate and quantity.'}</span>
                 <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">{formatCurrency(total)}</span>
             </div>
         </div>

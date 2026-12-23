@@ -73,7 +73,7 @@ const ReturnItemsModal = ({ show, onClose, order, lines }) => {
                                         <div className="text-xs text-slate-500 dark:text-slate-400">
                                             {item.batch && <>Batch {item.batch.batch_no} · </>}
                                             {item.line.sold} sold{item.line.returned > 0 && `, ${item.line.returned} already returned`}
-                                            {expired && <span className="font-semibold text-red-600"> · Expired</span>}
+                                            {expired && <span className="font-semibold text-red-600 dark:text-red-400"> · Expired</span>}
                                         </div>
                                     </div>
                                     {item.left > 0 ? (

@@ -6,6 +6,7 @@ import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { createTheme, ThemeProvider } from 'flowbite-react';
+import { ThemeSync } from '@/utils/theme';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -26,7 +27,14 @@ createInertiaApp({
 
         root.render(
             <ThemeProvider theme={theme}>
-                <App {...props} />
+                <App {...props}>
+                    {({ Component, props: pageProps, key }) => (
+                        <>
+                            <ThemeSync theme={pageProps.theme_mode} />
+                            <Component key={key} {...pageProps} />
+                        </>
+                    )}
+                </App>
             </ThemeProvider>,
         );
     },

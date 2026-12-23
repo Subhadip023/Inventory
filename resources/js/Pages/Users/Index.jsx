@@ -350,7 +350,7 @@ const Index = ({ users, allCountry, defult_selected_country_id, allState, allCit
                 </TableCell>
 
                 <TableCell className="whitespace-nowrap py-4">
-                  <div className={`text-sm ${user.email_verified_at ? "text-green-600" : "text-gray-900 dark:text-white"}`}>{user.email}</div>
+                  <div className={`text-sm ${user.email_verified_at ? "text-green-600 dark:text-green-400" : "text-gray-900 dark:text-white"}`}>{user.email}</div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap py-4">
                   <div className="text-sm text-gray-900 dark:text-white">{user.phone_number || "N/A"}</div>

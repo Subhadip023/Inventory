@@ -13,11 +13,11 @@ const Icons = ({name=""}) => {
 
     switch (name) {
         case "edit":
-            return <Tooltip content="Edit"> <FaRegEdit className='text-blue-600 text-xl hover:scale-110 duration-200 ease-in-out'/> </Tooltip>;
+            return <Tooltip content="Edit"> <FaRegEdit className='text-blue-600 dark:text-blue-400 text-xl hover:scale-110 duration-200 ease-in-out'/> </Tooltip>;
         case "delete":
-            return <Tooltip content="Delete"> <RiDeleteBin6Line className='text-red-600 text-xl hover:scale-110 duration-200 ease-in-out'/></Tooltip>;    
+            return <Tooltip content="Delete"> <RiDeleteBin6Line className='text-red-600 dark:text-red-400 text-xl hover:scale-110 duration-200 ease-in-out'/></Tooltip>;    
         case "view":
-            return <Tooltip content="View"> <GrView className='text-green-600 text-xl hover:scale-110 duration-200 ease-in-out'/> </Tooltip>;   
+            return <Tooltip content="View"> <GrView className='text-green-600 dark:text-green-400 text-xl hover:scale-110 duration-200 ease-in-out'/> </Tooltip>;   
         case "save":
             return <MdCheckCircleOutline/>;   
         case 'verified':

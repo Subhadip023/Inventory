@@ -18,9 +18,9 @@ export default function FormulaPreview({ preview }) {
     return (
         <div className="text-sm text-slate-800 dark:text-slate-100">
             <div className="mb-2 flex flex-wrap gap-x-4">
-                <Count label={`of ${total} batch(es) change`} value={changed} tone="text-blue-600" />
-                <Count label="below cost" value={belowCost} tone="text-red-600" />
-                <Count label="get no rate from the formula" value={fallback} tone="text-amber-600" />
+                <Count label={`of ${total} batch(es) change`} value={changed} tone="text-blue-600 dark:text-blue-400" />
+                <Count label="below cost" value={belowCost} tone="text-red-600 dark:text-red-400" />
+                <Count label="get no rate from the formula" value={fallback} tone="text-amber-600 dark:text-amber-400" />
             </div>
             <div className="max-h-64 overflow-y-auto rounded border border-slate-200 dark:border-slate-700">
                 <table className="w-full text-xs">
@@ -43,15 +43,15 @@ export default function FormulaPreview({ preview }) {
                                 <td className="p-2 text-right font-mono">{money(r.old)}</td>
                                 <td className={`p-2 text-right font-mono ${r.changed ? 'font-bold' : ''}`}>{money(r.new)}</td>
                                 <td className="p-2">
-                                    {r.below_cost && <span className="text-red-600">Below cost </span>}
-                                    {r.fallback && <span className="text-amber-600">Formula not used</span>}
+                                    {r.below_cost && <span className="text-red-600 dark:text-red-400">Below cost </span>}
+                                    {r.fallback && <span className="text-amber-600 dark:text-amber-400">Formula not used</span>}
                                 </td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
-            {total > rows.length && <p className="mt-1 text-xs text-slate-500">Showing {rows.length} of {total}, problems first.</p>}
+            {total > rows.length && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Showing {rows.length} of {total}, problems first.</p>}
         </div>
     );
 }
