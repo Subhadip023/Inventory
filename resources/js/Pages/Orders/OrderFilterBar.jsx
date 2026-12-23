@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Label, Select, TextInput } from 'flowbite-react';
 import { FaSearch } from 'react-icons/fa';
 
-const STATUS = [['', 'All bills'], ['paid', 'Paid'], ['due', 'Unpaid or part paid'], ['cancelled', 'Cancelled']];
+const STATUS = [['', 'All bills'], ['paid', 'Paid'], ['due', 'Unpaid or part paid'], ['returned', 'With returns'], ['cancelled', 'Cancelled']];
 
 const Field = ({ id, label, children }) => (
     <div className="min-w-0">

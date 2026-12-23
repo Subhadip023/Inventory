@@ -33,6 +33,9 @@ class OrderCancellationService
             if ($order->isCancelled()) {
                 throw new \RuntimeException("Bill #{$order->id} is already cancelled.");
             }
+            if ($order->returns()->exists()) {
+                throw new \RuntimeException("Bill #{$order->id} has returned items. Return the remaining items instead of cancelling it.");
+            }
 
             $customer = $order->customer_id ? Customer::lockForUpdate()->find($order->customer_id) : null;
             $paid = round((float) $order->paid_amount, 2);
@@ -83,18 +86,8 @@ class OrderCancellationService
     {
         $notReturned = 0;
         foreach ($order->orderItems as $item) {
-            $batch = $item->batch_id ? Batch::withTrashed()->lockForUpdate()->find($item->batch_id) : null;
-            if (!$batch) {
+            if (!Batch::putBack($item->batch_id, $item->quantity)) {
                 $notReturned += $item->quantity;
-                continue;
-            }
-            if ($batch->trashed()) {
-                // Deleted since the sale. Bring it back holding only what was
-                // returned, not the stock it had when it was deleted.
-                $batch->restore();
-                $batch->update(['quantity' => $item->quantity]);
-            } else {
-                $batch->increment('quantity', $item->quantity);
             }
         }
 

@@ -69,14 +69,15 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                         </div>
                     </div>
                     <div className="flex flex-col items-center justify-center border-x border-black px-2 text-center">
-                        <div className="text-[11px] font-bold uppercase">{shop.gst_number ? 'Tax Invoice' : 'Invoice'}</div>
+                        <div className="text-[11px] font-bold uppercase">{invoice.title ?? (shop.gst_number ? 'Tax Invoice' : 'Invoice')}</div>
                         <div className="uppercase text-gray-600">{shop.type}</div>
                         {statusLabel && <div className="mt-0.5 border border-black px-1 font-bold">{statusLabel}</div>}
                     </div>
                     <div className="grid grid-cols-[auto_1fr] content-start gap-x-1.5 p-1">
-                        <b>Invoice No.</b><span className="font-mono font-bold">{invoice.number}</span>
+                        <b>{invoice.against ? 'Return No.' : 'Invoice No.'}</b><span className="font-mono font-bold">{invoice.number}</span>
                         <b>Date</b><span>{formatDateTime(invoice.date)}</span>
-                        {invoice.billed_by && <><b>Billed by</b><span>{invoice.billed_by}</span></>}
+                        {invoice.billed_by && <><b>{invoice.against ? 'Made by' : 'Billed by'}</b><span>{invoice.billed_by}</span></>}
+                        {invoice.against && <><b>Against Bill</b><span><span className="font-mono">{invoice.against.number}</span>, {formatDateTime(invoice.against.date)}</span></>}
                         {invoice.payment_modes.length > 0 && (
                             <><b>Payment</b><span>{invoice.payment_modes.map((m) => (m === 'online' ? 'Online/UPI' : 'Cash')).join(', ')}</span></>
                         )}
@@ -202,6 +203,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                             </table>
                         )}
                         <div><b>Rs. in words:</b> {amountInWords(totals.net)}</div>
+                        {invoice.reason && <div><b>Reason for return:</b> {invoice.reason}</div>}
                         {totals.mrp_value > 0 && (
                             <div>
                                 <b>Customer's sales value (MRP):</b> ₹{money(totals.mrp_value)}
@@ -212,8 +214,8 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                         <div className="text-[7.5px] text-gray-700">
                             {!showGst && 'GST not charged: seller is not registered under GST.'}
                             {showGst && (totals.prices_include_tax ? 'Rates are inclusive of GST.' : 'Rates are exclusive of GST; GST is charged on the taxable value.')}
-                            {hasSchedule && ' Items marked H / H1 / X are sold only against a valid prescription.'}
-                            {' '}Please check medicines and expiry dates before leaving the counter.
+                            {!invoice.against && hasSchedule && ' Items marked H / H1 / X are sold only against a valid prescription.'}
+                            {!invoice.against && ' Please check medicines and expiry dates before leaving the counter.'}
                         </div>
                     </div>
                     <div className="flex flex-col p-1">
@@ -222,7 +224,9 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                         {showGst && <TotalRow label="Taxable Value" value={totals.taxable} />}
                         {showGst && <TotalRow label={totals.prices_include_tax ? 'GST (included)' : 'GST'} value={totals.tax} />}
                         {totals.round_off !== 0 && <TotalRow label="Round Off" value={totals.round_off} />}
-                        <TotalRow label="Net Amount" value={totals.net} strong />
+                        <TotalRow label={invoice.against ? 'Value Returned' : 'Net Amount'} value={totals.net} strong />
+                        {totals.settled?.map((r) => <TotalRow key={r.label} label={r.label} value={r.value} />)}
+                        {totals.returned > 0 && <TotalRow label="Items Returned" value={-totals.returned} />}
                         {totals.paid > 0 && <TotalRow label="Paid" value={totals.paid} />}
                         {totals.due > 0 && <TotalRow label="Balance Due" value={totals.due} strong />}
                         <div className="mt-auto pt-3 text-center">

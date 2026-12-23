@@ -10,6 +10,7 @@ use App\Models\UserSetting;
 use App\Models\MedicineCategory;
 use App\Models\UniversalProduct;
 use App\Models\Order;
+use App\Models\OrderReturn;
 use App\Models\Shop;
 use App\Models\User;
 
@@ -35,6 +36,8 @@ class HomeController extends Controller
 
         $today = now()->startOfDay();
         $last30 = now()->subDays(29)->startOfDay();
+        $revenueSince = fn ($from) => round((float) Order::notCancelled()->where('created_at', '>=', $from)->sum('net_amount')
+            - (float) OrderReturn::where('created_at', '>=', $from)->sum('net_amount'), 2);
 
         $stats = [
             'shops' => Shop::count(),
@@ -50,17 +53,20 @@ class HomeController extends Controller
             'medicine_categories' => MedicineCategory::count(),
             'orders' => Order::notCancelled()->count(),
             'orders_today' => Order::notCancelled()->where('created_at', '>=', $today)->count(),
-            'revenue_today' => (float) Order::notCancelled()->where('created_at', '>=', $today)->sum('net_amount'),
-            'revenue_30d' => (float) Order::notCancelled()->where('created_at', '>=', $last30)->sum('net_amount'),
+            'revenue_today' => $revenueSince($today),
+            'revenue_30d' => $revenueSince($last30),
         ];
 
         $topShops = Shop::query()
             ->select('id', 'name', 'type', 'status')
             ->withCount(['orders' => fn ($q) => $q->notCancelled()->where('created_at', '>=', $last30)])
             ->withSum(['orders as revenue' => fn ($q) => $q->notCancelled()->where('created_at', '>=', $last30)], 'net_amount')
-            ->orderByDesc('revenue')
+            ->withSum(['orderReturns as returned' => fn ($q) => $q->where('created_at', '>=', $last30)], 'net_amount')
+            ->get()
+            ->each(fn (Shop $s) => $s->revenue = round((float) $s->revenue - (float) $s->returned, 2))
+            ->sortByDesc('revenue')
             ->take(5)
-            ->get();
+            ->values();
 
         return Inertia::render('SuperAdmin/Dashboard', [
             'stats' => $stats,

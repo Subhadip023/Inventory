@@ -24,6 +24,7 @@ class ShopController extends Controller
             ->with('owner:id,name,email,phone_number')
             ->withCount(['users', 'products', 'orders' => fn ($q) => $q->notCancelled()])
             ->withSum(['orders as revenue' => fn ($q) => $q->notCancelled()], 'net_amount')
+            ->withSum('orderReturns as returned', 'net_amount')
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -36,7 +37,12 @@ class ShopController extends Controller
             ->when($status, fn ($q) => $q->where('status', $status))
             ->latest()
             ->paginate(20)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(function (Shop $shop) {
+                $shop->revenue = round((float) $shop->revenue - (float) $shop->returned, 2);
+
+                return $shop;
+            });
 
         return Inertia::render('SuperAdmin/Shops', [
             'shops' => $shops,

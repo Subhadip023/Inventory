@@ -36,7 +36,7 @@ class CustomerPaymentService
 
     private function due(Order $order): float
     {
-        return max(0, round((float) $order->net_amount - (float) $order->paid_amount, 2));
+        return $order->due();
     }
 
     /**

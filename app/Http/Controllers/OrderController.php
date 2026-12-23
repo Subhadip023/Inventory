@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Batch;
 use App\Models\Order;
+use App\Models\OrderReturn;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -12,12 +13,12 @@ use App\Models\Payment;
 use App\Models\CustomerLedger;
 use App\Http\Requests\CancelOrderRequest;
 use App\Http\Requests\StoreOrderRequest;
-use App\Repositories\CityRepository;
-use App\Repositories\StateRepository;
 use App\Services\BillCalculator;
 use App\Services\BillProfitService;
 use App\Services\CustomerPaymentService;
+use App\Services\InvoiceDataService;
 use App\Services\OrderCancellationService;
+use App\Services\OrderReturnService;
 use App\Support\OrderFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -120,7 +121,14 @@ class OrderController extends Controller
             ->withQueryString();
 
         $showProfit = auth()->user()->canManageProfit($currentShopId);
-        $since = fn (string $preset) => $shopOrders()->where('created_at', '>=', OrderFilters::startOfDay(OrderFilters::presets()[$preset][0]));
+        // Returns count on the day they happen, whenever the bill was made.
+        $shopReturns = fn () => OrderReturn::where('shop_id', $currentShopId);
+        $filteredReturns = $filters->applyToReturns($shopReturns());
+        $since = function (string $preset) use ($profit, $currentShopId, $shopOrders, $shopReturns) {
+            $from = OrderFilters::startOfDay(OrderFilters::presets()[$preset][0]);
+
+            return $profit->summary($currentShopId, $shopOrders()->where('created_at', '>=', $from), $shopReturns()->where('created_at', '>=', $from));
+        };
 
         return Inertia::render('Orders/Index', [
             'orders' => $orders,
@@ -130,29 +138,30 @@ class OrderController extends Controller
             'staff' => User::withTrashed()->whereIn('id', $shopOrders()->select('created_by'))->orderBy('name')->get(['id', 'name'])
                 ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name]),
             // What the filtered bills add up to, over all pages.
-            'summary' => $filters->isEmpty() ? null : $this->totalsOf($filtered),
+            'summary' => $filters->isEmpty() ? null : $this->totalsOf($filtered, $filteredReturns),
             // The rest is null for members who may not see profit.
             'profits' => $showProfit ? $profit->forShop($currentShopId, $shopOrders()->whereIn('id', $orders->pluck('id'))) : null,
-            'filteredProfit' => $showProfit && !$filters->isEmpty() ? $profit->summary($currentShopId, $filtered) : null,
+            'filteredProfit' => $showProfit && !$filters->isEmpty() ? $profit->summary($currentShopId, $filtered, $filteredReturns) : null,
             'profitPeriods' => $showProfit && $filters->isEmpty() ? [
-                'today' => $profit->summary($currentShopId, $since('Today')),
-                'month' => $profit->summary($currentShopId, $since('This month')),
+                'today' => $since('Today'),
+                'month' => $since('This month'),
             ] : null,
         ]);
     }
 
     /** Cancelled bills are counted but add nothing to the amounts. */
-    private function totalsOf(Builder $orders): array
+    private function totalsOf(Builder $orders, Builder $returns): array
     {
         $live = $orders->clone()->notCancelled()->toBase()
             ->selectRaw("COUNT(*) as bills, SUM(net_amount) as amount,
-                SUM(CASE WHEN payment_status != 'paid' AND net_amount > paid_amount THEN net_amount - paid_amount ELSE 0 END) as due")
+                SUM(CASE WHEN payment_status != 'paid' AND net_amount - returned_amount > paid_amount THEN net_amount - returned_amount - paid_amount ELSE 0 END) as due")
             ->first();
 
         return [
             'bills' => (int) $live->bills,
             'cancelled' => $orders->clone()->whereNotNull('cancelled_at')->count(),
             'amount' => round((float) $live->amount, 2),
+            'returned' => round((float) $returns->clone()->sum('net_amount'), 2),
             'due' => round((float) $live->due, 2),
         ];
     }
@@ -470,18 +479,23 @@ class OrderController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Order $order, BillProfitService $profit)
+    public function show(Order $order, BillProfitService $profit, OrderReturnService $returns)
     {
         Gate::authorize('view', $order);
 
-        $order->load(['createdBy', 'creditOverrideBy:id,name', 'belowCostApprovedBy:id,name', 'cancelledBy:id,name', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product']);
+        $order->load(['createdBy', 'creditOverrideBy:id,name', 'belowCostApprovedBy:id,name', 'cancelledBy:id,name', 'customer', 'payments', 'ledgerEntries', 'orderItems.product.universal_product',
+            // Never the whole batch: it holds the purchase price.
+            'orderItems.batch:id,batch_no,expiry_date', 'returns.items', 'returns.createdBy:id,name']);
+        $lines = $returns->lines($order);
 
         // Worked out on its own copy, so the page's order doesn't gain batch costs.
         $showProfit = auth()->user()->canManageProfit((int) $order->shop_id);
 
         return Inertia::render('Orders/Show', [
             'order' => $order,
-            'canCancel' => !$order->isCancelled() && Gate::allows('cancel', $order),
+            'lines' => $lines,
+            'canReturn' => !$order->isCancelled() && $lines->contains(fn ($l) => $l['returned'] < $l['sold']) && Gate::allows('returnItems', $order),
+            'canCancel' => !$order->isCancelled() && $order->returns->isEmpty() && Gate::allows('cancel', $order),
             // A cancelled bill earned nothing.
             'profit' => $showProfit && !$order->isCancelled() ? $profit->forOrder(Order::findOrFail($order->id)) : null,
         ]);
@@ -490,18 +504,18 @@ class OrderController extends Controller
     /**
      * Printable tax invoice for an order.
      */
-    public function invoice(Order $order)
+    public function invoice(Order $order, InvoiceDataService $invoices)
     {
         Gate::authorize('view', $order);
 
-        return Inertia::render('Orders/Invoice', $this->invoiceData($order));
+        return Inertia::render('Orders/Invoice', $invoices->forOrder($order));
     }
 
     /**
      * Several invoices on one page, to print them in one go.
      * ?ids=1,2,3 — only this shop's orders; at most 50 at a time.
      */
-    public function invoices(Request $request)
+    public function invoices(Request $request, InvoiceDataService $invoices)
     {
         Gate::authorize('viewAny', Order::class);
 
@@ -520,115 +534,13 @@ class OrderController extends Controller
             return redirect()->route('orders.index')->with('error', 'Select at least one bill to print.');
         }
 
-        $invoices = $orders->map(function (Order $order) {
+        $sheets = $orders->map(function (Order $order) use ($invoices) {
             Gate::authorize('view', $order);
 
-            return $this->invoiceData($order);
+            return $invoices->forOrder($order);
         })->values();
 
-        return Inertia::render('Orders/Invoices', ['invoices' => $invoices]);
-    }
-
-    /**
-     * Everything the printed invoice needs for one order.
-     */
-    private function invoiceData(Order $order): array
-    {
-        $order->load(['shop', 'customer', 'createdBy', 'payments', 'orderItems.product.universalProduct', 'orderItems.batch']);
-        $shop = $order->shop;
-
-        $address = collect([
-            trim(($shop->street_number ?? '').' '.($shop->street_name ?? '')),
-            $shop->landmark,
-            CityRepository::get_city_name($shop->city),
-            trim(StateRepository::get_state_name($shop->state).' '.($shop->pincode ?? '')),
-        ])->map(fn ($p) => trim((string) $p))->filter()->implode(', ');
-
-        $items = $order->orderItems->map(function ($item) {
-            $up = optional($item->product)->universalProduct;
-            $batch = $item->batch;
-
-            return [
-                'id' => $item->id,
-                'name' => $up->name ?? ('Product #'.$item->product_id),
-                'manufacturer' => $up->manufacturer ?? null,
-                'hsn' => $up->hsn_code ?? null,
-                'schedule' => ($up && $up->drug_schedule !== 'OTC') ? $up->drug_schedule : null,
-                'batch_no' => $batch->batch_no ?? null,
-                'expiry' => optional($batch?->expiry_date)->format('m/y'),
-                'mrp' => $item->mrp !== null ? (float) $item->mrp : ($batch?->mrp !== null ? (float) $batch->mrp : null),
-                'quantity' => (int) $item->quantity,
-                'rate' => (float) $item->price,
-                'gst_rate' => (float) $item->gst_rate,
-                'discount' => (float) $item->discount_amount,
-                'taxable' => (float) $item->taxable_amount,
-                'tax' => (float) $item->tax_amount,
-                'amount' => (float) $item->total,
-            ];
-        })->values();
-
-        // GST summary per rate. Intra-state supply assumed: split equally into CGST + SGST.
-        $gstSummary = $items->groupBy('gst_rate')->map(function ($rows, $rate) {
-            $tax = round($rows->sum('tax'), 2);
-            $cgst = round($tax / 2, 2);
-
-            return [
-                'rate' => (float) $rate,
-                'taxable' => round($rows->sum('taxable'), 2),
-                'cgst' => $cgst,
-                'sgst' => round($tax - $cgst, 2),
-                'tax' => $tax,
-            ];
-        })->sortBy('rate')->values();
-
-        // Bills that already charged GST keep showing it, even without a GSTIN,
-        // so a reprint always adds up to what the customer paid.
-        $showGst = $shop->isGstRegistered() || (float) $order->tax_amount > 0;
-
-        $net = (float) $order->net_amount;
-        $paid = (float) $order->paid_amount;
-
-        return [
-            'invoice' => [
-                'number' => 'INV-'.str_pad((string) $order->id, 6, '0', STR_PAD_LEFT),
-                'order_id' => $order->id,
-                'date' => $order->created_at,
-                'billed_by' => optional($order->createdBy)->name,
-                'payment_status' => $order->payment_status,
-                'cancelled_at' => $order->cancelled_at,
-                'payment_modes' => $order->payments->pluck('mode')->unique()->values(),
-            ],
-            'shop' => [
-                'name' => $shop->name,
-                'type' => $shop->type_name,
-                'address' => $address,
-                'phone' => $shop->shop_phone_number,
-                'email' => $shop->shop_email,
-                'gst_number' => $shop->gst_number,
-                'dl_number' => $shop->registration_number,
-                'upi_id' => $shop->reg_upi_id,
-                'logo' => $shop->logo ? '/storage/'.$shop->logo : null,
-            ],
-            'customer' => $order->customer ? $order->customer->only(['id', 'name', 'phone', 'address', 'gst_number', 'dl_number']) : null,
-            'items' => $items,
-            'gst_summary' => $showGst ? $gstSummary : [],
-            'totals' => [
-                'show_gst' => $showGst,
-                'prices_include_tax' => (bool) $order->prices_include_tax,
-                'subtotal' => (float) $order->grand_total,
-                'discount_percent' => (float) $order->discount,
-                'discount' => (float) $order->discount_amount,
-                'taxable' => (float) $order->taxable_amount,
-                'tax' => (float) $order->tax_amount,
-                'round_off' => (float) $order->round_off,
-                'net' => $net,
-                'paid' => $paid,
-                'due' => $order->isCancelled() ? 0 : max(0, round($net - $paid, 2)),
-                'total_quantity' => $items->sum('quantity'),
-                // "Customer's sales value": what the lines would cost at MRP.
-                'mrp_value' => round($items->sum(fn ($i) => ($i['mrp'] ?? 0) * $i['quantity']), 2),
-            ],
-        ];
+        return Inertia::render('Orders/Invoices', ['invoices' => $sheets]);
     }
 
     /**

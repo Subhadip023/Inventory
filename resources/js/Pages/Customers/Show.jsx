@@ -212,7 +212,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                                 </TableHead>
                                 <TableBody className="divide-y">
                                     {orders.map((o) => {
-                                        const due = o.cancelled_at ? 0 : Math.max(0, Number(o.net_amount) - Number(o.paid_amount));
+                                        const due = o.cancelled_at ? 0 : Math.max(0, Number(o.net_amount) - Number(o.returned_amount) - Number(o.paid_amount));
                                         return (
                                             <TableRow key={o.id} className={o.cancelled_at ? 'opacity-60' : ''}>
                                                 <TableCell className="py-3 font-mono">
@@ -220,7 +220,10 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                                                 </TableCell>
                                                 <TableCell className="py-3 text-sm">{formatDate(o.created_at)}</TableCell>
                                                 <TableCell className="py-3 text-right font-mono">{o.order_items_count}</TableCell>
-                                                <TableCell className="py-3 text-right font-mono">{formatCurrency(o.net_amount)}</TableCell>
+                                                <TableCell className="py-3 text-right font-mono">
+                                                    {formatCurrency(o.net_amount)}
+                                                    {Number(o.returned_amount) > 0 && <div className="text-xs text-amber-600">Returned {formatCurrency(o.returned_amount)}</div>}
+                                                </TableCell>
                                                 <TableCell className="py-3 text-right font-mono text-green-600">{formatCurrency(o.paid_amount)}</TableCell>
                                                 <TableCell className={`py-3 text-right font-mono ${due > 0 ? 'text-red-600 font-semibold' : 'text-slate-400'}`}>
                                                     {formatCurrency(due)}

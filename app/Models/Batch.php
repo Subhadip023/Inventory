@@ -42,6 +42,29 @@ class Batch extends Model
     }
 
     /**
+     * Put units of a sold batch back into stock. Call inside a transaction.
+     *
+     * @return bool false when the batch no longer exists
+     */
+    public static function putBack(?int $id, int $quantity): bool
+    {
+        $batch = $id ? self::withTrashed()->lockForUpdate()->find($id) : null;
+        if (!$batch) {
+            return false;
+        }
+        if ($batch->trashed()) {
+            // Deleted since the sale. Bring it back holding only what was
+            // returned, not the stock it had when it was deleted.
+            $batch->restore();
+            $batch->update(['quantity' => $quantity]);
+        } else {
+            $batch->increment('quantity', $quantity);
+        }
+
+        return true;
+    }
+
+    /**
      * Price this batch is billed at: its selling price, else its MRP, else the
      * product's price. Null when none is set.
      */

@@ -7,6 +7,7 @@ use App\Http\Controllers\ExpiryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderReturnController;
 use App\Http\Controllers\PricingFormulaController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -46,6 +47,8 @@ Route::middleware('auth')->group(function () {
     // Before the resource, so 'invoices' is not taken as an order id.
     Route::get('orders/invoices', [OrderController::class, 'invoices'])->name('orders.invoices');
     Route::resource('orders', OrderController::class)->except(['edit', 'update', 'destroy']);
+    Route::post('orders/{order}/returns', [OrderReturnController::class, 'store'])->name('orders.returns.store');
+    Route::get('orders/returns/{orderReturn}', [OrderReturnController::class, 'show'])->name('orders.returns.show');
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
 

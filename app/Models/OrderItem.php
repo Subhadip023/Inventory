@@ -42,6 +42,11 @@ class OrderItem extends Model
        return $this->belongsTo(Batch::class)->withTrashed();
    }
 
+   public function returnItems()
+   {
+       return $this->hasMany(OrderReturnItem::class);
+   }
+
    public function addProducts($products)
 
    {

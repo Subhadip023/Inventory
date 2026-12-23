@@ -25,7 +25,7 @@ class RolePermissionSeeder extends Seeder
         'dashboard' => ['view'],
         'products'  => ['view', 'create', 'edit', 'delete'],
         'batches'   => ['view', 'create', 'edit', 'delete'],
-        'orders'    => ['view', 'create', 'delete', 'override_credit', 'manage_profit'],
+        'orders'    => ['view', 'create', 'delete', 'override_credit', 'manage_profit', 'return_items'],
         'customers' => ['view', 'create', 'edit', 'delete'],
         'users'     => ['view', 'create', 'edit', 'delete'],
         'taxes'     => ['view', 'create', 'edit', 'delete'],

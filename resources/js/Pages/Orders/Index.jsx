@@ -38,7 +38,9 @@ const ProfitCard = ({ label, figures: p }) => (
 const PAYMENT = { paid: ['Paid', 'success'], partial: ['Part paid', 'warning'], unpaid: ['Unpaid', 'failure'] };
 
 const PaymentBadge = ({ order }) => {
-    const [label, color] = order.cancelled_at ? ['Cancelled', 'gray'] : PAYMENT[order.payment_status] ?? [order.payment_status, 'gray'];
+    const [label, color] = order.cancelled_at ? ['Cancelled', 'gray']
+        : Number(order.returned_amount) > 0 && Number(order.returned_amount) >= Number(order.net_amount) ? ['Returned', 'gray']
+        : PAYMENT[order.payment_status] ?? [order.payment_status, 'gray'];
     return <Badge color={color} className="w-fit whitespace-nowrap">{label}</Badge>;
 };
 
@@ -88,8 +90,9 @@ const Index = ({ orders, filters = {}, presets = {}, staff = [], summary = null,
           )}
           {summary && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Card label="Bills found" value={formatCurrency(summary.amount)}>
+              <Card label={summary.returned > 0 ? 'Bills found, less returns' : 'Bills found'} value={formatCurrency(summary.amount - summary.returned)}>
                 {summary.bills} bill{summary.bills === 1 ? '' : 's'}{summary.cancelled > 0 && ` · ${summary.cancelled} cancelled, not counted`}
+                {summary.returned > 0 && ` · ${formatCurrency(summary.amount)} billed − ${formatCurrency(summary.returned)} returned`}
               </Card>
               <Card label="Still due" value={formatCurrency(summary.due)} tone={summary.due > 0 ? 'text-red-600' : undefined}>On these bills</Card>
               {filteredProfit && <ProfitCard label="Profit" figures={filteredProfit} />}
@@ -146,6 +149,7 @@ const Index = ({ orders, filters = {}, presets = {}, staff = [], summary = null,
                       </TableCell>
                       <TableCell className="text-right font-mono font-semibold text-slate-800 dark:text-white">
                         <span className={order.cancelled_at ? 'line-through' : ''}>{formatCurrency(order.net_amount)}</span>
+                        {Number(order.returned_amount) > 0 && <div className="text-xs font-normal text-amber-600"><span className="font-sans">Returned</span> {formatCurrency(order.returned_amount)}</div>}
                         {/* On a phone the profit sits here instead of in its own column. */}
                         {profits && !order.cancelled_at && <div className="mt-1 text-xs lg:hidden"><span className="font-sans font-normal">Profit </span><ProfitAmount figures={profits[order.id]} /></div>}
                       </TableCell>
