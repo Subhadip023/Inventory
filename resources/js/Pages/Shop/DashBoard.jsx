@@ -31,7 +31,7 @@ const DashBoard = ({ curent_shop, expiry, can_edit_shop = false }) => {
 
                 <div className="flex items-center justify-between mb-3">
                     <h2 className="text-lg font-semibold text-slate-800 dark:text-white">Expiry Alerts</h2>
-                    <Link href={route('expiry.index')} className="text-sm text-blue-600 hover:underline">
+                    <Link href={route('expiry.index')} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
                         Full expiry report →
                     </Link>
                 </div>

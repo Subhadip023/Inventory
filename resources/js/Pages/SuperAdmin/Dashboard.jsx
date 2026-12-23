@@ -19,7 +19,7 @@ const StatCard = ({ label, value, sub, href }) => {
 const SectionHeader = ({ title, href, linkText }) => (
     <div className="mb-3 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-slate-800 dark:text-white">{title}</h2>
-        {href && <Link href={href} className="text-sm text-blue-600 hover:underline">{linkText} →</Link>}
+        {href && <Link href={href} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{linkText} →</Link>}
     </div>
 );
 
@@ -61,14 +61,14 @@ const Dashboard = ({ stats, topShops, recentShops, recentUsers }) => {
                     <div>
                         <SectionHeader title="Top shops, last 30 days" href={route('superadmin.shops.index')} linkText="All shops" />
                         {topShops.length === 0 ? (
-                            <p className="text-sm text-slate-500">No shops yet.</p>
+                            <p className="text-sm text-slate-500 dark:text-slate-400">No shops yet.</p>
                         ) : (
                             <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
                                 {topShops.map((shop) => (
                                     <li key={shop.id} className="flex items-center justify-between p-3">
                                         <div>
                                             <div className="font-semibold text-slate-800 dark:text-white">{shop.name}</div>
-                                            <div className="text-xs text-slate-500">{shop.type_name} · {shop.orders_count} bills</div>
+                                            <div className="text-xs text-slate-500 dark:text-slate-400">{shop.type_name} · {shop.orders_count} bills</div>
                                         </div>
                                         <div className="font-mono font-semibold text-slate-800 dark:text-white">{formatCurrency(shop.revenue)}</div>
                                     </li>
@@ -80,14 +80,14 @@ const Dashboard = ({ stats, topShops, recentShops, recentUsers }) => {
                     <div>
                         <SectionHeader title="Newest shops" href={route('superadmin.shops.index')} linkText="All shops" />
                         {recentShops.length === 0 ? (
-                            <p className="text-sm text-slate-500">No shops yet.</p>
+                            <p className="text-sm text-slate-500 dark:text-slate-400">No shops yet.</p>
                         ) : (
                             <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
                                 {recentShops.map((shop) => (
                                     <li key={shop.id} className="flex items-center justify-between p-3">
                                         <div>
                                             <div className="font-semibold text-slate-800 dark:text-white">{shop.name}</div>
-                                            <div className="text-xs text-slate-500">{shop.owner?.name || '—'} · {formatDate(shop.created_at)}</div>
+                                            <div className="text-xs text-slate-500 dark:text-slate-400">{shop.owner?.name || '—'} · {formatDate(shop.created_at)}</div>
                                         </div>
                                         <ShopStatus status={shop.status} />
                                     </li>
@@ -103,7 +103,7 @@ const Dashboard = ({ stats, topShops, recentShops, recentUsers }) => {
                                 <li key={user.id} className="flex items-center justify-between p-3">
                                     <div>
                                         <div className="font-semibold text-slate-800 dark:text-white">{user.name}</div>
-                                        <div className="text-xs text-slate-500">{user.email} · {formatDate(user.created_at)}</div>
+                                        <div className="text-xs text-slate-500 dark:text-slate-400">{user.email} · {formatDate(user.created_at)}</div>
                                     </div>
                                     {user.is_super_admin && <Badge color="failure" className="w-fit">Super admin</Badge>}
                                 </li>

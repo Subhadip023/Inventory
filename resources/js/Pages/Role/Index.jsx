@@ -193,7 +193,7 @@ const Index = ({ roles, all_permissions, all_users }) => {
 
                 <div className='my-5 flex items-end justify-end gap-x-2'>
                     <AddButton onClick={() => setOpenAddRoleModal(true)}>Add</AddButton>
-                    <button onClick={() => setShowPermissionModal(true)} className='flex items-center gap-x-1 justify-center h-10 bg-gray-400 text-white py-2 px-4 rounded-lg'><Icons name='view' /> Permissions </button>                </div>
+                    <button onClick={() => setShowPermissionModal(true)} className='flex items-center gap-x-1 justify-center h-10 bg-gray-500 text-white py-2 px-4 rounded-lg'><Icons name='view' /> Permissions </button>                </div>
 
                 <Table hoverable>
                     <TableHead>

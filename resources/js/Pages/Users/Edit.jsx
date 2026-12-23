@@ -124,7 +124,7 @@ const Edit = ({ user, allCountry, defult_selected_country_id, allState, allCity,
                                                     </div>
 
                                                     {/* Upload button overlay */}
-                                                    {addUserImageForm.data.profile_image && <button onClick={(e) => { e.preventDefault(); handleupload(e); }}><GrUploadOption className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-2xl text-gray-500 hover:text-green-700 hover:scale-110" /> </button>}
+                                                    {addUserImageForm.data.profile_image && <button onClick={(e) => { e.preventDefault(); handleupload(e); }}><GrUploadOption className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-2xl text-gray-500 dark:text-gray-400 hover:text-green-700 hover:scale-110" /> </button>}
                                                 </div>
 
                                                 <div>

@@ -224,7 +224,7 @@ export default function IssuesIndex({ issues = [], apiError = null }) {
                             className={`p-1.5 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
                                 viewMode === 'table'
                                     ? 'bg-white dark:bg-slate-800 text-mainColor shadow-sm'
-                                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
                             }`}
                             title="Table View"
                         >
@@ -237,7 +237,7 @@ export default function IssuesIndex({ issues = [], apiError = null }) {
                             className={`p-1.5 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
                                 viewMode === 'grid'
                                     ? 'bg-white dark:bg-slate-800 text-mainColor shadow-sm'
-                                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
                             }`}
                             title="Grid View"
                         >
@@ -277,13 +277,13 @@ export default function IssuesIndex({ issues = [], apiError = null }) {
                             </TableHead>
                             <TableBody className="divide-y divide-slate-200 dark:divide-slate-700">
                                 {filteredIssues.map((issue, idx) => {
-                                    const typeInfo = TYPE_CONFIG[issue.type] || { label: 'Task', bg: 'bg-gray-100 text-gray-700' };
-                                    const priorityInfo = PRIORITY_CONFIG[issue.priority] || { label: 'Medium', bg: 'bg-gray-100 text-gray-700' };
-                                    const statusInfo = STATUS_CONFIG[issue.status] || { label: 'To Do', bg: 'bg-gray-100 text-gray-700' };
+                                    const typeInfo = TYPE_CONFIG[issue.type] || { label: 'Task', bg: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' };
+                                    const priorityInfo = PRIORITY_CONFIG[issue.priority] || { label: 'Medium', bg: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' };
+                                    const statusInfo = STATUS_CONFIG[issue.status] || { label: 'To Do', bg: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' };
 
                                     return (
                                         <TableRow key={issue.id || idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/40 transition">
-                                            <TableCell className="py-4 font-bold text-xs text-slate-500">
+                                            <TableCell className="py-4 font-bold text-xs text-slate-500 dark:text-slate-400">
                                                 #{issue.id || idx + 1}
                                             </TableCell>
                                             <TableCell className="py-4">
@@ -331,9 +331,9 @@ export default function IssuesIndex({ issues = [], apiError = null }) {
                     /* Grid View */
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {filteredIssues.map((issue, idx) => {
-                            const typeInfo = TYPE_CONFIG[issue.type] || { label: 'Task', bg: 'bg-gray-100 text-gray-700' };
-                            const priorityInfo = PRIORITY_CONFIG[issue.priority] || { label: 'Medium', bg: 'bg-gray-100 text-gray-700' };
-                            const statusInfo = STATUS_CONFIG[issue.status] || { label: 'To Do', bg: 'bg-gray-100 text-gray-700' };
+                            const typeInfo = TYPE_CONFIG[issue.type] || { label: 'Task', bg: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' };
+                            const priorityInfo = PRIORITY_CONFIG[issue.priority] || { label: 'Medium', bg: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' };
+                            const statusInfo = STATUS_CONFIG[issue.status] || { label: 'To Do', bg: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' };
 
                             return (
                                 <div

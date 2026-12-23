@@ -112,7 +112,7 @@ const Welcome = ({ stores = [] }) => {
                                             </div>
 
                                             {store.status === 'inactive' ? (
-                                                <div className="mt-4 pt-2 border-t border-gray-200/60 dark:border-slate-800 text-xs text-red-600 font-semibold">
+                                                <div className="mt-4 pt-2 border-t border-gray-200/60 dark:border-slate-800 text-xs text-red-600 dark:text-red-400 font-semibold">
                                                     Suspended. Contact support.
                                                 </div>
                                             ) : (
@@ -129,7 +129,7 @@ const Welcome = ({ stores = [] }) => {
                             <div className="p-6 text-center bg-slate-50 dark:bg-slate-900/50 border border-dashed border-gray-300 dark:border-slate-800 rounded-xl mb-4">
                                 <HiOutlineShoppingBag className="w-10 h-10 mx-auto text-gray-400 mb-2" />
                                 <p className="text-sm font-medium text-gray-700 dark:text-gray-300">No stores found</p>
-                                <p className="text-xs text-gray-500 mt-1">Create your first shop to get started</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Create your first shop to get started</p>
                             </div>
                         )}
                     </div>

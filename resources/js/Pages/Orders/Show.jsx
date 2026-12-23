@@ -29,7 +29,7 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
                     </button>
                 )}
                 {canCancel && (
-                    <button type="button" onClick={() => setCancelOpen(true)} className="flex items-center gap-x-2 rounded-md border border-red-600 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30">
+                    <button type="button" onClick={() => setCancelOpen(true)} className="flex items-center gap-x-2 rounded-md border border-red-600 px-4 py-2 text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30">
                         <HiXCircle className="text-lg" /> Cancel bill
                     </button>
                 )}
@@ -49,7 +49,7 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
                 </div>
             )}
             <div className='grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3'>
-                <h3><span className='font-bold text-blue-600'>Billed by: </span> {order.created_by?.name??""}</h3>
+                <h3><span className='font-bold text-blue-600 dark:text-blue-400'>Billed by: </span> {order.created_by?.name??""}</h3>
                 {order.credit_override_by && (
                     <h3 className='text-amber-700 dark:text-amber-400'>
                         <span className='font-bold'>Credit limit override approved by: </span> {order.credit_override_by?.name ?? 'a removed user'}
@@ -60,8 +60,8 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
                         <span className='font-bold'>Below-cost sale approved by: </span> {order.below_cost_approved_by?.name ?? 'a removed user'}
                     </h3>
                 )}
-                <h3><span className='font-bold text-blue-600'>Customer: </span>  {order.customer
-                    ? <Link href={route('customers.show', order.customer.id)} className='text-blue-600 hover:underline'>{order.customer.name}</Link>
+                <h3><span className='font-bold text-blue-600 dark:text-blue-400'>Customer: </span>  {order.customer
+                    ? <Link href={route('customers.show', order.customer.id)} className='text-blue-600 dark:text-blue-400 hover:underline'>{order.customer.name}</Link>
                     : "Guest"}</h3>
             </div>
            
@@ -93,7 +93,7 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
 
                                 <TableCell>
                                     {item.quantity}
-                                    {lines[item.id]?.returned > 0 && <div className="text-xs text-amber-600">{lines[item.id].returned} returned</div>}
+                                    {lines[item.id]?.returned > 0 && <div className="text-xs text-amber-600 dark:text-amber-400">{lines[item.id].returned} returned</div>}
                                 </TableCell>
                                 <TableCell>{Number(item.gst_rate)}%</TableCell>
                                 <TableCell>{formatCurrency(item.total)}</TableCell>
@@ -109,24 +109,24 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
 
             <div className='grid grid-cols-2 gap-4 md:grid-cols-4'>
                 <h3>
-                    <span className='font-bold text-green-600'>Total:</span>  
+                    <span className='font-bold text-green-600 dark:text-green-400'>Total:</span>  
                     {' '}{formatCurrency(order.grand_total)}
                 </h3>
                 <h3>
-                    <span className='font-bold text-red-600'>GST{order.prices_include_tax ? ' (included)' : ''}: </span>
+                    <span className='font-bold text-red-600 dark:text-red-400'>GST{order.prices_include_tax ? ' (included)' : ''}: </span>
                     {formatCurrency(order.tax_amount)}
                 </h3>
                 <h3>
-                    <span className='font-bold text-blue-600'>Discount: </span>
+                    <span className='font-bold text-blue-600 dark:text-blue-400'>Discount: </span>
                     {formatCurrency(order.discount_amount)}
                 </h3>
                 <h3>
-                    <span className='font-bold text-orange-600'>Net total: </span>  
+                    <span className='font-bold text-orange-600 dark:text-orange-400'>Net total: </span>  
                     {formatCurrency(order.net_amount)}
                 </h3>
-                {returned > 0 && <h3><span className='font-bold text-amber-600'>Returned: </span>{formatCurrency(returned)}</h3>}
-                {!order.cancelled_at && <h3><span className='font-bold text-green-600'>Paid: </span>{formatCurrency(order.paid_amount)}</h3>}
-                {due > 0 && <h3><span className='font-bold text-red-600'>Still due: </span>{formatCurrency(due)}</h3>}
+                {returned > 0 && <h3><span className='font-bold text-amber-600 dark:text-amber-400'>Returned: </span>{formatCurrency(returned)}</h3>}
+                {!order.cancelled_at && <h3><span className='font-bold text-green-600 dark:text-green-400'>Paid: </span>{formatCurrency(order.paid_amount)}</h3>}
+                {due > 0 && <h3><span className='font-bold text-red-600 dark:text-red-400'>Still due: </span>{formatCurrency(due)}</h3>}
             </div>
 
             {order.returns.length > 0 && (

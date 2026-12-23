@@ -96,10 +96,10 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
                                 } 
                                 alt="Shop Logo" 
                                 />
-                                {editShoreImageForm.errors.logo && <span className='text-xs text-red-600'>{editShoreImageForm.errors.logo}</span>}
+                                {editShoreImageForm.errors.logo && <span className='text-xs text-red-600 dark:text-red-400'>{editShoreImageForm.errors.logo}</span>}
                                 <input type="file" name="logo" id="logo" hidden onChange={editLogochange} accept='image/*' />
                             </div>
-                                                            <button type='button' className=' text-green-600' onClick={saveChangeLogo}>Change</button>
+                                                            <button type='button' className=' text-green-600 dark:text-green-400' onClick={saveChangeLogo}>Change</button>
 
                             <div className='my-2 grid grid-cols-1 gap-x-2 sm:grid-cols-3'>
 

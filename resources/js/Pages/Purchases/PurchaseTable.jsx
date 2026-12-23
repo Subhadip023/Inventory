@@ -42,7 +42,7 @@ const PurchaseTable = ({ purchases, showSupplier = false }) => (
                             )}
                             <TableCell className="py-3 text-right font-mono">{formatCurrency(p.tax_amount)}</TableCell>
                             <TableCell className={`py-3 text-right font-mono font-semibold ${p.cancelled_at ? 'line-through' : ''}`}>{formatCurrency(p.net_amount)}</TableCell>
-                            <TableCell className={`py-3 text-right font-mono ${due > 0 ? 'font-semibold text-red-600' : 'text-slate-400'}`}>{formatCurrency(due)}</TableCell>
+                            <TableCell className={`py-3 text-right font-mono ${due > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-400'}`}>{formatCurrency(due)}</TableCell>
                             <TableCell className="py-3"><PurchaseStatus purchase={p} paid={p.paid} /></TableCell>
                         </TableRow>
                     );

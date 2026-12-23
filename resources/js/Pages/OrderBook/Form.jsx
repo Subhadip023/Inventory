@@ -64,7 +64,7 @@ const Form = ({ editing = null, customers, stock, today, isWholesale = false }) 
                 <form onSubmit={save} className="max-w-4xl">
                     <div className="mb-4 mt-4 flex flex-wrap items-center justify-between gap-2">
                         <h1 className="text-2xl font-bold text-mainColor sm:text-3xl">{editing ? `Change phone order ${editing.number}` : 'New phone order'}</h1>
-                        <Link href={editing ? route('order-book.show', editing.id) : route('order-book.index')} className="text-sm text-blue-600 hover:underline">Back</Link>
+                        <Link href={editing ? route('order-book.show', editing.id) : route('order-book.index')} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Back</Link>
                     </div>
 
                     <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
@@ -83,7 +83,7 @@ const Form = ({ editing = null, customers, stock, today, isWholesale = false }) 
                                         styles={{ menuPortal: (base) => ({ ...base, zIndex: 50 }) }}
                                     />
                                     {errors.customer_id && <div className="text-red-500">{errors.customer_id}</div>}
-                                    <button type="button" className="mt-1 text-xs text-blue-600 hover:underline" onClick={() => setAddingCustomer(true)}>Add a new customer</button>
+                                    <button type="button" className="mt-1 text-xs text-blue-600 dark:text-blue-400 hover:underline" onClick={() => setAddingCustomer(true)}>Add a new customer</button>
                                 </>
                             )}
                         </div>
@@ -112,11 +112,11 @@ const Form = ({ editing = null, customers, stock, today, isWholesale = false }) 
                                         {(error('universal_product_id') || error('name')) && <div className="mt-1 text-xs text-red-500">{error('universal_product_id') || error('name')}</div>}
                                         <div className="mt-1 flex flex-wrap justify-between gap-x-3 text-xs">
                                             {have !== null && (
-                                                <span className={short ? 'text-amber-600' : 'text-green-600'}>
+                                                <span className={short ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'}>
                                                     {have} in stock{short > 0 && `, ${short} short`}
                                                 </span>
                                             )}
-                                            <button type="button" className="text-blue-600 hover:underline" onClick={() => setLine(n, { typed: !line.typed })}>
+                                            <button type="button" className="text-blue-600 dark:text-blue-400 hover:underline" onClick={() => setLine(n, { typed: !line.typed })}>
                                                 {line.typed ? 'Search the medicine list instead' : 'Not in the list? Type its name'}
                                             </button>
                                         </div>
@@ -143,7 +143,7 @@ const Form = ({ editing = null, customers, stock, today, isWholesale = false }) 
                     </Button>
 
                     <div className="mt-4"><FormInput id="note" label="Note (optional)" placeholder="e.g. Deliver before 11 am" value={data.note} onChange={(e) => setData('note', e.target.value)} error={errors.note} /></div>
-                    {errors.items && <p className="text-sm text-red-600">{errors.items}</p>}
+                    {errors.items && <p className="text-sm text-red-600 dark:text-red-400">{errors.items}</p>}
                     <Button type="submit" color="green" size="lg" className="mt-4 w-full sm:w-auto" disabled={form.processing}>{form.processing ? 'Saving…' : 'Save phone order'}</Button>
                 </form>
             </CardContainer>

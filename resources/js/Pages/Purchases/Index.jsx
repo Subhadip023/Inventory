@@ -59,7 +59,7 @@ const Index = ({ purchases, filters = {}, presets = {}, summary }) => {
                 <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <StatCard label="Bought" value={formatCurrency(summary.net)} sub={`${summary.bills} bill(s)${filtering ? ' found' : ''}`} />
                     <StatCard label="GST paid on them" value={formatCurrency(summary.gst)} sub={`On ${formatCurrency(summary.taxable)}. Show this to your accountant.`} />
-                    <StatCard label="You owe suppliers" value={formatCurrency(summary.owed)} tone={summary.owed > 0 ? 'text-red-600' : 'text-green-600'} sub="All suppliers, all dates" />
+                    <StatCard label="You owe suppliers" value={formatCurrency(summary.owed)} tone={summary.owed > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'} sub="All suppliers, all dates" />
                 </div>
 
                 {purchases.data.length === 0

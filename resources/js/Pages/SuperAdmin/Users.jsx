@@ -109,7 +109,7 @@ const Users = ({ users, filters = {} }) => {
                                                         {user.name}
                                                         {user.id === me.id && <span className="ml-1 text-xs font-normal text-slate-400">(you)</span>}
                                                     </div>
-                                                    <div className={`text-sm ${user.email_verified ? 'text-green-600' : 'text-slate-500'}`} title={user.email_verified ? 'Email verified' : 'Email not verified'}>
+                                                    <div className={`text-sm ${user.email_verified ? 'text-green-600 dark:text-green-400' : 'text-slate-500 dark:text-slate-400'}`} title={user.email_verified ? 'Email verified' : 'Email not verified'}>
                                                         {user.email}
                                                     </div>
                                                 </div>
@@ -126,7 +126,7 @@ const Users = ({ users, filters = {} }) => {
                                                     {user.shops.slice(0, 3).map((shop) => (
                                                         <span key={shop.id} className="whitespace-nowrap text-slate-700 dark:text-slate-300">
                                                             {shop.name} <span className="text-slate-400">· {shop.role}</span>
-                                                            {shop.status === 'inactive' && <span className="ml-1 text-xs text-red-600">(suspended)</span>}
+                                                            {shop.status === 'inactive' && <span className="ml-1 text-xs text-red-600 dark:text-red-400">(suspended)</span>}
                                                         </span>
                                                     ))}
                                                     {user.shops.length > 3 && <span className="text-xs text-slate-400">+{user.shops.length - 3} more</span>}

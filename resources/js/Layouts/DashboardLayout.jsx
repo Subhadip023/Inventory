@@ -9,6 +9,7 @@ import StoreSideBar from '@/Components/UI/StoreSideBar';
 import SuperAdminSideBar from '@/Components/UI/SuperAdminSideBar';
 import UserActivity from '@/Components/UI/UserActivity';
 import IssueReportModal from '@/Components/Modal/IssueReportModal';
+import { isDark } from '@/utils/theme';
 
 export default function DashboardLayout({ children, head, type }) {
     const { flash, theme_mode, user_status } = usePage().props;
@@ -23,18 +24,6 @@ export default function DashboardLayout({ children, head, type }) {
     });
 
     const form = useForm({});
-
-    // Dark mode HTML & Body sync
-    useEffect(() => {
-        const isDark = theme_mode === 'dark';
-        if (isDark) {
-            document.documentElement.classList.add('dark');
-            document.body.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-            document.body.classList.remove('dark');
-        }
-    }, [theme_mode]);
 
     // Flash toast notifications
     useEffect(() => {
@@ -106,7 +95,7 @@ export default function DashboardLayout({ children, head, type }) {
             <ToastContainer
                 position="top-right"
                 autoClose={3000}
-                theme={theme_mode === 'dark' ? 'dark' : 'light'}
+                theme={isDark(theme_mode) ? 'dark' : 'light'}
             />
 
             {/* Mobile Backdrop Overlay */}

@@ -1,8 +1,14 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+@php($theme = $page['props']['theme_mode'] ?? 'light')
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => $theme === 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        {{-- Before the first paint, so a dark page doesn't flash white. Later: utils/theme.js --}}
+        @if ($theme === 'system')
+            <script>document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches)</script>
+        @endif
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 

@@ -46,7 +46,7 @@ function Index({ summary, missingExpiry, batches = [], filters = {}, today }) {
                         </div>
                     </div>
                     {bucket && (
-                        <Link href={route('expiry.index', search ? { search } : {})} className="text-sm text-blue-600 hover:underline">
+                        <Link href={route('expiry.index', search ? { search } : {})} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
                             Show all (expired + next 90 days)
                         </Link>
                     )}
@@ -102,7 +102,7 @@ function Index({ summary, missingExpiry, batches = [], filters = {}, today }) {
                                     <TableRow key={b.id}>
                                         <TableCell className="py-3">
                                             <div className="font-semibold text-slate-800 dark:text-white">{b.product}</div>
-                                            {b.manufacturer && <div className="text-xs text-slate-500">{b.manufacturer}</div>}
+                                            {b.manufacturer && <div className="text-xs text-slate-500 dark:text-slate-400">{b.manufacturer}</div>}
                                         </TableCell>
                                         <TableCell className="py-3 font-mono text-sm">{b.batch_no}</TableCell>
                                         <TableCell className="py-3 text-sm whitespace-nowrap">{formatDate(b.expiry_date)}</TableCell>

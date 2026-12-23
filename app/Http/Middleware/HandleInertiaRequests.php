@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Inertia\Middleware;
 use App\Models\CustomerRequest;
 use App\Models\Shop;
+use App\Models\UserSetting;
 use App\Models\UserStatus;
 use Illuminate\Support\Facades\Cache;
 class HandleInertiaRequests extends Middleware
@@ -77,7 +78,8 @@ class HandleInertiaRequests extends Middleware
 
                 return $shopId > 0 && ($request->user()?->canManagePurchases($shopId) ?? false);
             },
-            'theme_mode'=>session()->get('theme_mode') ?? 'light',
+            // From the database, so it is the same after signing in again or on another device.
+            'theme_mode' => fn () => ($request->user() ? UserSetting::where('user_id', $request->user()->id)->value('theme') : null) ?? 'light',
             // Rarely changes; don't query it on every request.
             'user_status'=>fn () => Cache::remember('user_statuses', 600, fn () => UserStatus::all()),
         ];

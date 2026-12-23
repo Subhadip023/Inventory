@@ -84,7 +84,7 @@ const Index = ({ requests, filters, today }) => {
                                 </div>
                                 {r.ready && (
                                     <div className="flex flex-col items-start gap-2 sm:items-end">
-                                        <span className={`text-sm font-semibold ${all ? 'text-green-600' : r.ready.lines > 0 ? 'text-amber-600' : 'text-red-600'}`}>
+                                        <span className={`text-sm font-semibold ${all ? 'text-green-600 dark:text-green-400' : r.ready.lines > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                                             {all ? 'All in stock' : `${r.ready.lines} of ${r.ready.of} fully in stock`}
                                         </span>
                                         <Button as={Link} size="sm" color={all ? 'green' : 'light'} href={route('orders.create', { request: r.id })}>Make bill</Button>

@@ -115,7 +115,7 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
                 </div>
             </div>
 
-            <div className="min-h-screen space-y-6 bg-slate-200 py-6 print:space-y-0 print:bg-white print:py-0">
+            <div className="min-h-screen space-y-6 bg-slate-200 py-6 dark:bg-slate-900 print:space-y-0 print:bg-white dark:print:bg-white print:py-0">
                 {invoices.map((inv) => (
                     <InvoiceSheet key={inv.invoice.order_id} {...inv} />
                 ))}

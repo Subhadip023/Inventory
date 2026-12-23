@@ -29,11 +29,11 @@ const Card = ({ label, value, tone = 'text-slate-800 dark:text-white', children 
 
 /** Totals from BillProfitService::summary. */
 const ProfitCard = ({ label, figures: p }) => (
-    <Card label={label} value={formatCurrency(p.profit)} tone={p.profit < 0 ? 'text-red-600' : 'text-green-600'}>
+    <Card label={label} value={formatCurrency(p.profit)} tone={p.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}>
         {p.bills} bill{p.bills === 1 ? '' : 's'} · sales without GST {formatCurrency(p.sales)}
         {p.margin !== null && ` · ${p.margin}%`}
         {p.estimated && ' · part estimated'}
-        {p.left_out > 0 && <div className="text-amber-600">{p.left_out} bill{p.left_out === 1 ? '' : 's'} left out: cost missing</div>}
+        {p.left_out > 0 && <div className="text-amber-600 dark:text-amber-400">{p.left_out} bill{p.left_out === 1 ? '' : 's'} left out: cost missing</div>}
     </Card>
 );
 
@@ -67,10 +67,10 @@ const Index = ({ orders, filters = {}, isDefaultView = false, presets = {}, staf
             <h1 className="mr-auto text-2xl font-bold text-mainColor sm:text-3xl">Orders</h1>
             {selected.length > 0 && (
               <>
-                <button type="button" onClick={() => setSelected([])} className="text-sm text-gray-500 hover:underline">
+                <button type="button" onClick={() => setSelected([])} className="text-sm text-gray-500 dark:text-gray-400 hover:underline">
                   Clear
                 </button>
-                {tooMany && <span className="text-sm text-red-600">Up to {MAX_PRINT} bills at a time</span>}
+                {tooMany && <span className="text-sm text-red-600 dark:text-red-400">Up to {MAX_PRINT} bills at a time</span>}
                 <Link
                   href={route('orders.invoices', { ids: selected.join(',') })}
                   disabled={tooMany}
@@ -96,7 +96,7 @@ const Index = ({ orders, filters = {}, isDefaultView = false, presets = {}, staf
                 {summary.bills} bill{summary.bills === 1 ? '' : 's'}{summary.cancelled > 0 && ` · ${summary.cancelled} cancelled, not counted`}
                 {summary.returned > 0 && ` · ${formatCurrency(summary.amount)} billed − ${formatCurrency(summary.returned)} returned`}
               </Card>
-              <Card label="Still due" value={formatCurrency(summary.due)} tone={summary.due > 0 ? 'text-red-600' : undefined}>On these bills</Card>
+              <Card label="Still due" value={formatCurrency(summary.due)} tone={summary.due > 0 ? 'text-red-600 dark:text-red-400' : undefined}>On these bills</Card>
               {filteredProfit && <ProfitCard label="Profit" figures={filteredProfit} />}
             </div>
           )}
@@ -131,13 +131,13 @@ const Index = ({ orders, filters = {}, isDefaultView = false, presets = {}, staf
                         <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} title="Select to print" aria-label={`Select bill ${order.bill_no}`} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <Link href={route('orders.show', order.id)} className="font-semibold text-blue-600 hover:underline">{order.bill_no}</Link>
-                        <div className={`text-xs ${when.isToday ? 'text-green-600' : ''}`}>{when.time}</div>
+                        <Link href={route('orders.show', order.id)} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">{order.bill_no}</Link>
+                        <div className={`text-xs ${when.isToday ? 'text-green-600 dark:text-green-400' : ''}`}>{when.time}</div>
                         {(order.cancelled_at || order.payment_status !== 'paid') && <div className="mt-1 xl:hidden"><PaymentBadge order={order} /></div>}
                       </TableCell>
                       <TableCell>
                         {order.customer
-                          ? <Link href={route('customers.show', order.customer.id)} className="text-blue-600 hover:underline">{order.customer.name}</Link>
+                          ? <Link href={route('customers.show', order.customer.id)} className="text-blue-600 dark:text-blue-400 hover:underline">{order.customer.name}</Link>
                           : 'Guest'}
                       </TableCell>
                       <TableCell className="hidden xl:table-cell">{order.created_by?.name ?? 'Removed user'}</TableCell>
@@ -151,7 +151,7 @@ const Index = ({ orders, filters = {}, isDefaultView = false, presets = {}, staf
                       </TableCell>
                       <TableCell className="text-right font-mono font-semibold text-slate-800 dark:text-white">
                         <span className={order.cancelled_at ? 'line-through' : ''}>{formatCurrency(order.net_amount)}</span>
-                        {Number(order.returned_amount) > 0 && <div className="text-xs font-normal text-amber-600"><span className="font-sans">Returned</span> {formatCurrency(order.returned_amount)}</div>}
+                        {Number(order.returned_amount) > 0 && <div className="text-xs font-normal text-amber-600 dark:text-amber-400"><span className="font-sans">Returned</span> {formatCurrency(order.returned_amount)}</div>}
                         {/* On a phone the profit sits here instead of in its own column. */}
                         {profits && !order.cancelled_at && <div className="mt-1 text-xs lg:hidden"><span className="font-sans font-normal">Profit </span><ProfitAmount figures={profits[order.id]} /></div>}
                       </TableCell>
@@ -170,7 +170,7 @@ const Index = ({ orders, filters = {}, isDefaultView = false, presets = {}, staf
             {rows.length === 0 && <div className="py-10 text-center text-slate-400">
               {isDefaultView ? 'No bills today yet.' : filtering ? 'No bills match these filters.' : 'No bills yet.'}
               {(filters.from || filters.to) && (
-                <button type="button" className="ml-2 text-blue-600 hover:underline" onClick={() => { const { from, to, ...rest } = filters; load(rest); }}>Look in all dates</button>
+                <button type="button" className="ml-2 text-blue-600 dark:text-blue-400 hover:underline" onClick={() => { const { from, to, ...rest } = filters; load(rest); }}>Look in all dates</button>
               )}
             </div>}
             {orders.last_page > 1 && (

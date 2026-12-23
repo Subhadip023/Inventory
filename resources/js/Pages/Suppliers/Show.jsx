@@ -34,7 +34,7 @@ const Show = ({ supplier, isWholesale = false, summary, purchases, payments, tod
                     <p className="text-xs text-amber-700 dark:text-amber-400">{formatCurrency(round2(amount - owed))} more than you owe: it is kept as an advance for the next bill.</p>
                 )}
             >
-                You owe <span className="font-semibold text-red-600">{formatCurrency(owed)}</span>. The oldest unpaid bills are covered first.
+                You owe <span className="font-semibold text-red-600 dark:text-red-400">{formatCurrency(owed)}</span>. The oldest unpaid bills are covered first.
             </PaymentModal>
             <ConfirmModal open={open === 'delete'} title="Delete Supplier" message={`Delete ${supplier.name}? This cannot be undone.`} onConfirm={() => router.delete(route('suppliers.destroy', supplier.id))} onCancel={close} />
             <ConfirmModal
@@ -67,7 +67,7 @@ const Show = ({ supplier, isWholesale = false, summary, purchases, payments, tod
                 </div>
 
                 <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <StatCard label={summary.balance < 0 ? 'Advance with them' : 'You owe'} value={formatCurrency(Math.abs(summary.balance))} tone={summary.balance > 0 ? 'text-red-600' : 'text-green-600'} />
+                    <StatCard label={summary.balance < 0 ? 'Advance with them' : 'You owe'} value={formatCurrency(Math.abs(summary.balance))} tone={summary.balance > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'} />
                     <StatCard label="Total bought" value={formatCurrency(summary.purchased)} sub={`${summary.bills} bill(s)`} />
                     <StatCard label="GST paid" value={formatCurrency(summary.gst)} />
                 </div>

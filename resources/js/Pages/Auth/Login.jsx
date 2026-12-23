@@ -30,7 +30,7 @@ export default function Login({ status, canResetPassword }) {
             <div className="mb-6">
                 <Link
                     href="/"
-                    className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-mainColor transition-colors gap-1.5"
+                    className="inline-flex items-center text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-mainColor transition-colors gap-1.5"
                 >
                     <HiArrowLeft className="w-4 h-4" />
                     Back to home
@@ -48,7 +48,7 @@ export default function Login({ status, canResetPassword }) {
             </div>
 
             {status && (
-                <div className="mb-6 p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-sm font-medium text-emerald-700 text-center">
+                <div className="mb-6 p-4 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 text-sm font-medium text-emerald-700 dark:text-emerald-300 text-center">
                     {status}
                 </div>
             )}
@@ -123,7 +123,7 @@ export default function Login({ status, canResetPassword }) {
                     </button>
                 </div>
 
-                <div className="text-center text-sm text-gray-500 pt-2">
+                <div className="text-center text-sm text-gray-500 dark:text-gray-400 pt-2">
                     Don't have an account?{' '}
                     <Link
                         href={route('register')}

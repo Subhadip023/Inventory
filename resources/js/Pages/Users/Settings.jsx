@@ -1,36 +1,22 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
 import FormSelect from '@/Components/Form/FormSelect';
-import { useForm,Link } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
+import { applyTheme } from '@/utils/theme';
 import SaveButton from '@/Components/Buttons/SaveButton';
 import {MdArrowBack} from 'react-icons/md'
-const Store = ({setting}) => {
+const Store = () => {
+    const { theme_mode } = usePage().props;
+    const settingsForm = useForm({ theme: theme_mode });
 
-    const settingsForm = useForm({
+    // Shown at once; goes back to the saved theme if the page is left without saving.
+    const changeTheme = (e) => {
+        applyTheme(e.target.value);
+        settingsForm.setData('theme', e.target.value);
+    };
+    useEffect(() => () => applyTheme(theme_mode), [theme_mode]);
 
-        theme:setting?.theme || 'light',
-    });
-
-
-   const changeTheme = (e) => {
-    const root = window.document.documentElement;
-    const selected = e.target.value;
-
-    // Remove all theme classes
-    root.classList.remove('dark', 'light');
-
-    if (selected === 'system') {
-        // Detect system theme
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        root.classList.add(prefersDark ? 'dark' : 'light');
-    } else {
-        root.classList.add(selected);
-    }
-
-    settingsForm.setData('theme',selected);
-
-   }
    const saveSetting = (e) => {
     e.preventDefault();
     settingsForm.post(route('settings.store'));

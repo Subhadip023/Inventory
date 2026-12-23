@@ -74,7 +74,7 @@ function GstRates({ rules, slabs }) {
                 <form onSubmit={save} className="px-8 py-5">
                     <h2 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">{form.data.id ? 'Edit' : 'Add'} GST rule</h2>
                     <FormInput id="hsn_prefix" label="HSN code or prefix *" placeholder="e.g. 30 or 3004 or 30049099" value={form.data.hsn_prefix} onChange={(e) => form.setData('hsn_prefix', e.target.value)} error={form.errors.hsn_prefix} />
-                    <p className="text-xs text-gray-500 -mt-1 mb-2">A longer code wins over a shorter one: a rule for 300490 overrides the rule for 30.</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 -mt-1 mb-2">A longer code wins over a shorter one: a rule for 300490 overrides the rule for 30.</p>
                     <FormSelect
                         id="gst_rate"
                         label="GST rate *"
@@ -100,22 +100,22 @@ function GstRates({ rules, slabs }) {
                             Apply {preview.rule.gst_rate}% to HSN {preview.rule.hsn_prefix}*
                         </h2>
                         {preview.count === 0 ? (
-                            <p className="text-sm text-gray-600">Every product under this rule already has {preview.rule.gst_rate}% GST. Nothing to change.</p>
+                            <p className="text-sm text-gray-600 dark:text-gray-300">Every product under this rule already has {preview.rule.gst_rate}% GST. Nothing to change.</p>
                         ) : (
                             <>
-                                <p className="text-sm text-gray-700 mb-3">
+                                <p className="text-sm text-gray-700 dark:text-gray-200 mb-3">
                                     <strong>{preview.count}</strong> catalogue product{preview.count === 1 ? '' : 's'} will change.
                                     Old bills are not affected. Check the list for exceptions (e.g. Nil-rated life-saving drugs) and fix those individually afterwards.
                                 </p>
-                                <div className="max-h-80 overflow-y-auto border rounded">
+                                <div className="max-h-80 overflow-y-auto border rounded dark:border-gray-600">
                                     <table className="w-full text-sm">
-                                        <thead className="bg-gray-100 sticky top-0">
+                                        <thead className="bg-gray-100 dark:bg-gray-700 sticky top-0">
                                             <tr><th className="text-left p-2">Product</th><th className="text-left p-2">HSN</th><th className="text-right p-2">Now</th><th className="text-right p-2">New</th></tr>
                                         </thead>
                                         <tbody>
                                             {preview.items.map((p) => (
-                                                <tr key={p.id} className="border-t">
-                                                    <td className="p-2">{p.name}<span className="text-xs text-gray-500 block">{p.manufacturer}</span></td>
+                                                <tr key={p.id} className="border-t dark:border-gray-600">
+                                                    <td className="p-2">{p.name}<span className="text-xs text-gray-500 dark:text-gray-400 block">{p.manufacturer}</span></td>
                                                     <td className="p-2 font-mono text-xs">{p.hsn_code}</td>
                                                     <td className="p-2 text-right font-mono">{p.from === null ? 'Missing' : `${p.from}%`}</td>
                                                     <td className="p-2 text-right font-mono font-bold">{p.to}%</td>
@@ -124,7 +124,7 @@ function GstRates({ rules, slabs }) {
                                         </tbody>
                                     </table>
                                 </div>
-                                {preview.count > preview.items.length && <p className="text-xs text-gray-500 mt-1">Showing first {preview.items.length}.</p>}
+                                {preview.count > preview.items.length && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Showing first {preview.items.length}.</p>}
                             </>
                         )}
                         <div className="flex justify-end gap-x-2 mt-4">
@@ -137,7 +137,7 @@ function GstRates({ rules, slabs }) {
 
             <CardContainer className="w-full">
                 <h1 className="text-2xl sm:text-3xl font-bold text-mainColor mt-2 mb-4">GST by HSN</h1>
-                <p className="text-sm text-gray-600 -mt-4 mb-4 max-w-3xl">
+                <p className="text-sm text-gray-600 dark:text-gray-300 -mt-4 mb-4 max-w-3xl">
                     Rules suggest a product's GST rate from its HSN code and flag products whose rate doesn't match.
                     When the government changes a rate, add a rule with the new rate and its start date, then use <strong>Preview &amp; apply</strong> to update the catalogue.
                     Bills already made keep the rate they were made with.
@@ -158,7 +158,7 @@ function GstRates({ rules, slabs }) {
                     </TableHead>
                     <TableBody className="divide-y">
                         {rules.length === 0 && (
-                            <TableRow><TableCell colSpan={6} className="text-center text-gray-500">No rules yet.</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={6} className="text-center text-gray-500 dark:text-gray-400">No rules yet.</TableCell></TableRow>
                         )}
                         {rules.map((rule) => (
                             <TableRow key={rule.id}>
@@ -166,18 +166,18 @@ function GstRates({ rules, slabs }) {
                                 <TableCell className="font-bold">{rule.gst_rate}%</TableCell>
                                 <TableCell>
                                     {rule.effective_from}
-                                    {!rule.in_force && <span className="ml-1 text-xs text-amber-600 font-semibold">(upcoming)</span>}
+                                    {!rule.in_force && <span className="ml-1 text-xs text-amber-600 dark:text-amber-400 font-semibold">(upcoming)</span>}
                                 </TableCell>
-                                <TableCell className="text-xs text-gray-600 max-w-xs">{rule.description}</TableCell>
+                                <TableCell className="text-xs text-gray-600 dark:text-gray-300 max-w-xs">{rule.description}</TableCell>
                                 <TableCell>
                                     {!rule.in_force ? (
                                         <span className="text-xs text-gray-400">Starts later</span>
                                     ) : rule.mismatches > 0 ? (
-                                        <button type="button" onClick={() => openPreview(rule)} className="text-xs font-semibold text-amber-700 underline">
+                                        <button type="button" onClick={() => openPreview(rule)} className="text-xs font-semibold text-amber-700 dark:text-amber-400 underline">
                                             {loadingPreview === rule.id ? 'Loading…' : `${rule.mismatches} differ · Preview & apply`}
                                         </button>
                                     ) : (
-                                        <span className="text-xs text-green-600 font-semibold">All match</span>
+                                        <span className="text-xs text-green-600 dark:text-green-400 font-semibold">All match</span>
                                     )}
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap">

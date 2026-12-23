@@ -120,7 +120,7 @@ function Index({ categories = [] }) {
                                 <TableCell className="whitespace-nowrap py-4 font-semibold">
                                     {cat.name}
                                 </TableCell>
-                                <TableCell className="whitespace-nowrap py-4 text-gray-500">
+                                <TableCell className="whitespace-nowrap py-4 text-gray-500 dark:text-gray-400">
                                     {formatDate(cat.created_at)}
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap py-4 flex gap-x-2">

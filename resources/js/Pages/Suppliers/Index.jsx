@@ -9,8 +9,8 @@ import SupplierFormModal from '@/Components/Modal/SupplierFormModal';
 import { formatCurrency, formatDate } from '@/utils/formatCurrency';
 
 const Balance = ({ value }) => {
-    if (value > 0) return <span className="font-semibold text-red-600">{formatCurrency(value)} to pay</span>;
-    if (value < 0) return <span className="font-semibold text-green-600">{formatCurrency(-value)} advance</span>;
+    if (value > 0) return <span className="font-semibold text-red-600 dark:text-red-400">{formatCurrency(value)} to pay</span>;
+    if (value < 0) return <span className="font-semibold text-green-600 dark:text-green-400">{formatCurrency(-value)} advance</span>;
     return <span className="text-slate-400">Settled</span>;
 };
 

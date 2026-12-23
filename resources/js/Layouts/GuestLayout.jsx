@@ -3,9 +3,10 @@ import React, { useEffect } from 'react';
 import storeImage from '@/Images/store.png';
 import { Button } from 'flowbite-react';
 import { ToastContainer, toast } from 'react-toastify';
+import { isDark } from '@/utils/theme';
 
 const GuestLayout = ({ title = 'Welcome', children }) => {
-    const { auth, flash } = usePage().props;
+    const { auth, flash, theme_mode } = usePage().props;
     const user = auth?.user;
 
     useEffect(() => {
@@ -15,17 +16,13 @@ const GuestLayout = ({ title = 'Welcome', children }) => {
         if (flash?.info) toast.info(flash.info);
     }, [flash]);
 
-    useEffect(() => {
-        document.documentElement.classList.add('light');
-    }, []);
-
     const logout = () => {
         router.post(route('logout'));
     };
 
     return (
-        <div className="min-h-screen w-full flex flex-col md:flex-row bg-white">
-            <ToastContainer />
+        <div className="min-h-screen w-full flex flex-col md:flex-row bg-white dark:bg-slate-900">
+            <ToastContainer theme={isDark(theme_mode) ? 'dark' : 'light'} />
             <Head title={title} />
 
             {/* Left Brand Banner (50% split, perfectly centered) */}

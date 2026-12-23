@@ -11,8 +11,8 @@ import { formatCurrency, formatDate } from '@/utils/formatCurrency';
 
 const BalanceCell = ({ value }) => {
     const n = Number(value) || 0;
-    if (n > 0) return <span className="font-semibold text-red-600">{formatCurrency(n)} due</span>;
-    if (n < 0) return <span className="font-semibold text-green-600">{formatCurrency(-n)} advance</span>;
+    if (n > 0) return <span className="font-semibold text-red-600 dark:text-red-400">{formatCurrency(n)} due</span>;
+    if (n < 0) return <span className="font-semibold text-green-600 dark:text-green-400">{formatCurrency(-n)} advance</span>;
     return <span className="text-slate-400">Settled</span>;
 };
 
@@ -113,7 +113,7 @@ function Index({ customers, filters = {}, isWholesale = false }) {
                                             <BalanceCell value={c.current_balance} />
                                         </TableCell>
                                         <TableCell className="whitespace-nowrap py-3 space-x-3">
-                                            <Link href={route('customers.show', c.id)} className="text-sm text-blue-600 hover:underline">
+                                            <Link href={route('customers.show', c.id)} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
                                                 History
                                             </Link>
                                             <button onClick={() => openEdit(c)} title="Edit customer">

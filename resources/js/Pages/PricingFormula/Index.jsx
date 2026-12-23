@@ -90,7 +90,7 @@ function Index({ formulas, changes, variables, functions }) {
                     ) : (
                         <>
                             {!id && (
-                                <button type="button" className="text-sm text-blue-600 hover:underline" onClick={() => form.setData({ id: null, ...TIERED_EXAMPLE })}>
+                                <button type="button" className="text-sm text-blue-600 dark:text-blue-400 hover:underline" onClick={() => form.setData({ id: null, ...TIERED_EXAMPLE })}>
                                     Start from an example: tiered markup
                                 </button>
                             )}
@@ -110,20 +110,20 @@ function Index({ formulas, changes, variables, functions }) {
                             <FormInput key={key} id={`try_${key}`} label={label} type="number" widht="w-28" value={example[key]} onChange={(e) => setExample({ ...example, [key]: e.target.value })} />
                         ))}
                         <div className="mb-4 text-lg font-bold text-slate-800 dark:text-slate-100">
-                            {valid && (result.example === null ? <span className="text-sm text-amber-600">No usable rate for these values</span> : <>= {formatCurrency(result.example)}</>)}
+                            {valid && (result.example === null ? <span className="text-sm text-amber-600 dark:text-amber-400">No usable rate for these values</span> : <>= {formatCurrency(result.example)}</>)}
                         </div>
                     </div>
 
-                    {failed && <p className="text-sm text-red-600">Could not check the formula. Check the values and your connection.</p>}
-                    {!failed && !ready && <p className="text-sm text-slate-500">Checking…</p>}
-                    {ready && result.error && expression.trim() !== '' && <p className="text-sm text-red-600">{result.error}</p>}
+                    {failed && <p className="text-sm text-red-600 dark:text-red-400">Could not check the formula. Check the values and your connection.</p>}
+                    {!failed && !ready && <p className="text-sm text-slate-500 dark:text-slate-400">Checking…</p>}
+                    {ready && result.error && expression.trim() !== '' && <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>}
                     {valid && <FormulaPreview preview={result} />}
 
                     <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
                         A rate never goes above MRP without GST. If the formula gives no usable rate, MRP less margin is used. A rate typed on the batch always wins.
                     </p>
                     {mode === 'edit' && id !== null && id === active?.id && (
-                        <p className="mt-2 text-sm text-amber-600">This formula is in use: saving changes your wholesale rates at once.</p>
+                        <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">This formula is in use: saving changes your wholesale rates at once.</p>
                     )}
 
                     <div className="mt-4 flex justify-end gap-x-2">

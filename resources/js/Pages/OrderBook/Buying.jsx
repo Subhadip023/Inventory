@@ -45,9 +45,9 @@ const Buying = ({ items, today, canEnterBills = false }) => {
                                     <TableRow key={`${i.name}-${i.manufacturer}`}>
                                         <TableCell className="py-3">
                                             <div className="font-semibold text-slate-800 dark:text-white">{i.name}</div>
-                                            <div className={`text-xs ${i.in_catalogue ? '' : 'text-amber-600'}`}>{i.in_catalogue ? i.manufacturer : 'Not in the medicine list'}</div>
+                                            <div className={`text-xs ${i.in_catalogue ? '' : 'text-amber-600 dark:text-amber-400'}`}>{i.in_catalogue ? i.manufacturer : 'Not in the medicine list'}</div>
                                         </TableCell>
-                                        <TableCell className="py-3 text-right font-mono text-lg font-bold text-red-600">{i.buy}</TableCell>
+                                        <TableCell className="py-3 text-right font-mono text-lg font-bold text-red-600 dark:text-red-400">{i.buy}</TableCell>
                                         <TableCell className="py-3 text-right font-mono">{i.needed}</TableCell>
                                         <TableCell className="py-3 text-right font-mono">{i.stock}</TableCell>
                                         <TableCell className="whitespace-nowrap py-3 text-sm"><NeededBy date={i.needed_by} today={today} /></TableCell>
@@ -64,7 +64,7 @@ const Buying = ({ items, today, canEnterBills = false }) => {
                 )}
                 {covered.length > 0 && (
                     <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
-                        <span className="font-semibold text-green-600">Enough in stock:</span> {covered.map((i) => `${i.name} (${i.needed} of ${i.stock})`).join(', ')}
+                        <span className="font-semibold text-green-600 dark:text-green-400">Enough in stock:</span> {covered.map((i) => `${i.name} (${i.needed} of ${i.stock})`).join(', ')}
                     </p>
                 )}
             </CardContainer>

@@ -43,7 +43,7 @@ const PaymentModal = ({ show, onClose, url, title, children, fullAmount = 0, mod
                 {fullAmount > 0 && (
                     <button
                         type="button"
-                        className="text-xs text-blue-600 hover:underline"
+                        className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
                         onClick={() => form.setData('amount', Number(fullAmount).toFixed(2))}
                     >
                         Pay full outstanding

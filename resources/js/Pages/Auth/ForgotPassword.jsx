@@ -24,7 +24,7 @@ export default function ForgotPassword({ status }) {
             <div className="mb-6">
                 <Link
                     href={route('login')}
-                    className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-mainColor transition-colors gap-1.5"
+                    className="inline-flex items-center text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-mainColor transition-colors gap-1.5"
                 >
                     <HiArrowLeft className="w-4 h-4" />
                     Back to sign in

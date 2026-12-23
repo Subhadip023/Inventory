@@ -330,9 +330,9 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
                             />
                             {gstSuggestion && (
                                 sameRate(universalProductForm.data.gst_rate, gstSuggestion.gst_rate) ? (
-                                    <p className="text-[11px] text-green-600 mt-1">Matches HSN {gstSuggestion.hsn_prefix}* rule ({gstSuggestion.gst_rate}%).</p>
+                                    <p className="text-[11px] text-green-600 dark:text-green-400 mt-1">Matches HSN {gstSuggestion.hsn_prefix}* rule ({gstSuggestion.gst_rate}%).</p>
                                 ) : (
-                                    <p className="text-[11px] text-amber-600 mt-1">
+                                    <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
                                         HSN {gstSuggestion.hsn_prefix}* is usually {gstSuggestion.gst_rate}%.{' '}
                                         <button type="button" className="underline font-semibold" onClick={() => universalProductForm.setData('gst_rate', String(gstSuggestion.gst_rate))}>Use {gstSuggestion.gst_rate}%</button>
                                         {' '}(keep yours if this product is an exception, e.g. a Nil-rated life-saving drug).
@@ -453,7 +453,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
                                                 <HighlightText text={prod.name} search={searchText} />
                                             </div>
                                             {prod.salt_composition && (
-                                                <div className="text-xs text-slate-500 font-mono">
+                                                <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                                                     <HighlightText text={prod.salt_composition} search={searchText} />
                                                 </div>
                                             )}
@@ -475,10 +475,10 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
                                             </span>
                                         </TableCell>
                                         <TableCell className="py-3 text-xs font-mono">
-                                            {prod.gst_rate !== null && prod.gst_rate !== '' ? `${Number(prod.gst_rate)}%` : <span className="text-red-600 font-semibold">Missing</span>}
+                                            {prod.gst_rate !== null && prod.gst_rate !== '' ? `${Number(prod.gst_rate)}%` : <span className="text-red-600 dark:text-red-400 font-semibold">Missing</span>}
                                             {prod.suggested_gst !== null && prod.suggested_gst !== undefined && !sameRate(prod.gst_rate, prod.suggested_gst) && (
                                                 <Tooltip content={`HSN rule says ${prod.suggested_gst}%. Check this product.`}>
-                                                    <span className="ml-1 inline-block px-1 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">≠ {prod.suggested_gst}%</span>
+                                                    <span className="ml-1 inline-block px-1 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 text-[10px] font-bold">≠ {prod.suggested_gst}%</span>
                                                 </Tooltip>
                                             )}
                                         </TableCell>

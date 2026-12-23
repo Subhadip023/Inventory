@@ -112,14 +112,14 @@ const Shops = ({ shops, filters = {}, counts }) => {
                                     <TableRow key={shop.id}>
                                         <TableCell className="py-3">
                                             <div className="font-semibold text-slate-800 dark:text-white">{shop.name}</div>
-                                            <div className="text-xs text-slate-500">
+                                            <div className="text-xs text-slate-500 dark:text-slate-400">
                                                 {shop.gst_number ? `GST ${shop.gst_number}` : 'No GST number'}
                                                 {shop.registration_number ? ` · DL ${shop.registration_number}` : ''}
                                             </div>
                                         </TableCell>
                                         <TableCell className="py-3 text-sm">
                                             <div className="text-slate-800 dark:text-white">{shop.owner?.name || '—'}</div>
-                                            <div className="text-xs text-slate-500">{shop.owner?.email}</div>
+                                            <div className="text-xs text-slate-500 dark:text-slate-400">{shop.owner?.email}</div>
                                         </TableCell>
                                         <TableCell className="py-3">
                                             <Badge color={shop.type === 2 ? 'purple' : 'success'} className="w-fit">{shop.type_name}</Badge>

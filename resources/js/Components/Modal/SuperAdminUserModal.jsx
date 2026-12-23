@@ -86,7 +86,7 @@ const SuperAdminUserModal = ({ show, onClose, user, isSelf = false }) => {
                 <label className={`mt-4 flex items-start gap-3 rounded-lg border p-3 ${form.data.is_super_admin ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-900/20' : 'border-gray-200 dark:border-gray-700'}`}>
                     <input
                         type="checkbox"
-                        className="mt-1 rounded border-gray-300 text-red-600 focus:ring-red-500 disabled:opacity-50"
+                        className="mt-1 rounded border-gray-300 text-red-600 dark:text-red-400 focus:ring-red-500 disabled:opacity-50"
                         checked={form.data.is_super_admin}
                         disabled={isSelf}
                         onChange={(e) => form.setData('is_super_admin', e.target.checked)}
