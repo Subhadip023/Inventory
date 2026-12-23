@@ -41,7 +41,6 @@ On GitHub, open Settings > Environments, create `production`, limit its deployme
 | `DEPLOY_USER` | The server user, as shown by `whoami` |
 | `DEPLOY_PORT` | Only if SSH is not on port 22 |
 | `DEPLOY_SSH_KEY` | All of `cat ~/github_deploy` |
-| `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan -t ed25519 SERVER_IP` (add `-p PORT` if not 22), run on the server |
 
 Then delete the key files from the server: `rm ~/github_deploy ~/github_deploy.pub`. Never put the private key in the repository or a chat.
 
