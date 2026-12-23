@@ -1,0 +1,89 @@
+# Every push to main (a merged pull request) is tested, then put live by running
+# deploy.sh on the server. Set-up steps are in README.md, "Automatic deploy".
+#
+# This repository's logs are public: never print server output here. It goes to
+# storage/logs/deploy.log on the server.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, intl, gd, zip
+          coverage: none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Run deploy.sh on the server
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "::warning::Not deployed: the DEPLOY_ secrets are not set. See README.md, Automatic deploy."
+            exit 0
+          fi
+
+          # The server pulls the newest main. If that is no longer the code
+          # tested here, leave it to the run that tests it.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::notice::Not deployed: main has moved on. The newer run deploys it."
+            exit 0
+          fi
+
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+          # The key is tied to one command on the server, which runs deploy.sh.
+          if ssh -i ~/.ssh/deploy_key -p "${PORT:-22}" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              "$SSH_USER@$HOST" deploy > /dev/null 2> ssh_error; then
+            echo "Deployed."
+          else
+            code=$?
+            if [ "$code" = 255 ]; then
+              echo "::error::Could not connect to the server. Check the DEPLOY_ secrets and that SSH is open."
+            else
+              echo "::error::deploy.sh failed. See the end of storage/logs/deploy.log on the server."
+            fi
+            exit 1
+          fi
