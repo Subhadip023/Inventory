@@ -14,7 +14,7 @@
 #   6. bun install (exactly what bun.lock says); then bun run build.
 #   7. php artisan optimize:clear and queue:restart.
 #
-# Needs Bun 1.2 or newer, and Node (Vite runs on it).
+# Needs Bun 1.2 or newer. Node is not needed: Bun runs Vite when it is missing.
 #
 set -euo pipefail
 
@@ -44,12 +44,11 @@ env_value() {
 export PATH="$PATH:${BUN_INSTALL:-$HOME/.bun}/bin"
 step "Checking tools"
 command -v bun >/dev/null || fail "Bun not found. Install it (https://bun.sh/docs/installation), then run this again. Nothing was changed."
-command -v node >/dev/null || fail "Node not found. Vite needs it to build. Nothing was changed."
 BUN_VERSION=$(bun --version)
 case "$BUN_VERSION" in
     0.*|1.0.*|1.1.*) fail "Bun $BUN_VERSION is too old to read bun.lock. Run 'bun upgrade'. Nothing was changed." ;;
 esac
-echo "Bun $BUN_VERSION, Node $(node --version)"
+echo "Bun $BUN_VERSION"
 
 step "Checking for local changes"
 if ! git diff --quiet || ! git diff --cached --quiet; then
