@@ -128,10 +128,10 @@ const Index = ({ orders, filters = {}, isDefaultView = false, presets = {}, staf
                   return (
                     <TableRow key={order.id} className={`${selected.includes(order.id) ? 'bg-blue-50 dark:bg-gray-700' : ''} ${order.cancelled_at ? 'opacity-60' : ''}`}>
                       <TableCell>
-                        <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} title="Select to print" aria-label={`Select bill #${order.id}`} />
+                        <Checkbox checked={selected.includes(order.id)} onChange={() => toggle(order.id)} title="Select to print" aria-label={`Select bill ${order.bill_no}`} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <Link href={route('orders.show', order.id)} className="font-semibold text-blue-600 hover:underline">#{order.id}</Link>
+                        <Link href={route('orders.show', order.id)} className="font-semibold text-blue-600 hover:underline">{order.bill_no}</Link>
                         <div className={`text-xs ${when.isToday ? 'text-green-600' : ''}`}>{when.time}</div>
                         {(order.cancelled_at || order.payment_status !== 'paid') && <div className="mt-1 xl:hidden"><PaymentBadge order={order} /></div>}
                       </TableCell>

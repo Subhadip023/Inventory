@@ -124,7 +124,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                             <Table hoverable>
                                 <TableHead>
                                     <TableRow>
-                                        <TableHeadCell>Bill #</TableHeadCell>
+                                        <TableHeadCell>Bill no.</TableHeadCell>
                                         <TableHeadCell>Date</TableHeadCell>
                                         <TableHeadCell className="text-right">Items</TableHeadCell>
                                         <TableHeadCell className="text-right">Amount</TableHeadCell>
@@ -139,8 +139,8 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                                         const due = o.cancelled_at ? 0 : Math.max(0, Number(o.net_amount) - Number(o.returned_amount) - Number(o.paid_amount));
                                         return (
                                             <TableRow key={o.id} className={o.cancelled_at ? 'opacity-60' : ''}>
-                                                <TableCell className="py-3 font-mono">
-                                                    <Link href={route('orders.show', o.id)} className="text-blue-600 hover:underline dark:text-blue-400">#{o.id}</Link>
+                                                <TableCell className="whitespace-nowrap py-3 font-mono">
+                                                    <Link href={route('orders.show', o.id)} className="text-blue-600 hover:underline dark:text-blue-400">{o.bill_no}</Link>
                                                 </TableCell>
                                                 <TableCell className="py-3 text-sm">{formatDate(o.created_at)}</TableCell>
                                                 <TableCell className="py-3 text-right font-mono">{o.order_items_count}</TableCell>
@@ -194,7 +194,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                                                 <TableCell className="py-3 text-sm">
                                                     {e.order_id ? (
                                                         <Link href={route('orders.show', e.order_id)} className="text-blue-600 hover:underline dark:text-blue-400">
-                                                            {e.note || `Bill #${e.order_id}`}
+                                                            {e.note || `Bill ${e.order?.bill_no ?? ''}`}
                                                         </Link>
                                                     ) : (
                                                         e.note || '—'

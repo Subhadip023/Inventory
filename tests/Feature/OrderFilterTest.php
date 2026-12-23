@@ -110,12 +110,12 @@ class OrderFilterTest extends TestCase
 
         $this->assertFinds(['search' => 'asha'], [$a]);
         $this->assertFinds(['search' => '98765'], [$a]);
-        foreach (["{$guest->id}", "#{$guest->id}", 'INV-'.str_pad((string) $guest->id, 6, '0', STR_PAD_LEFT)] as $number) {
+        foreach (["{$guest->bill_seq}", "#{$guest->bill_seq}", $guest->bill_no, strtolower($guest->bill_no)] as $number) {
             $this->assertFinds(['search' => $number], [$guest]);
         }
         $this->assertFinds(['search' => 'nobody'], []);
         // The search must not loosen the other filters.
-        $this->assertFinds(['search' => (string) $b->id, 'status' => 'due'], []);
+        $this->assertFinds(['search' => $b->bill_no, 'status' => 'due'], []);
     }
 
     public function test_staff_filter_and_other_shops_stay_hidden(): void
@@ -174,7 +174,7 @@ class OrderFilterTest extends TestCase
         $this->assertFinds([], [$today]);
         $this->assertFinds(['page' => 1], [$today]);
         $this->assertFinds(['all' => 1], [$yesterday, $today]);
-        $this->assertFinds(['search' => (string) $yesterday->id], [$yesterday]);
+        $this->assertFinds(['search' => $yesterday->bill_no], [$yesterday]);
         $this->assertFinds(['status' => 'paid'], [$yesterday, $today]);
 
         $this->open()->assertInertia(fn (Assert $page) => $page->where('isDefaultView', true)

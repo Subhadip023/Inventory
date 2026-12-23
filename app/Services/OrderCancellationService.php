@@ -31,10 +31,10 @@ class OrderCancellationService
             // Locked so two clicks can't put the stock back twice.
             $order = Order::lockForUpdate()->findOrFail($order->id);
             if ($order->isCancelled()) {
-                throw new \RuntimeException("Bill #{$order->id} is already cancelled.");
+                throw new \RuntimeException("Bill {$order->bill_no} is already cancelled.");
             }
             if ($order->returns()->exists()) {
-                throw new \RuntimeException("Bill #{$order->id} has returned items. Return the remaining items instead of cancelling it.");
+                throw new \RuntimeException("Bill {$order->bill_no} has returned items. Return the remaining items instead of cancelling it.");
             }
 
             $customer = $order->customer_id ? Customer::lockForUpdate()->find($order->customer_id) : null;
@@ -58,9 +58,9 @@ class OrderCancellationService
                 // entered in the ledger has nothing to take off.
                 $received = round($paid - (float) $order->advance_used, 2);
                 $inLedger = round((float) $order->ledgerEntries()->sum('amount'), 2);
-                $this->adjust($order, -1 * $received - $inLedger, "Bill #{$order->id} cancelled: {$reason}");
+                $this->adjust($order, -1 * $received - $inLedger, "Bill {$order->bill_no} cancelled: {$reason}");
                 if ($refund > 0) {
-                    $this->adjust($order, $refund, "Refund for cancelled Bill #{$order->id} (".($refundMode ?? 'cash').')');
+                    $this->adjust($order, $refund, "Refund for cancelled Bill {$order->bill_no} (".($refundMode ?? 'cash').')');
                 }
             }
 

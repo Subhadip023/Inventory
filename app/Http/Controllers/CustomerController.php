@@ -73,13 +73,14 @@ class CustomerController extends Controller
             ->withCount('orderItems')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->get(['id', 'customer_id', 'net_amount', 'returned_amount', 'paid_amount', 'payment_status', 'created_at', 'cancelled_at']);
+            ->get(['id', 'bill_no', 'customer_id', 'net_amount', 'returned_amount', 'paid_amount', 'payment_status', 'created_at', 'cancelled_at']);
 
         // Statement with a running balance, computed oldest first and shown newest first.
         $balance = 0.0;
         $ledger = $customer->ledgerEntries()
             ->orderBy('created_at')
             ->orderBy('id')
+            ->with('order:id,bill_no')
             ->get(['id', 'order_id', 'type', 'amount', 'note', 'created_at'])
             ->map(function ($entry) use (&$balance) {
                 $balance = round($balance + (float) $entry->amount, 2);

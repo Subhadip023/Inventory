@@ -85,7 +85,7 @@ class InvoiceTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Orders/Invoice')
-                ->where('invoice.number', sprintf('INV-%06d', $order->id))
+                ->where('invoice.number', $order->bill_no)
                 ->where('shop.gst_number', '19ABCDE1234F1Z5')
                 ->where('shop.dl_number', 'WB/KOL/20B-1, 21B-2')
                 ->where('shop.upi_id', 'shop@upi')

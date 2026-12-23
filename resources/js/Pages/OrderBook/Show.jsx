@@ -92,7 +92,7 @@ const Show = ({ request, isOpen, today }) => {
                         <ul className="space-y-1 text-sm">
                             {request.orders.map((o) => (
                                 <li key={o.id} className={o.cancelled_at ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'}>
-                                    <Link href={route('orders.show', o.id)} className="text-blue-600 hover:underline dark:text-blue-400">Bill #{o.id}</Link>
+                                    <Link href={route('orders.show', o.id)} className="text-blue-600 hover:underline dark:text-blue-400">Bill {o.bill_no}</Link>
                                     {' · '}{formatDate(o.created_at)} · {formatCurrency(o.net_amount)}{o.cancelled_at && ' · cancelled'}
                                 </li>
                             ))}

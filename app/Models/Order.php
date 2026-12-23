@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Support\FinancialYear;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Order extends Model
 {
@@ -48,9 +51,35 @@ class Order extends Model
         'returned_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'advance_used' => 'decimal:2',
+        'bill_seq' => 'integer',
         'cancelled_at' => 'datetime',
         'refund_amount' => 'decimal:2',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Order $order) {
+            if ($order->bill_no === null && $order->shop_id) {
+                [$order->bill_no, $order->bill_seq] = self::nextNumber((int) $order->shop_id, $order->created_at ?? now());
+            }
+        });
+    }
+
+    /**
+     * The shop's next bill number, e.g. INV/26-27/0001. Must run in the same
+     * transaction as the bill: then two bills at once wait for each other, and a
+     * bill that fails to save gives its number back.
+     *
+     * @return array{0: string, 1: int}
+     */
+    private static function nextNumber(int $shopId, CarbonInterface $at): array
+    {
+        $series = ['shop_id' => $shopId, 'year' => FinancialYear::label($at)];
+        DB::table('bill_counters')->upsert([$series + ['last_number' => 1]], ['shop_id', 'year'], ['last_number' => DB::raw('bill_counters.last_number + 1')]);
+        $number = (int) DB::table('bill_counters')->where($series)->value('last_number');
+
+        return [sprintf('INV/%s/%04d', $series['year'], $number), $number];
+    }
 
     public function shop()
     {

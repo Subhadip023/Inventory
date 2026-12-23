@@ -17,12 +17,12 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
     const due = order.cancelled_at ? 0 : Math.max(0, Number(order.net_amount) - returned - Number(order.paid_amount));
 
     return (
-        <DashboardLayout head={`Bill #${order.id}`}>
+        <DashboardLayout head={`Bill ${order.bill_no}`}>
             {canCancel && <CancelBillModal show={cancelOpen} onClose={() => setCancelOpen(false)} order={order} />}
             {canReturn && <ReturnItemsModal show={returnOpen} onClose={() => setReturnOpen(false)} order={order} lines={lines} />}
             <div className='flex flex-wrap items-center gap-2'>
                  <Link href={route('orders.index')} className=""><MdArrowBack className='text-2xl hover:scale-110' /></Link>
-                <h1 className="mr-auto text-2xl font-bold text-mainColor sm:text-3xl">Bill #{order.id}</h1>
+                <h1 className="mr-auto text-2xl font-bold text-mainColor sm:text-3xl">Bill {order.bill_no}</h1>
                 {canReturn && (
                     <button type="button" onClick={() => setReturnOpen(true)} className="flex items-center gap-x-2 rounded-md border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-900/30">
                         <HiReply className="text-lg" /> Return items
