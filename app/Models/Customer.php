@@ -39,6 +39,12 @@ class Customer extends Model
         return $this->hasMany(Order::class, 'customer_id');
     }
 
+    /** Phone orders in the order book. */
+    public function requests()
+    {
+        return $this->hasMany(CustomerRequest::class);
+    }
+
     public function payments()
     {
         return $this->hasMany(Payment::class, 'customer_id');

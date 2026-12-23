@@ -47,7 +47,7 @@ const PurchaseLine = ({ n, line, total, gstSlabs, isWholesale, onChange, onRemov
                 {field('expiry_date', 'Expiry', { type: 'date', wide: true })}
                 {field('quantity', 'Qty')}
                 {field('free_quantity', 'Free qty')}
-                {field('rate', 'Rate, excl. GST')}
+                {field('rate', 'Rate ex-GST')}
                 {field('discount', 'Discount %')}
                 <div>
                     <Label htmlFor={`gst_${n}`} className="mb-1 block text-xs">GST %</Label>

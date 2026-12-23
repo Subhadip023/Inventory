@@ -127,7 +127,7 @@ class CustomerController extends Controller
         if (Gate::denies('delete', $customer)) {
             abort_unless(Gate::allows('view', $customer), 403);
 
-            return redirect()->back()->with('error', 'Customers with bills cannot be deleted; their history must be kept.');
+            return redirect()->back()->with('error', 'Customers with bills or phone orders cannot be deleted; their history must be kept.');
         }
 
         $customer->delete();

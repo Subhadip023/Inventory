@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class OrderCancellationService
 {
-    public function __construct(private CustomerPaymentService $payments)
+    public function __construct(private CustomerPaymentService $payments, private OrderBookService $orderBook)
     {
     }
 
@@ -72,6 +72,11 @@ class OrderCancellationService
                 'refund_amount' => $refund,
                 'refund_mode' => $refund > 0 ? ($refundMode ?? 'cash') : null,
             ]);
+
+            // The customer is waiting for these goods again.
+            if ($order->customerRequest) {
+                $this->orderBook->refresh($order->customerRequest);
+            }
 
             // Money kept as an advance pays the customer's other open bills first.
             if ($customer) {

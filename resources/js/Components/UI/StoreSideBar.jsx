@@ -4,6 +4,7 @@ import {
     HiArrowSmRight,
     HiChartPie,
     HiCalculator,
+    HiClipboardList,
     HiClock,
     HiOutlineMinusSm,
     HiOutlinePlusSm,
@@ -26,7 +27,7 @@ const customSidebarTheme = {
 };
 
 const StoreSideBar = ({ classNames = '', signOut }) => {
-    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing, can_manage_purchases: canManagePurchases } = usePage().props;
+    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing, can_manage_purchases: canManagePurchases, order_book_count: phoneOrders } = usePage().props;
 
     return (
         <section className={`h-full ${classNames}`}>
@@ -60,6 +61,17 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
 
                         <SidebarItem as={Link} href={route('orders.index')} active={route().current('orders.*')} icon={HiDocumentText}>
                             Orders
+                        </SidebarItem>
+
+                        <SidebarItem
+                            as={Link}
+                            href={route('order-book.index')}
+                            active={route().current('order-book.*')}
+                            icon={HiClipboardList}
+                            label={phoneOrders > 0 ? String(phoneOrders) : undefined}
+                            title={phoneOrders > 0 ? `${phoneOrders} phone order(s) to supply` : undefined}
+                        >
+                            Order book
                         </SidebarItem>
 
                         {canManagePurchases && (

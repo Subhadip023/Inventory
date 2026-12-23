@@ -125,6 +125,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
     const save = () => {
         form.transform(() => ({
             customer_id: customerId,
+            customer_request_id: customerId === copy?.customer_id ? copy?.request?.id ?? null : null,
             items: filledRows.map(({ row, qty }) => ({ product: { value: row.productId }, quantity: qty })),
             discount: discountPct,
             paid_amount: paidAmount,
@@ -157,8 +158,13 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
 
                 {copy && (
                     <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
-                        Copied from Bill #{copy.order_id}. Fix what was wrong, then save. Prices are today's.
-                        {copy.missing.length > 0 && <div className="font-semibold">Not copied (no sellable stock): {copy.missing.join(', ')}</div>}
+                        {copy.order_id
+                            ? <>Copied from Bill #{copy.order_id}. Fix what was wrong, then save. Prices are today's.</>
+                            : <>For phone order {copy.request.number}. Check it, then save. What you leave out stays waiting.</>}
+                        {copy.request?.note && <div>Note: {copy.request.note}</div>}
+                        {copy.promised?.length > 0 && <div>Price promised: {copy.promised.map((p) => `${p.name} ${formatCurrency(p.promised_price)}`).join(', ')}. The bill uses your shop's prices.</div>}
+                        {copy.missing.length > 0 && <div className="font-semibold">{copy.order_id ? 'Not copied (no sellable stock)' : 'Not enough stock, left out'}: {copy.missing.join(', ')}</div>}
+                        {copy.request && customerId !== copy.customer_id && <div className="font-semibold text-red-600">You changed the customer, so this bill won't count for the phone order.</div>}
                     </div>
                 )}
 

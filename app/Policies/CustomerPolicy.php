@@ -43,10 +43,10 @@ class CustomerPolicy
     }
 
     /**
-     * Customers with bills cannot be deleted: their ledger would be lost.
+     * Customers with bills or phone orders cannot be deleted: their history would be lost.
      */
     public function delete(User $user, Customer $customer): bool
     {
-        return $this->inCurrentShop($user, $customer) && !$customer->orders()->exists();
+        return $this->inCurrentShop($user, $customer) && !$customer->orders()->exists() && !$customer->requests()->exists();
     }
 }
