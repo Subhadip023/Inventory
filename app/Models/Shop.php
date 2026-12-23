@@ -136,6 +136,11 @@ class Shop extends Model
         return $this->hasMany(Product::class);
     }
 
+    public function orderReturns()
+    {
+        return $this->hasMany(OrderReturn::class);
+    }
+
     public function orders()
     {
         return $this->hasMany(Order::class);

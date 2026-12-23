@@ -78,6 +78,14 @@ class OrderPolicy
     }
 
     /**
+     * Returns hand out money, so staff need the permission for it.
+     */
+    public function returnItems(User $user, Order $order): bool
+    {
+        return $this->belongsToCurrentShop($order) && $user->canReturnItems((int) $order->shop_id);
+    }
+
+    /**
      * Determine whether the user can restore the order.
      */
     public function restore(User $user, Order $order): bool

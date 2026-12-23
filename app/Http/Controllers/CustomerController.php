@@ -73,7 +73,7 @@ class CustomerController extends Controller
             ->withCount('orderItems')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->get(['id', 'customer_id', 'net_amount', 'paid_amount', 'payment_status', 'created_at', 'cancelled_at']);
+            ->get(['id', 'customer_id', 'net_amount', 'returned_amount', 'paid_amount', 'payment_status', 'created_at', 'cancelled_at']);
 
         // Statement with a running balance, computed oldest first and shown newest first.
         $balance = 0.0;

@@ -125,6 +125,12 @@ class User extends Authenticatable
         return $this->ownsShop($shopId) || $this->checkPermissionTo('orders.manage_profit');
     }
 
+    /** Take back sold items: the owner, or a role with orders.return_items. */
+    public function canReturnItems(int $shopId): bool
+    {
+        return $this->ownsShop($shopId) || $this->checkPermissionTo('orders.return_items');
+    }
+
     /** Pricing formulas: wholesale shops only, for the owner or a super admin. */
     public function canManagePricing(Shop $shop): bool
     {

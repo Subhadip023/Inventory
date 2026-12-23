@@ -23,6 +23,7 @@ class Order extends Model
         'tax_amount',
         'round_off',
         'net_amount',
+        'returned_amount',
         'paid_amount',
         'advance_used',
         'payment_status',
@@ -43,6 +44,7 @@ class Order extends Model
         'tax_amount' => 'decimal:2',
         'round_off' => 'decimal:2',
         'net_amount' => 'decimal:2',
+        'returned_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'advance_used' => 'decimal:2',
         'cancelled_at' => 'datetime',
@@ -95,6 +97,17 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function returns()
+    {
+        return $this->hasMany(OrderReturn::class)->orderBy('id');
+    }
+
+    /** What the customer still has to pay on this bill. */
+    public function due(): float
+    {
+        return $this->isCancelled() ? 0.0 : max(0.0, round((float) $this->net_amount - (float) $this->returned_amount - (float) $this->paid_amount, 2));
+    }
+
     public function payments()
     {
         return $this->hasMany(Payment::class, 'order_id');
@@ -112,15 +125,20 @@ class Order extends Model
 
     /**
      * Recalculates paid_amount and payment_status derived from associated payments
-     * and any part settled from the customer's advance.
+     * and any part settled from the customer's advance, less money given back
+     * (or moved to their account) for returned items.
      */
     public function recalculatePaymentStatus(): void
     {
-        $paidSum = round((float) $this->payments()->sum('amount') + (float) $this->advance_used, 2);
+        $paidSum = round((float) $this->payments()->sum('amount') + (float) $this->advance_used
+            - (float) $this->returns()->sum('refund_amount') - (float) $this->returns()->sum('kept_amount'), 2);
         $targetTotal = (float) $this->net_amount > 0 ? (float) $this->net_amount : (float) $this->grand_total;
 
+        $returned = (float) $this->returned_amount;
+        $targetTotal = round($targetTotal - $returned, 2);
+
         $status = 'unpaid';
-        if ($paidSum >= $targetTotal && $targetTotal > 0) {
+        if ($paidSum >= $targetTotal && ($targetTotal > 0 || $returned > 0)) {
             $status = 'paid';
         } elseif ($paidSum > 0) {
             $status = 'partial';

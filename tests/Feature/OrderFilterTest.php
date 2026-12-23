@@ -97,7 +97,7 @@ class OrderFilterTest extends TestCase
         $this->assertFinds([], [$paid, $part, $unpaid, $cancelled]);
 
         $this->open(['from' => '2026-03-15'])->assertInertia(fn (Assert $page) => $page
-            ->where('summary', ['bills' => 3, 'cancelled' => 1, 'amount' => 300, 'due' => 160]));
+            ->where('summary', ['bills' => 3, 'cancelled' => 1, 'amount' => 300, 'returned' => 0, 'due' => 160]));
     }
 
     public function test_search_by_bill_number_customer_or_phone(): void

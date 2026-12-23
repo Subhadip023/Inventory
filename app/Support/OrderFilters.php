@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class OrderFilters
 {
-    public const STATUSES = ['paid', 'due', 'cancelled'];
+    public const STATUSES = ['paid', 'due', 'returned', 'cancelled'];
 
     private function __construct(
         public readonly string $search,
@@ -55,11 +55,28 @@ class OrderFilters
 
     public function apply(Builder $orders): Builder
     {
-        return $orders
+        return $this->applyBill($this->applyDates($orders));
+    }
+
+    /** Returns made in the chosen dates, on bills that match the other filters. */
+    public function applyToReturns(Builder $returns): Builder
+    {
+        return $this->applyDates($returns)->whereHas('order', fn ($q) => $this->applyBill($q));
+    }
+
+    private function applyDates(Builder $q): Builder
+    {
+        return $q
             ->when($this->from, fn ($q) => $q->where('created_at', '>=', self::startOfDay($this->from)))
-            ->when($this->to, fn ($q) => $q->where('created_at', '<', self::startOfDay($this->to, 1)))
+            ->when($this->to, fn ($q) => $q->where('created_at', '<', self::startOfDay($this->to, 1)));
+    }
+
+    private function applyBill(Builder $orders): Builder
+    {
+        return $orders
             ->when($this->staff, fn ($q) => $q->where('created_by', $this->staff))
             ->when($this->status === 'cancelled', fn ($q) => $q->whereNotNull('cancelled_at'))
+            ->when($this->status === 'returned', fn ($q) => $q->where('returned_amount', '>', 0))
             ->when($this->status === 'paid', fn ($q) => $q->notCancelled()->where('payment_status', 'paid'))
             ->when($this->status === 'due', fn ($q) => $q->notCancelled()->where('payment_status', '!=', 'paid'))
             ->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $this->applySearch($q)));
