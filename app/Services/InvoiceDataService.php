@@ -16,11 +16,6 @@ class InvoiceDataService
 {
     private const ITEM = ['product.universalProduct', 'batch'];
 
-    public static function billNumber(Order $order): string
-    {
-        return 'INV-'.str_pad((string) $order->id, 6, '0', STR_PAD_LEFT);
-    }
-
     /**
      * Everything the printed invoice needs for one order.
      */
@@ -30,7 +25,7 @@ class InvoiceDataService
         $items = $order->orderItems->map(fn (OrderItem $item) => $this->line($item, (int) $item->quantity, $item))->values();
 
         return $this->sheet($order, $items, (float) $order->tax_amount, [
-            'number' => self::billNumber($order),
+            'number' => $order->bill_no,
             'order_id' => $order->id,
             'date' => $order->created_at,
             'billed_by' => optional($order->createdBy)->name,
@@ -65,7 +60,7 @@ class InvoiceDataService
             'date' => $return->created_at,
             'billed_by' => optional($return->createdBy)->name,
             'payment_modes' => [],
-            'against' => ['number' => self::billNumber($order), 'date' => $order->created_at],
+            'against' => ['number' => $order->bill_no, 'date' => $order->created_at],
             'reason' => $return->reason,
         ], [
             'subtotal' => (float) $return->grand_total,

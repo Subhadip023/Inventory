@@ -86,7 +86,7 @@ class OrderBookController extends Controller
     public function show(CustomerRequest $customerRequest)
     {
         $shopId = $this->shopId($customerRequest);
-        $customerRequest->load(['customer:id,name,phone', 'items', 'createdBy:id,name', 'orders:id,customer_request_id,net_amount,cancelled_at,created_at']);
+        $customerRequest->load(['customer:id,name,phone', 'items', 'createdBy:id,name', 'orders:id,bill_no,customer_request_id,net_amount,cancelled_at,created_at']);
         $stock = $this->book->stock($shopId);
         $customerRequest->items->each(fn ($i) => $i->setAttribute('stock', $stock->get($i->universal_product_id, 0)));
 

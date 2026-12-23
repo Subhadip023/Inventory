@@ -58,7 +58,7 @@ const ReturnItemsModal = ({ show, onClose, order, lines }) => {
     return (
         <Modal show={show} onClose={close} maxWidth="2xl">
             <form onSubmit={submit} className="m-5 space-y-4 sm:mx-8">
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Return items of Bill #{order.id}</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Return items of Bill {order.bill_no}</h2>
 
                 <ul className="max-h-[45vh] divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
                     {items.map((item) => {

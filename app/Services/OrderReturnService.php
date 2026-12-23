@@ -71,7 +71,7 @@ class OrderReturnService
             // Locked so two clicks can't return the same items twice.
             $order = Order::lockForUpdate()->findOrFail($order->id);
             if ($order->isCancelled()) {
-                throw new \RuntimeException("Bill #{$order->id} is cancelled, so nothing can be returned on it.");
+                throw new \RuntimeException("Bill {$order->bill_no} is cancelled, so nothing can be returned on it.");
             }
             $customer = $order->customer_id ? Customer::lockForUpdate()->find($order->customer_id) : null;
 
@@ -100,7 +100,7 @@ class OrderReturnService
                 'shop_id' => $order->shop_id,
                 'order_id' => $order->id,
                 'created_by' => $by->id,
-                'number' => (int) OrderReturn::where('shop_id', $order->shop_id)->max('number') + 1,
+                'number' => (int) OrderReturn::where('shop_id', $order->shop_id)->lockForUpdate()->max('number') + 1,
                 'reason' => $reason,
                 'grand_total' => $sum('gross'),
                 'discount_amount' => $sum('discount_amount'),
@@ -182,7 +182,7 @@ class OrderReturnService
 
     private function enterInLedger(Order $order, OrderReturn $return): void
     {
-        $name = "{$return->label}, Bill #{$order->id}";
+        $name = "{$return->label}, Bill {$order->bill_no}";
 
         // An old bill that was never charged to the account gets no credit for
         // what was still due on it, only for money the shop now holds.

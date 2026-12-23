@@ -159,7 +159,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                 {copy && (
                     <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
                         {copy.order_id
-                            ? <>Copied from Bill #{copy.order_id}. Fix what was wrong, then save. Prices are today's.</>
+                            ? <>Copied from Bill {copy.bill_no}. Fix what was wrong, then save. Prices are today's.</>
                             : <>For phone order {copy.request.number}. Check it, then save. What you leave out stays waiting.</>}
                         {copy.request?.note && <div>Note: {copy.request.note}</div>}
                         {copy.promised?.length > 0 && <div>Price promised: {copy.promised.map((p) => `${p.name} ${formatCurrency(p.promised_price)}`).join(', ')}. The bill uses your shop's prices.</div>}

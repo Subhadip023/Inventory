@@ -123,7 +123,7 @@ class CustomerPaymentService
                     'order_id' => $order->id,
                     'type' => 'payment',
                     'amount' => -1 * $part,
-                    'note' => 'Payment received for Bill #'.$order->id.' ('.$mode.')',
+                    'note' => 'Payment received for Bill '.$order->bill_no.' ('.$mode.')',
                 ]);
 
                 $order->recalculatePaymentStatus();

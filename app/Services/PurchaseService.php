@@ -8,6 +8,7 @@ use App\Models\Shop;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
 use App\Models\User;
+use App\Support\FinancialYear;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -140,7 +141,7 @@ class PurchaseService
     /** Suppliers start their numbers again each financial year (April to March). */
     private function refuseDuplicate(Supplier $supplier, string $billNo, Carbon $date): void
     {
-        $start = Carbon::create($date->month >= 4 ? $date->year : $date->year - 1, 4, 1);
+        $start = FinancialYear::start($date);
         $existing = $supplier->purchases()->notCancelled()
             ->whereRaw('LOWER(bill_no) = ?', [mb_strtolower($billNo)])
             ->whereDate('bill_date', '>=', $start->toDateString())

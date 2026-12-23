@@ -467,7 +467,7 @@ class OrderController extends Controller
                 'order_id' => $order->id,
                 'type' => 'sale',
                 'amount' => $netAmount,
-                'note' => 'Bill #' . $order->id . ' sale',
+                'note' => 'Bill ' . $order->bill_no . ' sale',
             ]);
 
             // Negative entry: Payment received
@@ -478,7 +478,7 @@ class OrderController extends Controller
                     'order_id' => $order->id,
                     'type' => 'payment',
                     'amount' => -1 * $initialPaidAmount,
-                    'note' => 'Bill #' . $order->id . ' initial payment',
+                    'note' => 'Bill ' . $order->bill_no . ' initial payment',
                 ]);
             }
 
@@ -567,7 +567,7 @@ class OrderController extends Controller
             return redirect()->back()->withErrors(['paid_action' => $e->getMessage()])->with('error', $e->getMessage());
         }
 
-        $message = "Bill #{$order->id} cancelled.";
+        $message = "Bill {$order->bill_no} cancelled.";
 
         return $notReturned > 0
             ? redirect()->route('orders.show', $order)->with('warning', "{$message} {$notReturned} unit(s) could not be put back: their batch no longer exists. Add them on Stock / Batches.")
@@ -642,6 +642,7 @@ class OrderController extends Controller
 
         return [
             'order_id' => $order->id,
+            'bill_no' => $order->bill_no,
             'customer_id' => $order->customer_id,
             // The corrected bill supplies the same phone order.
             'request' => $order->customerRequest?->isOpen() ? $order->customerRequest->only(['id', 'number']) : null,

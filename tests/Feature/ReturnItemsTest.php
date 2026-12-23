@@ -302,7 +302,7 @@ class ReturnItemsTest extends TestCase
         $this->assertSame(1, $return->number);
         $this->in()->get("/orders/returns/{$return->id}")->assertInertia(fn (Assert $page) => $page
             ->component('Orders/Invoice')->where('invoice.title', 'Credit Note')->where('invoice.number', 'RET-000001')
-            ->where('invoice.against.number', 'INV-'.str_pad((string) $order->id, 6, '0', STR_PAD_LEFT))
+            ->where('invoice.against.number', $order->bill_no)
             ->where('items.0.quantity', 3)->where('totals.net', 315)->where('totals.taxable', 300)->where('totals.tax', 15)
             ->where('gst_summary.0.cgst', 7.5)
             ->where('totals.settled', [['label' => 'Taken off balance due', 'value' => 210], ['label' => 'Refunded (cash)', 'value' => 105]]));

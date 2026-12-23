@@ -42,7 +42,7 @@ const CancelBillModal = ({ show, onClose, order }) => {
     return (
         <Modal show={show} onClose={close} maxWidth="lg">
             <form onSubmit={submit} className="m-5 space-y-3 sm:mx-8">
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Cancel Bill #{order.id}</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Cancel Bill {order.bill_no}</h2>
                 <p className="text-sm text-slate-600 dark:text-slate-300">
                     The stock goes back to its batches and {formatCurrency(order.net_amount)} comes out of your sales. The bill stays on record, marked CANCELLED. This can't be undone.
                 </p>

@@ -98,7 +98,10 @@ class OrderFilters
             ->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $this->applySearch($q)));
     }
 
-    /** A bill number (12, #12 or INV-000012), or part of a customer's name or phone. */
+    /**
+     * Part of a customer's name or phone, or a bill number: 12 and #12 find the
+     * twelfth bill of any year, and the old bill 12; INV/26-27/0012 only that one.
+     */
     private function applySearch(Builder $q): void
     {
         $like = '%'.$this->search.'%';
@@ -106,8 +109,13 @@ class OrderFilters
             // Short numbers are bill numbers; they would match far too many phones.
             ->when(strlen($this->search) >= 4, fn ($c) => $c->orWhere('phone', 'like', $like)));
 
-        if (preg_match('/^(?:#|INV-?)?\s*(\d{1,18})$/i', $this->search, $m)) {
-            $q->orWhere('id', (int) $m[1]);
+        if (preg_match('/^#?\s*(\d{1,9})$/', $this->search, $m)) {
+            $q->orWhere('bill_seq', (int) $m[1])
+                ->orWhere(fn ($q) => $q->whereNull('bill_seq')->where('id', (int) $m[1]));
+        } elseif (preg_match('/^INV-?\s*(\d{1,9})$/i', $this->search, $m)) {
+            $q->orWhere('bill_no', sprintf('INV-%06d', $m[1]));
+        } elseif (preg_match('/\d/', $this->search) && str_contains($this->search, '/')) {
+            $q->orWhere('bill_no', 'like', $like);
         }
     }
 
