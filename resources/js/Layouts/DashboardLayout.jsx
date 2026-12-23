@@ -207,10 +207,7 @@ export default function DashboardLayout({ children, head, type }) {
                                 Dashboard
                             </DropdownItem>
                             <DropdownItem as={Link} href={route('profile.edit')}>
-                                Profile Settings
-                            </DropdownItem>
-                            <DropdownItem as={Link} href={route('settings.index')}>
-                                System Settings
+                                Profile & Settings
                             </DropdownItem>
                             <DropdownDivider />
                             <DropdownItem onClick={signOut} className="text-red-600 dark:text-red-400 font-medium cursor-pointer">

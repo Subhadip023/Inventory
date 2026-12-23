@@ -18,7 +18,6 @@ import {
 } from "react-icons/hi";
 import { Link, usePage } from '@inertiajs/react';
 import { twMerge } from "tailwind-merge";
-import { IoSettingsSharp } from "react-icons/io5";
 
 const customSidebarTheme = {
     root: {
@@ -113,11 +112,7 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                         </SidebarItem>
 
                         <SidebarItem as={Link} href={route('profile.edit')} active={route().current('profile.edit')} icon={HiUserCircle}>
-                            Profile
-                        </SidebarItem>
-
-                        <SidebarItem as={Link} href={route('settings.index')} active={route().current('settings.index')} icon={IoSettingsSharp}>
-                            Settings
+                            Profile & Settings
                         </SidebarItem>
 
                         <SidebarItem onClick={signOut} icon={HiArrowSmRight} className="cursor-pointer">

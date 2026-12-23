@@ -1,23 +1,21 @@
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import { Head } from '@inertiajs/react';
 import CardContainer from '@/Components/UI/CardContainer';
 import DeleteUserForm from './Partials/DeleteUserForm';
+import ThemeForm from './Partials/ThemeForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
-import { HiUser, HiKey, HiExclamationCircle } from 'react-icons/hi';
+import { HiUser, HiKey, HiMoon, HiExclamationCircle } from 'react-icons/hi';
 
 export default function Edit({ mustVerifyEmail, status }) {
     return (
-        <DashboardLayout head="Profile Settings">
-            <Head title="Profile Settings" />
-
+        <DashboardLayout head="Profile & Settings">
             <div className="space-y-6 max-w-5xl mx-auto">
                 <div className="border-b border-slate-200 dark:border-slate-700 pb-4">
                     <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">
-                        Profile & Account Settings
+                        Profile & Settings
                     </h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                        Manage your account settings, personal details, security credentials, and preferences.
+                        Your account details, theme and password.
                     </p>
                 </div>
 
@@ -40,6 +38,23 @@ export default function Edit({ mustVerifyEmail, status }) {
                             mustVerifyEmail={mustVerifyEmail}
                             status={status}
                         />
+                    </CardContainer>
+
+                    <CardContainer>
+                        <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-700 pb-4 mb-6">
+                            <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+                                <HiMoon className="text-xl" />
+                            </div>
+                            <div>
+                                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
+                                    Appearance
+                                </h2>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                    Light or dark. Saved to your account, so it is the same on every device.
+                                </p>
+                            </div>
+                        </div>
+                        <ThemeForm />
                     </CardContainer>
 
                     <CardContainer>
