@@ -23,6 +23,8 @@ class StoreOrderRequest extends FormRequest
     {
         return [
             'customer_id'           => 'nullable|exists:customers,id',
+            // The phone order this bill supplies.
+            'customer_request_id'   => 'nullable|integer',
             'items'                 => 'required|array|min:1',
             'items.*.product'       => 'nullable|array',
             'items.*.product.value' => 'nullable|exists:products,id',

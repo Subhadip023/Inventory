@@ -12,6 +12,7 @@ class Order extends Model
     protected $fillable = [
         'shop_id',
         'customer_id',
+        'customer_request_id',
         'created_by',
         'credit_override_by',
         'below_cost_approved_by',
@@ -59,6 +60,12 @@ class Order extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id');
+    }
+
+    /** The phone order this bill supplies, if any. */
+    public function customerRequest()
+    {
+        return $this->belongsTo(CustomerRequest::class);
     }
 
     public function createdBy()

@@ -11,12 +11,14 @@ use App\Models\User;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\CustomerLedger;
+use App\Models\CustomerRequest;
 use App\Http\Requests\CancelOrderRequest;
 use App\Http\Requests\StoreOrderRequest;
 use App\Services\BillCalculator;
 use App\Services\BillProfitService;
 use App\Services\CustomerPaymentService;
 use App\Services\InvoiceDataService;
+use App\Services\OrderBookService;
 use App\Services\OrderCancellationService;
 use App\Services\OrderReturnService;
 use App\Support\OrderFilters;
@@ -192,6 +194,7 @@ class OrderController extends Controller
             ->filter(fn (Product $p) => $p->batches->isNotEmpty())
             ->map(fn (Product $p) => [
                 'id' => $p->id,
+                'universal_product_id' => $p->universal_product_id,
                 'name' => optional($p->universalProduct)->name ?? ('Product #'.$p->id),
                 'manufacturer' => optional($p->universalProduct)->manufacturer,
                 'gst_rate' => $shop->chargeableGstRate((float) (optional($p->universalProduct)->gst_rate ?? 0)),
@@ -231,7 +234,7 @@ class OrderController extends Controller
 
         return Inertia::render('Orders/Create', [
             'products' => $products,
-            'copy' => $this->copyOf((int) $request->query('copy'), $products),
+            'copy' => $this->fromRequest((int) $request->query('request'), $products) ?? $this->copyOf((int) $request->query('copy'), $products),
             'customers' => $customers,
             'pricesIncludeTax' => $shop->pricesIncludeTax(),
             'shopType' => $shop->type_name,
@@ -300,6 +303,8 @@ class OrderController extends Controller
                 throw new \RuntimeException("{$customerModel->name} has no drug licence number. Add it on their customer page before billing.");
             }
         }
+
+        $phoneOrder = $this->phoneOrder((int) ($validated['customer_request_id'] ?? 0), $currentShopId, $customerId);
 
         $orderItems = [];
         $lines = [];
@@ -415,6 +420,7 @@ class OrderController extends Controller
         $order = Order::create([
             'shop_id' => $currentShopId,
             'customer_id' => $customerId,
+            'customer_request_id' => $phoneOrder?->id,
             'created_by' => auth()->id(),
             'credit_override_by' => $creditOverrideBy,
             'below_cost_approved_by' => $belowCost ? auth()->id() : null,
@@ -433,6 +439,9 @@ class OrderController extends Controller
 
         if (!empty($orderItems)) {
             $order->orderItems()->createMany($orderItems);
+        }
+        if ($phoneOrder) {
+            app(OrderBookService::class)->refresh($phoneOrder);
         }
 
         if ($initialPaidAmount > 0) {
@@ -565,6 +574,59 @@ class OrderController extends Controller
             : redirect()->route('orders.show', $order)->with('success', "{$message} Stock is back in its batches.");
     }
 
+    /** The open phone order a new bill supplies, locked, or null when it isn't for one. */
+    private function phoneOrder(int $id, int $shopId, ?int $customerId): ?CustomerRequest
+    {
+        if ($id === 0) {
+            return null;
+        }
+        $phoneOrder = CustomerRequest::where('shop_id', $shopId)->where('customer_id', $customerId)->find($id);
+        if (!$phoneOrder) {
+            throw new \RuntimeException('That phone order belongs to another customer. Open it again and press Make bill.');
+        }
+
+        try {
+            return app(OrderBookService::class)->lockOpen($phoneOrder);
+        } catch (\DomainException $e) {
+            throw new \RuntimeException($e->getMessage().' Someone may have billed it already.');
+        }
+    }
+
+    /**
+     * What New Bill starts with when supplying a phone order (?request=id): what
+     * is still to be supplied, as far as the stock goes.
+     */
+    private function fromRequest(int $requestId, Collection $products): ?array
+    {
+        $phoneOrder = $requestId > 0
+            ? CustomerRequest::with('items')->where('shop_id', $this->getCurrentShopId())->open()->find($requestId)
+            : null;
+        if (!$phoneOrder) {
+            return null;
+        }
+        $products = $products->keyBy('universal_product_id');
+        $items = $missing = [];
+        foreach ($phoneOrder->items->where('left', '>', 0) as $item) {
+            $product = $products->get($item->universal_product_id);
+            $quantity = min($item->left, $product ? $product['batches']->sum('quantity') : 0);
+            if ($quantity > 0) {
+                $items[] = ['product_id' => $product['id'], 'quantity' => $quantity];
+            }
+            if ($quantity < $item->left) {
+                $missing[] = "{$item->name} × ".($item->left - $quantity);
+            }
+        }
+
+        return [
+            'request' => $phoneOrder->only(['id', 'number', 'note']),
+            'promised' => $phoneOrder->items->whereNotNull('promised_price')->map->only(['name', 'promised_price'])->values(),
+            'customer_id' => $phoneOrder->customer_id,
+            'discount' => 0,
+            'items' => $items,
+            'missing' => $missing,
+        ];
+    }
+
     /**
      * What New Bill starts with when correcting an earlier bill (?copy=id).
      * Prices are not copied: the new bill uses today's.
@@ -581,6 +643,8 @@ class OrderController extends Controller
         return [
             'order_id' => $order->id,
             'customer_id' => $order->customer_id,
+            // The corrected bill supplies the same phone order.
+            'request' => $order->customerRequest?->isOpen() ? $order->customerRequest->only(['id', 'number']) : null,
             'discount' => (float) $order->discount,
             'items' => $lines->only($sellable->all())
                 ->map(fn ($rows, $id) => ['product_id' => (int) $id, 'quantity' => $rows->sum('quantity')])->values(),

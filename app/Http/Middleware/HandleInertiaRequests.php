@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Services\ExpiryReportService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use App\Models\CustomerRequest;
 use App\Models\Shop;
 use App\Models\UserStatus;
 use Illuminate\Support\Facades\Cache;
@@ -61,6 +62,14 @@ class HandleInertiaRequests extends Middleware
                 $shop = Shop::find((int) session()->get('current_shop'));
 
                 return $shop !== null && ($request->user()?->canManagePricing($shop) ?? false);
+            },
+            // Phone orders still to be supplied, for the store sidebar.
+            'order_book_count' => function () use ($request) {
+                $shopId = (int) session()->get('current_shop');
+
+                return $shopId && $request->user()?->belongsToShop($shopId)
+                    ? CustomerRequest::where('shop_id', $shopId)->open()->count()
+                    : null;
             },
             // Shows "Purchases" and "Suppliers" in the store sidebar.
             'can_manage_purchases' => function () use ($request) {

@@ -3,6 +3,7 @@
 use App\Http\Controllers\BatchController;
 use App\Http\Controllers\CountryStateCityController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\OrderBookController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\ExpiryController;
@@ -57,6 +58,10 @@ Route::middleware('auth')->group(function () {
     // Customers of the active shop, with purchase/payment history.
     Route::resource('customers', CustomerController::class)->except(['create', 'edit']);
     Route::post('customers/{customer}/payments', [CustomerController::class, 'storePayment'])->name('customers.payments.store');
+    // Phone orders. 'buying' comes before the {customerRequest} routes.
+    Route::get('order-book/buying', [OrderBookController::class, 'buying'])->name('order-book.buying');
+    Route::resource('order-book', OrderBookController::class)->parameters(['order-book' => 'customerRequest'])->except('destroy');
+    Route::post('order-book/{customerRequest}/cancel', [OrderBookController::class, 'cancel'])->name('order-book.cancel');
     // Buying: the owner, or a role with purchases.manage.
     Route::resource('suppliers', SupplierController::class)->except(['create', 'edit']);
     Route::post('suppliers/{supplier}/payments', [SupplierController::class, 'storePayment'])->name('suppliers.payments.store');
