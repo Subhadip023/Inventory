@@ -27,14 +27,20 @@ const DateInput = ({ value = '', onChange, ...props }) => {
  * Filters of the Orders list (App\Support\OrderFilters). The page address holds
  * them, so a filtered list can be bookmarked and survives the back button.
  */
-const OrderFilterBar = ({ filters, presets, staff, onChange }) => {
+const OrderFilterBar = ({ filters, presets, staff, isDefaultView = false, onChange, onReset }) => {
     const [search, setSearch] = useState(filters.search ?? '');
     // What was asked for last, so quick changes add up while a page still loads.
     const latest = useRef(filters);
-    useEffect(() => { latest.current = filters; }, [filters]);
+    // Today's dates that nobody chose: a search should not be limited to them.
+    const datesByDefault = useRef(isDefaultView);
+    useEffect(() => { latest.current = filters; datesByDefault.current = isDefaultView; }, [filters]);
 
     const apply = (patch) => {
         const next = { ...latest.current, search: search.trim(), ...patch };
+        if (datesByDefault.current && next.search && !('from' in patch) && !('to' in patch)) {
+            next.from = next.to = '';
+        }
+        datesByDefault.current = false;
         latest.current = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== '' && v != null));
         onChange(latest.current);
     };
@@ -46,7 +52,6 @@ const OrderFilterBar = ({ filters, presets, staff, onChange }) => {
         return () => clearTimeout(t);
     }, [search]);
 
-    const active = Object.keys(filters).length > 0;
     const chip = (on) =>
         `rounded-full border px-3 py-1 text-sm ${on
             ? 'border-blue-600 bg-blue-600 text-white'
@@ -79,17 +84,20 @@ const OrderFilterBar = ({ filters, presets, staff, onChange }) => {
                 </Field>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+                <button type="button" aria-pressed={!filters.from && !filters.to} className={chip(!filters.from && !filters.to)} onClick={() => apply({ from: '', to: '' })}>
+                    All dates
+                </button>
                 {Object.entries(presets).map(([label, [from, to]]) => {
                     const on = filters.from === from && filters.to === to;
                     return (
-                        <button key={label} type="button" aria-pressed={on} className={chip(on)} onClick={() => apply(on ? { from: '', to: '' } : { from, to })}>
+                        <button key={label} type="button" aria-pressed={on} className={chip(on)} onClick={() => apply({ from, to })}>
                             {label}
                         </button>
                     );
                 })}
-                {active && (
-                    <button type="button" className="ml-auto text-sm text-blue-600 hover:underline" onClick={() => { setSearch(''); latest.current = {}; onChange({}); }}>
-                        Clear filters
+                {!isDefaultView && (
+                    <button type="button" className="ml-auto text-sm text-blue-600 hover:underline" onClick={() => { setSearch(''); latest.current = {}; onReset(); }}>
+                        Reset to today
                     </button>
                 )}
             </div>

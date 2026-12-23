@@ -42,6 +42,22 @@ class OrderFilters
         );
     }
 
+    /**
+     * Whether the address asks for nothing, so the list shows today's bills.
+     * ?all=1 asks for every bill.
+     */
+    public static function isDefaultView(array $input): bool
+    {
+        return array_intersect_key($input, array_flip(['all', 'search', 'from', 'to', 'status', 'staff'])) === [];
+    }
+
+    public static function today(): self
+    {
+        [$from, $to] = self::presets()['Today'];
+
+        return self::from(['from' => $from, 'to' => $to]);
+    }
+
     public function isEmpty(): bool
     {
         return $this->toArray() === [];

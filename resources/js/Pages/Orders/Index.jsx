@@ -15,7 +15,9 @@ const MAX_PRINT = 50;
 /** Columns left out on phones and tablets; the bill's own page has them. */
 const WIDE = 'hidden lg:table-cell';
 
-const load = (params) => router.get(route('orders.index'), params, { preserveState: true, preserveScroll: true, replace: true });
+/** Without any filter the server shows today's bills, so "every bill" has to be asked for. */
+const load = ({ page, ...filters }) => visit({ ...(Object.keys(filters).length ? filters : { all: 1 }), ...(page && { page }) });
+const visit = (params) => router.get(route('orders.index'), params, { preserveState: true, preserveScroll: true, replace: true });
 
 const Card = ({ label, value, tone = 'text-slate-800 dark:text-white', children }) => (
     <div className="rounded-lg bg-white p-4 shadow dark:bg-gray-800">
@@ -44,7 +46,7 @@ const PaymentBadge = ({ order }) => {
     return <Badge color={color} className="w-fit whitespace-nowrap">{label}</Badge>;
 };
 
-const Index = ({ orders, filters = {}, presets = {}, staff = [], summary = null, profits = null, filteredProfit = null, profitPeriods = null }) => {
+const Index = ({ orders, filters = {}, isDefaultView = false, presets = {}, staff = [], summary = null, profits = null, filteredProfit = null, profitPeriods = null }) => {
     const rows = orders.data;
     const filtering = Object.keys(filters).length > 0;
     // Bills ticked for printing together.
@@ -81,7 +83,7 @@ const Index = ({ orders, filters = {}, presets = {}, staff = [], summary = null,
             )}
             <AddButton href={route('orders.create')}>New Bill</AddButton>
           </div>
-          <OrderFilterBar filters={filters} presets={presets} staff={staff} onChange={load} />
+          <OrderFilterBar filters={filters} presets={presets} staff={staff} isDefaultView={isDefaultView} onChange={load} onReset={() => visit({})} />
           {profitPeriods && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <ProfitCard label="Profit today" figures={profitPeriods.today} />
@@ -89,7 +91,7 @@ const Index = ({ orders, filters = {}, presets = {}, staff = [], summary = null,
             </div>
           )}
           {summary && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className={`grid grid-cols-1 gap-4 ${filteredProfit ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
               <Card label={summary.returned > 0 ? 'Bills found, less returns' : 'Bills found'} value={formatCurrency(summary.amount - summary.returned)}>
                 {summary.bills} bill{summary.bills === 1 ? '' : 's'}{summary.cancelled > 0 && ` · ${summary.cancelled} cancelled, not counted`}
                 {summary.returned > 0 && ` · ${formatCurrency(summary.amount)} billed − ${formatCurrency(summary.returned)} returned`}
@@ -165,7 +167,12 @@ const Index = ({ orders, filters = {}, presets = {}, staff = [], summary = null,
                 })}
               </TableBody>
             </Table>
-            {rows.length === 0 && <div className="py-10 text-center text-slate-400">{filtering ? 'No bills match these filters.' : 'No bills yet.'}</div>}
+            {rows.length === 0 && <div className="py-10 text-center text-slate-400">
+              {isDefaultView ? 'No bills today yet.' : filtering ? 'No bills match these filters.' : 'No bills yet.'}
+              {(filters.from || filters.to) && (
+                <button type="button" className="ml-2 text-blue-600 hover:underline" onClick={() => { const { from, to, ...rest } = filters; load(rest); }}>Look in all dates</button>
+              )}
+            </div>}
             {orders.last_page > 1 && (
               <div className="mt-4 flex justify-center overflow-x-auto">
                 <Pagination currentPage={orders.current_page} totalPages={orders.last_page} onPageChange={(page) => load({ ...filters, page })} />

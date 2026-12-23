@@ -145,7 +145,7 @@ class OrderFilterTest extends TestCase
             $this->order($at)->orderItems()->create(['product_id' => $product->id, 'quantity' => 1, 'price' => 100, 'cost_price' => $cost, 'taxable_amount' => 100, 'total' => 100]);
         }
 
-        $this->open()->assertInertia(fn (Assert $page) => $page->where('filteredProfit', null)->where('summary', null)
+        $this->open(['all' => 1])->assertInertia(fn (Assert $page) => $page->where('filteredProfit', null)->where('summary', null)
             ->where('profitPeriods.today.profit', 40)->where('profitPeriods.month.profit', 40));
         $this->open(['from' => '2026-02-01', 'to' => '2026-02-28'])->assertInertia(fn (Assert $page) => $page
             ->where('filteredProfit.profit', 10)->where('filteredProfit.bills', 1)->where('profitPeriods', null)->has('profits', 1));
@@ -163,6 +163,25 @@ class OrderFilterTest extends TestCase
             ->has('orders.data', 2)->where('orders.last_page', 2)->where('summary.bills', 52)->where('summary.amount', 5200)
             ->where('filters', ['from' => '2026-03-01'])
             ->where('orders.prev_page_url', fn ($url) => str_contains($url, 'from=2026-03-01')));
+    }
+
+    public function test_opens_on_todays_bills_but_everything_can_still_be_seen(): void
+    {
+        $this->travelTo(Carbon::parse('2026-03-15 01:00', 'Asia/Kolkata')); // still 14 March in UTC
+        $yesterday = $this->order('2026-03-14 23:59');
+        $today = $this->order('2026-03-15 00:30');
+
+        $this->assertFinds([], [$today]);
+        $this->assertFinds(['page' => 1], [$today]);
+        $this->assertFinds(['all' => 1], [$yesterday, $today]);
+        $this->assertFinds(['search' => (string) $yesterday->id], [$yesterday]);
+        $this->assertFinds(['status' => 'paid'], [$yesterday, $today]);
+
+        $this->open()->assertInertia(fn (Assert $page) => $page->where('isDefaultView', true)
+            ->where('filters', ['from' => '2026-03-15', 'to' => '2026-03-15'])->where('summary.bills', 1)
+            ->where('filteredProfit', null)->has('profitPeriods.today')->has('profitPeriods.month'));
+        $this->open(['all' => 1])->assertInertia(fn (Assert $page) => $page->where('isDefaultView', false)
+            ->where('summary', null)->has('profitPeriods.month'));
     }
 
     #[DataProvider('nonsense')]
