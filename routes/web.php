@@ -3,6 +3,8 @@
 use App\Http\Controllers\BatchController;
 use App\Http\Controllers\CountryStateCityController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\ExpiryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IssueReportController;
@@ -55,6 +57,12 @@ Route::middleware('auth')->group(function () {
     // Customers of the active shop, with purchase/payment history.
     Route::resource('customers', CustomerController::class)->except(['create', 'edit']);
     Route::post('customers/{customer}/payments', [CustomerController::class, 'storePayment'])->name('customers.payments.store');
+    // Buying: the owner, or a role with purchases.manage.
+    Route::resource('suppliers', SupplierController::class)->except(['create', 'edit']);
+    Route::post('suppliers/{supplier}/payments', [SupplierController::class, 'storePayment'])->name('suppliers.payments.store');
+    Route::delete('suppliers/{supplier}/payments/{payment}', [SupplierController::class, 'destroyPayment'])->name('suppliers.payments.destroy');
+    Route::resource('purchases', PurchaseController::class)->only(['index', 'create', 'store', 'show']);
+    Route::post('purchases/{purchase}/cancel', [PurchaseController::class, 'cancel'])->name('purchases.cancel');
 
     Route::resource('users', UserController::class)->except(['create', 'show']);
     Route::post('users-add-profile', [UserController::class, 'addProfile'])->name('user.profile.add');
