@@ -111,7 +111,8 @@ class OrderController extends Controller
         Gate::authorize('viewAny', Order::class);
 
         $currentShopId = $this->getCurrentShopId();
-        $filters = OrderFilters::from($request->query());
+        $isDefaultView = OrderFilters::isDefaultView($request->query());
+        $filters = $isDefaultView ? OrderFilters::today() : OrderFilters::from($request->query());
         $shopOrders = fn () => Order::where('shop_id', $currentShopId);
         $filtered = $filters->apply($shopOrders());
 
@@ -133,6 +134,7 @@ class OrderController extends Controller
         return Inertia::render('Orders/Index', [
             'orders' => $orders,
             'filters' => (object) $filters->toArray(),
+            'isDefaultView' => $isDefaultView,
             'presets' => OrderFilters::presets(),
             // Everyone who has made a bill here, even if they have left since.
             'staff' => User::withTrashed()->whereIn('id', $shopOrders()->select('created_by'))->orderBy('name')->get(['id', 'name'])
@@ -141,8 +143,8 @@ class OrderController extends Controller
             'summary' => $filters->isEmpty() ? null : $this->totalsOf($filtered, $filteredReturns),
             // The rest is null for members who may not see profit.
             'profits' => $showProfit ? $profit->forShop($currentShopId, $shopOrders()->whereIn('id', $orders->pluck('id'))) : null,
-            'filteredProfit' => $showProfit && !$filters->isEmpty() ? $profit->summary($currentShopId, $filtered, $filteredReturns) : null,
-            'profitPeriods' => $showProfit && $filters->isEmpty() ? [
+            'filteredProfit' => $showProfit && !$filters->isEmpty() && !$isDefaultView ? $profit->summary($currentShopId, $filtered, $filteredReturns) : null,
+            'profitPeriods' => $showProfit && ($filters->isEmpty() || $isDefaultView) ? [
                 'today' => $since('Today'),
                 'month' => $since('This month'),
             ] : null,
