@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Shop;
 use App\Support\Gst;
+use App\Support\GstState;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -45,6 +46,7 @@ class StoreCustomerRequest extends FormRequest
                     ->ignore($customer?->id),
             ],
             'address' => ['nullable', 'string', 'max:1000'],
+            'state_code' => ['nullable', 'string', Rule::in(array_keys(GstState::all()))],
             'gst_number' => ['nullable', 'string', 'regex:'.Gst::GSTIN_REGEX],
             'dl_number' => [$wholesale ? 'required' : 'nullable', 'string', 'max:50'],
             'credit_limit' => ['numeric', 'min:0', 'max:9999999999'],

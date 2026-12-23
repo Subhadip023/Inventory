@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateProductRequest;
 use App\Models\Product;
+use App\Support\Unit;
 use Inertia\Inertia;
 
 class ProductController extends Controller
@@ -46,7 +47,11 @@ class ProductController extends Controller
         $this->ensureOwnProduct($product);
         $product->load(['universal_product', 'batches']);
 
-        return Inertia::render('Product/Edit', ['product' => $product]);
+        return Inertia::render('Product/Edit', [
+            'product' => $product,
+            'unit' => $product->unitName(),
+            'units' => Unit::ALL,
+        ]);
     }
 
     public function update(UpdateProductRequest $request, Product $product)

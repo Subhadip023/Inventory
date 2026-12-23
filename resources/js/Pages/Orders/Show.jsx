@@ -10,7 +10,7 @@ import ProfitAmount from '@/Components/UI/ProfitAmount';
 import { formatToIST } from '@/utils/formatToIST';
 import { formatCurrency } from '@/utils/formatCurrency';
 
-const Show = ({ order, profit = null, canCancel = false, canReturn = false, lines = {} }) => {
+const Show = ({ order, placeOfSupply = null, profit = null, canCancel = false, canReturn = false, lines = {} }) => {
     const [cancelOpen, setCancelOpen] = useState(false);
     const [returnOpen, setReturnOpen] = useState(false);
     const returned = Number(order.returned_amount);
@@ -63,6 +63,7 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
                 <h3><span className='font-bold text-blue-600 dark:text-blue-400'>Customer: </span>  {order.customer
                     ? <Link href={route('customers.show', order.customer.id)} className='text-blue-600 dark:text-blue-400 hover:underline'>{order.customer.name}</Link>
                     : "Guest"}</h3>
+                {placeOfSupply && <h3><span className='font-bold text-blue-600 dark:text-blue-400'>Place of supply: </span> {placeOfSupply}</h3>}
             </div>
            
 
@@ -92,7 +93,7 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
                                 <TableCell>{formatCurrency(item.price)}</TableCell>
 
                                 <TableCell>
-                                    {item.quantity}
+                                    {item.quantity} {item.unit}
                                     {lines[item.id]?.returned > 0 && <div className="text-xs text-amber-600 dark:text-amber-400">{lines[item.id].returned} returned</div>}
                                 </TableCell>
                                 <TableCell>{Number(item.gst_rate)}%</TableCell>
@@ -113,7 +114,7 @@ const Show = ({ order, profit = null, canCancel = false, canReturn = false, line
                     {' '}{formatCurrency(order.grand_total)}
                 </h3>
                 <h3>
-                    <span className='font-bold text-red-600 dark:text-red-400'>GST{order.prices_include_tax ? ' (included)' : ''}: </span>
+                    <span className='font-bold text-red-600 dark:text-red-400'>{order.is_interstate ? 'IGST' : 'GST'}{order.prices_include_tax ? ' (included)' : ''}: </span>
                     {formatCurrency(order.tax_amount)}
                 </h3>
                 <h3>

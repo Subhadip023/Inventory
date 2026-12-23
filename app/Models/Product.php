@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Unit;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -16,6 +17,7 @@ class Product extends Model
         'universal_product_id',
         'shop_id',
         'sku',
+        'unit',
         'price',
         'min_stock_alert',
         'is_active',
@@ -31,6 +33,12 @@ class Product extends Model
     public function universalProduct()
     {
         return $this->belongsTo(UniversalProduct::class, 'universal_product_id');
+    }
+
+    /** What one of it is: the shop's choice, else the usual one for its category. */
+    public function unitName(): string
+    {
+        return $this->unit ?: Unit::forCategory($this->universalProduct?->medicineCategory?->name);
     }
 
     public function universal_product()

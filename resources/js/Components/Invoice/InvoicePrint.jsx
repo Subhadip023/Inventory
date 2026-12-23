@@ -32,6 +32,14 @@ const LAYOUTS = {
     },
 };
 
+// GST asks for three marked copies of a bill for goods. Without GST, one is for the shop's own records.
+const COPIES = {
+    3: { label: '3 copies: buyer, transporter, you', marks: ['Original for Recipient', 'Duplicate for Transporter', 'Triplicate for Supplier'], plain: ['Buyer copy', 'Transporter copy', 'Seller copy'] },
+    2: { label: '2 copies: buyer, you', marks: ['Original for Recipient', 'Triplicate for Supplier'], plain: ['Buyer copy', 'Seller copy'] },
+    1: { label: '1 copy: buyer', marks: ['Original for Recipient'], plain: ['Buyer copy'] },
+};
+const COPIES_KEY = 'invoice-print-copies';
+
 /** Width of a bill on screen: 210mm at 96 pixels an inch, plus a little air. */
 const SHEET_PX = 794 + 16;
 
@@ -46,6 +54,20 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
         const saved = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY) : null;
         return LAYOUTS[saved] ? saved : 'a5';
     });
+
+    const isWholesale = invoices[0]?.shop.type === 'Wholesale';
+    const isGstBill = (inv) => Boolean(inv?.shop.gst_number);
+    const [copies, setCopies] = useState(() => {
+        const saved = typeof window !== 'undefined' ? window.localStorage.getItem(COPIES_KEY) : null;
+        return COPIES[saved] ? saved : !isWholesale ? '1' : isGstBill(invoices[0]) ? '3' : '2';
+    });
+    const chooseCopies = (value) => {
+        setCopies(value);
+        window.localStorage.setItem(COPIES_KEY, value);
+    };
+    // A return slip has no such copies.
+    const isReturn = Boolean(invoices[0]?.invoice.against);
+    const pages = invoices.flatMap((inv) => (isReturn ? [null] : COPIES[copies][isGstBill(inv) ? 'marks' : 'plain']).map((copy) => ({ ...inv, copy })));
 
     useEffect(() => {
         window.localStorage.setItem(STORAGE_KEY, layout);
@@ -69,7 +91,7 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
     }, []);
 
     const current = LAYOUTS[layout];
-    const sheets = layout === 'a4x2' ? Math.ceil(invoices.length / 2) : invoices.length;
+    const sheets = layout === 'a4x2' ? Math.ceil(pages.length / 2) : pages.length;
 
     return (
         <>
@@ -92,6 +114,7 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
                         <HiArrowLeft className="h-4 w-4" /> {backLabel}
                     </Link>
                     <div className="flex flex-col items-center text-xs">
+                        <div className="flex flex-wrap justify-center gap-2">
                         <select
                             aria-label="Paper size"
                             value={layout}
@@ -102,6 +125,17 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
                                 <option key={key} value={key}>{l.label}</option>
                             ))}
                         </select>
+                        {!isReturn && (
+                            <select
+                                aria-label="Copies"
+                                value={copies}
+                                onChange={(e) => chooseCopies(e.target.value)}
+                                className="rounded border-slate-600 bg-slate-700 py-1 pl-2 pr-8 text-sm text-white"
+                            >
+                                {[3, 2, 1].map((n) => <option key={n} value={n}>{COPIES[n].label}</option>)}
+                            </select>
+                        )}
+                        </div>
                         <span className="mt-1 text-slate-300">
                             {invoices.length} bill{invoices.length === 1 ? '' : 's'} on {sheets} sheet{sheets === 1 ? '' : 's'} · {current.hint}
                         </span>
@@ -116,8 +150,8 @@ export default function InvoicePrint({ invoices, title, backHref, backLabel }) {
             </div>
 
             <div className="min-h-screen space-y-6 bg-slate-200 py-6 dark:bg-slate-900 print:space-y-0 print:bg-white dark:print:bg-white print:py-0">
-                {invoices.map((inv) => (
-                    <InvoiceSheet key={inv.invoice.order_id} {...inv} />
+                {pages.map((page) => (
+                    <InvoiceSheet key={`${page.invoice.order_id}-${page.copy}`} {...page} />
                 ))}
             </div>
         </>

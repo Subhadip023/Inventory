@@ -3,13 +3,18 @@ import { useForm } from '@inertiajs/react';
 import Modal from '@/Components/Modal/Modal';
 import FormInput from '@/Components/Form/FormInput';
 import FormTextArea from '@/Components/Form/FormTextArea';
+import FormSelect from '@/Components/Form/FormSelect';
+import gstStates from '@/data/gstStates.json';
 import CancelButton from '@/Components/Buttons/CancelButton';
 import SaveButton from '@/Components/Buttons/SaveButton';
+
+const stateOptions = [{ id: '', name: 'Not set' }, ...gstStates.map((s) => ({ id: s.code, name: s.name }))];
 
 const emptyCustomer = {
     name: '',
     phone: '',
     address: '',
+    state_code: '',
     gst_number: '',
     dl_number: '',
     credit_limit: '',
@@ -33,6 +38,7 @@ const CustomerFormModal = ({ show, onClose, customer = null, isWholesale = false
                       name: customer.name ?? '',
                       phone: customer.phone ?? '',
                       address: customer.address ?? '',
+                      state_code: customer.state_code ?? '',
                       gst_number: customer.gst_number ?? '',
                       dl_number: customer.dl_number ?? '',
                       credit_limit: customer.credit_limit ?? '',
@@ -57,6 +63,9 @@ const CustomerFormModal = ({ show, onClose, customer = null, isWholesale = false
             form.post(route('customers.store'), options);
         }
     };
+
+    // A GSTIN starts with its state's code, so it picks the state.
+    const gstinState = gstStates.find((s) => s.code === form.data.gst_number.trim().slice(0, 2));
 
     const field = (id, label, props = {}) => (
         <FormInput
@@ -89,6 +98,19 @@ const CustomerFormModal = ({ show, onClose, customer = null, isWholesale = false
                     {field('dl_number', isWholesale ? 'Drug Licence No. *' : 'Drug Licence No.', {
                         placeholder: isWholesale ? 'e.g. WB/KOL/20B-12345' : 'For wholesale buyers',
                     })}
+                    <div className="md:col-span-2">
+                        <FormSelect
+                            id="state_code"
+                            label="State"
+                            options={gstinState ? [{ id: gstinState.code, name: gstinState.name }] : stateOptions}
+                            value={gstinState?.code ?? form.data.state_code}
+                            onChange={(e) => form.setData('state_code', e.target.value)}
+                            error={form.errors.state_code}
+                        />
+                        <p className="-mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {gstinState ? 'Taken from the GSTIN.' : 'Decides the GST on their bills: IGST for another state, CGST + SGST for yours.'}
+                        </p>
+                    </div>
                     <div className="md:col-span-2">
                         <FormTextArea
                             id="address"

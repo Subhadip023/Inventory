@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Unit;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,7 @@ class UpdateProductRequest extends FormRequest
                     ->whereNull('deleted_at')
                     ->ignore($this->route('product')),
             ],
+            'unit' => ['nullable', Rule::in(Unit::ALL)],
             'price' => 'required|numeric|min:0',
         ];
     }

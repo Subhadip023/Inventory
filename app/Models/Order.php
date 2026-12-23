@@ -15,6 +15,9 @@ class Order extends Model
     protected $fillable = [
         'shop_id',
         'customer_id',
+        'place_of_supply',
+        'is_interstate',
+        'seller_gstin',
         'customer_request_id',
         'created_by',
         'credit_override_by',
@@ -43,6 +46,7 @@ class Order extends Model
         'grand_total' => 'decimal:2',
         'discount' => 'decimal:2',
         'prices_include_tax' => 'boolean',
+        'is_interstate' => 'boolean',
         'discount_amount' => 'decimal:2',
         'taxable_amount' => 'decimal:2',
         'tax_amount' => 'decimal:2',

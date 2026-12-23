@@ -202,6 +202,19 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                   : <> · No credit (pay in full)</>}
                         </div>
                     )}
+                    {customer?.interstate && (
+                        <div className={`mt-2 text-sm ${gstRegistered ? 'text-slate-600 dark:text-slate-300' : 'text-red-600 dark:text-red-400'}`}>
+                            {gstRegistered
+                                ? <>Buyer is in {customer.state}: this bill charges IGST.</>
+                                : <>Buyer is in {customer.state}. Selling goods to another state needs GST registration, and this shop has no GSTIN.</>}
+                        </div>
+                    )}
+                    {customer && isWholesale && !customer.state && (
+                        <div className="mt-2 text-sm text-amber-700 dark:text-amber-400">
+                            No state saved, so this bill is made as a sale in your own state.{' '}
+                            <Link href={route('customers.show', customer.id)} className="underline">Add their state</Link> if that is wrong.
+                        </div>
+                    )}
                     {products.length === 0 && (
                         <div className="mt-3 text-sm text-amber-700 dark:text-amber-400">
                             No sellable stock. <Link href={route('batches.index')} className="underline">Add stock batches</Link> first.
@@ -267,7 +280,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                                     }
                                                 }}
                                             />
-                                            {product && <div className={`mt-1 text-xs ${shortBy > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>of {stock}</div>}
+                                            {product && <div className={`mt-1 text-xs ${shortBy > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>of {stock} {product.unit}</div>}
                                         </td>
                                         <td className="block min-w-0 grow basis-[calc(100%-6.75rem)] py-2 font-mono text-xs leading-6 lg:table-cell lg:px-2">
                                             {parts.length === 0 && <span className="text-slate-400">—</span>}
@@ -403,7 +416,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                         {totals.discount > 0 && <SummaryRow label={`Discount (${discountPct}%)`} value={`− ${formatCurrency(totals.discount)}`} />}
                         <SummaryRow label="Taxable value" value={formatCurrency(totals.taxable)} tone="text-slate-500 dark:text-slate-400" />
                         <SummaryRow
-                            label={pricesIncludeTax ? 'GST (included)' : 'GST'}
+                            label={`${customer?.interstate ? 'IGST' : 'GST'}${pricesIncludeTax ? ' (included)' : ''}`}
                             value={formatCurrency(totals.tax)}
                             tone="text-slate-500 dark:text-slate-400"
                         />

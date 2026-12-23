@@ -2,12 +2,14 @@ import DashboardLayout from '@/Layouts/DashboardLayout';
 import React from 'react';
 import { Button, Label, TextInput, Textarea, Card } from 'flowbite-react';
 import { useForm } from '@inertiajs/react';
+import FormSelect from '@/Components/Form/FormSelect';
 import SaveButton from '@/Components/Buttons/SaveButton';
 
-const Edit = ({product}) => {
+const Edit = ({product, unit, units}) => {
     const productName = product.universal_product?.name ?? '';
     const {data,setData,put,processing,errors}=useForm({
         sku :   product.sku ?? '',
+        unit :  unit,
         price : product.price ?? '',
     });
 
@@ -32,6 +34,12 @@ const Edit = ({product}) => {
               <Label htmlFor="sku">SKU</Label>
               <TextInput id="sku" type="text" placeholder="Unique product code" required value={data.sku} onChange={(e) => setData('sku', e.target.value)} />
               <div className="text-red-600 dark:text-red-400">{errors.sku}</div>
+            </div>
+
+            {/* Unit */}
+            <div>
+              <FormSelect id="unit" label="Unit" options={units.map((u) => ({ id: u, name: u }))} value={data.unit} onChange={(e) => setData('unit', e.target.value)} error={errors.unit} />
+              <p className="text-sm text-gray-500 dark:text-gray-400">What one of it is. Printed on bills after the quantity. Stock and prices must be for the same unit.</p>
             </div>
 
             {/* Price */}

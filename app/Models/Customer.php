@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\GstState;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,6 +17,7 @@ class Customer extends Model
         'name',
         'phone',
         'address',
+        'state_code',
         'gst_number',
         'dl_number',
         'credit_limit',
@@ -28,6 +30,14 @@ class Customer extends Model
     protected $appends = [
         'current_balance',
     ];
+
+    protected static function booted(): void
+    {
+        // A GSTIN belongs to one state, so it decides over a state picked by hand.
+        static::saving(function (Customer $customer) {
+            $customer->state_code = GstState::fromGstin($customer->gst_number) ?? $customer->state_code;
+        });
+    }
 
     public function shop()
     {
