@@ -6,6 +6,7 @@ use App\Models\Batch;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Models\User;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\CustomerLedger;
@@ -17,6 +18,8 @@ use App\Services\BillCalculator;
 use App\Services\BillProfitService;
 use App\Services\CustomerPaymentService;
 use App\Services\OrderCancellationService;
+use App\Support\OrderFilters;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -26,6 +29,9 @@ use Inertia\Response;
 
 class OrderController extends Controller
 {
+    /** Bills per page; also the most that can be printed in one go. */
+    private const PER_PAGE = 50;
+
     /**
      * Get active shop ID from session.
      */
@@ -99,25 +105,56 @@ class OrderController extends Controller
     /**
      * Display a listing of the resource scoped to current shop.
      */
-    public function index(BillProfitService $profit)
+    public function index(Request $request, BillProfitService $profit)
     {
         Gate::authorize('viewAny', Order::class);
 
         $currentShopId = $this->getCurrentShopId();
+        $filters = OrderFilters::from($request->query());
+        $shopOrders = fn () => Order::where('shop_id', $currentShopId);
+        $filtered = $filters->apply($shopOrders());
 
-        $allOrder = Order::with(['customer', 'createdBy', 'payments'])
-            ->where('shop_id', $currentShopId)
-            ->orderBy('id', 'desc')
-            ->get();
+        $orders = $filtered->clone()->with(['customer', 'createdBy:id,name'])
+            ->orderByDesc('id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
 
-        $profits = auth()->user()->canManageProfit($currentShopId) ? $profit->forShop($currentShopId) : null;
+        $showProfit = auth()->user()->canManageProfit($currentShopId);
+        $since = fn (string $preset) => $shopOrders()->where('created_at', '>=', OrderFilters::startOfDay(OrderFilters::presets()[$preset][0]));
 
         return Inertia::render('Orders/Index', [
-            'allOrder' => $allOrder,
-            // Null for members who may not see profit.
-            'profits' => $profits,
-            'profitPeriods' => $profits ? $profit->periods($allOrder, $profits) : null,
+            'orders' => $orders,
+            'filters' => (object) $filters->toArray(),
+            'presets' => OrderFilters::presets(),
+            // Everyone who has made a bill here, even if they have left since.
+            'staff' => User::withTrashed()->whereIn('id', $shopOrders()->select('created_by'))->orderBy('name')->get(['id', 'name'])
+                ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name]),
+            // What the filtered bills add up to, over all pages.
+            'summary' => $filters->isEmpty() ? null : $this->totalsOf($filtered),
+            // The rest is null for members who may not see profit.
+            'profits' => $showProfit ? $profit->forShop($currentShopId, $shopOrders()->whereIn('id', $orders->pluck('id'))) : null,
+            'filteredProfit' => $showProfit && !$filters->isEmpty() ? $profit->summary($currentShopId, $filtered) : null,
+            'profitPeriods' => $showProfit && $filters->isEmpty() ? [
+                'today' => $profit->summary($currentShopId, $since('Today')),
+                'month' => $profit->summary($currentShopId, $since('This month')),
+            ] : null,
         ]);
+    }
+
+    /** Cancelled bills are counted but add nothing to the amounts. */
+    private function totalsOf(Builder $orders): array
+    {
+        $live = $orders->clone()->notCancelled()->toBase()
+            ->selectRaw("COUNT(*) as bills, SUM(net_amount) as amount,
+                SUM(CASE WHEN payment_status != 'paid' AND net_amount > paid_amount THEN net_amount - paid_amount ELSE 0 END) as due")
+            ->first();
+
+        return [
+            'bills' => (int) $live->bills,
+            'cancelled' => $orders->clone()->whereNotNull('cancelled_at')->count(),
+            'amount' => round((float) $live->amount, 2),
+            'due' => round((float) $live->due, 2),
+        ];
     }
 
     /**
@@ -472,7 +509,7 @@ class OrderController extends Controller
             ->map(fn ($id) => (int) trim($id))
             ->filter(fn ($id) => $id > 0)
             ->unique()
-            ->take(50);
+            ->take(self::PER_PAGE);
 
         $orders = Order::where('shop_id', $this->getCurrentShopId())
             ->whereIn('id', $ids)
