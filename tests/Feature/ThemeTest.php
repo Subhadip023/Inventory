@@ -17,11 +17,16 @@ class ThemeTest extends TestCase
         $this->actingAs($user)->post('/user/settings', ['theme' => 'dark'])->assertSessionHasNoErrors();
         $this->flushSession(); // as after signing out, or on another device
 
-        foreach (['/profile', '/user/settings', '/'] as $page) {
+        foreach (['/profile', '/'] as $page) {
             $this->actingAs($user)->get($page)->assertOk()
                 ->assertInertia(fn (Assert $p) => $p->where('theme_mode', 'dark'))
                 ->assertSee('class="dark"', false);
         }
+    }
+
+    public function test_the_old_settings_page_leads_to_the_profile(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/user/settings')->assertRedirect('/profile');
     }
 
     public function test_the_system_theme_is_decided_by_the_device(): void

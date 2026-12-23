@@ -4,15 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\UserSetting;
 use App\Http\Requests\StoreUserSettingRequest;
-use Inertia\Inertia;
 class UserSettingController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
+    /** Settings are on the profile page now; old links still work. */
     public function index()
     {
-        return Inertia::render('Users/Settings');
+        return redirect()->route('profile.edit');
     }
 
     /**
