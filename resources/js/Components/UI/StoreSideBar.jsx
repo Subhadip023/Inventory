@@ -9,7 +9,8 @@ import {
     HiOutlinePlusSm,
     HiDocumentText,
     HiShoppingBag,
-    HiUser,
+    HiIdentification,
+    HiUserCircle,
     HiUserGroup,
 } from "react-icons/hi";
 import { Link, usePage } from '@inertiajs/react';
@@ -81,11 +82,11 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                             Customers
                         </SidebarItem>
 
-                        <SidebarItem as={Link} href={route('users.index')} active={route().current('users.index')} icon={HiUser}>
+                        <SidebarItem as={Link} href={route('users.index')} active={route().current('users.index')} icon={HiIdentification}>
                             Users
                         </SidebarItem>
 
-                        <SidebarItem as={Link} href={route('profile.edit')} active={route().current('profile.edit')} icon={HiUser}>
+                        <SidebarItem as={Link} href={route('profile.edit')} active={route().current('profile.edit')} icon={HiUserCircle}>
                             Profile
                         </SidebarItem>
 
