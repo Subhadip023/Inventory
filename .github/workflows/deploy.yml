@@ -71,19 +71,37 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
 
-          # The key is tied to one command on the server, which runs deploy.sh.
+          # Loads the user's normal PATH (and nvm's Node), then runs deploy.sh. Only
+          # its own "Deploy failed: ..." line comes back; the rest stays in the log.
+          # A key tied to a command in authorized_keys runs that command instead.
+          remote='
+            cd /var/www/inventory.subhadip.online || { echo "Deploy failed: project folder not found."; exit 1; }
+            [ -w storage/logs/deploy.log ] || touch storage/logs/deploy.log || { echo "Deploy failed: storage/logs/deploy.log is not writable."; exit 1; }
+            [ -f ~/.profile ] && . ~/.profile
+            for d in "$HOME"/.nvm/versions/node/*/bin; do PATH="$PATH:$d"; done
+            export PATH
+            bash ./deploy.sh >> storage/logs/deploy.log 2>&1 && exit 0
+            tail -n 3 storage/logs/deploy.log | grep -ao "Deploy failed: [^[:cntrl:]]*"
+            exit 1'
+
           # The server's identity is not checked (accept-new). An impostor could fake
           # a "Deployed.", but gets no secret and no way into the real server.
           if ssh -i ~/.ssh/deploy_key -p "${PORT:-22}" -o IdentitiesOnly=yes -o BatchMode=yes \
               -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=30 \
-              "$SSH_USER@$HOST" deploy > /dev/null 2> ssh_error; then
+              "$SSH_USER@$HOST" "$remote" > result 2> ssh_error; then
             echo "Deployed."
+            exit 0
           else
             code=$?
-            if [ "$code" = 255 ]; then
-              echo "::error::Could not connect to the server. Check the DEPLOY_ secrets and that SSH is open."
-            else
-              echo "::error::deploy.sh failed. See the end of storage/logs/deploy.log on the server."
-            fi
-            exit 1
           fi
+
+          if [ "$code" != 255 ]; then
+            echo "::error::$(tail -n 1 result | grep . || echo 'deploy.sh failed.') See the end of storage/logs/deploy.log on the server."
+          elif grep -qE 'invalid format|error in libcrypto' ssh_error; then
+            echo "::error::DEPLOY_SSH_KEY is not a whole private key. Paste it again with its BEGIN and END lines."
+          elif grep -q 'Permission denied' ssh_error; then
+            echo "::error::The server refused the login. Check DEPLOY_USER and DEPLOY_SSH_KEY."
+          else
+            echo "::error::Could not reach the server. Check DEPLOY_HOST and DEPLOY_PORT."
+          fi
+          exit 1
