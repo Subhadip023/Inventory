@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Repositories\StateRepository;
+use App\Support\GstState;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -73,6 +75,20 @@ class Shop extends Model
     public function isGstRegistered(): bool
     {
         return filled($this->gst_number);
+    }
+
+    /** The shop's state as a GST code: from its GSTIN, else from its address. */
+    public function gstStateCode(): ?string
+    {
+        return GstState::fromGstin($this->gst_number) ?? GstState::fromName(StateRepository::get_state_name($this->state));
+    }
+
+    /** Whether goods sent to this state leave the shop's own. Unknown counts as no. */
+    public function isInterstate(?string $stateCode): bool
+    {
+        $own = $this->gstStateCode();
+
+        return $own !== null && $stateCode !== null && $own !== $stateCode;
     }
 
     /** GST rate to charge on a product: its own rate, or 0 if the shop has no GSTIN. */

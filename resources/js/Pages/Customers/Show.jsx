@@ -8,6 +8,7 @@ import CardContainer from '@/Components/UI/CardContainer';
 import StatCard from '@/Components/UI/StatCard';
 import PaymentModal from '@/Components/Modal/PaymentModal';
 import ConfirmModal from '@/Components/Modal/ConfirmModal';
+import gstStates from '@/data/gstStates.json';
 import CustomerFormModal from '@/Components/Modal/CustomerFormModal';
 import { formatCurrency, formatDate } from '@/utils/formatCurrency';
 
@@ -106,6 +107,7 @@ function Show({ customer, summary, orders = [], ledger = [], canDelete, isWholes
                 <dl className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 rounded-lg border border-slate-200 dark:border-slate-700 p-4">
                     <Detail label="Phone">{customer.phone}</Detail>
                     <Detail label="GSTIN">{customer.gst_number}</Detail>
+                    <Detail label="State">{gstStates.find((s) => s.code === customer.state_code)?.name}</Detail>
                     <Detail label="Drug Licence No.">{customer.dl_number}</Detail>
                     <Detail label="Address">{customer.address}</Detail>
                 </dl>

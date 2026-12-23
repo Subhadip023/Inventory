@@ -98,7 +98,7 @@ class CustomerController extends Controller
         $live = $orders->whereNull('cancelled_at');
 
         return Inertia::render('Customers/Show', [
-            'customer' => $customer->only(['id', 'name', 'phone', 'address', 'gst_number', 'dl_number', 'credit_limit', 'created_at']),
+            'customer' => $customer->only(['id', 'name', 'phone', 'address', 'state_code', 'gst_number', 'dl_number', 'credit_limit', 'created_at']),
             'isWholesale' => $this->isWholesaleShop(),
             'summary' => [
                 'total_billed' => round($sales, 2),

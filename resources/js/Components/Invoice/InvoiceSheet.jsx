@@ -24,20 +24,21 @@ const TotalRow = ({ label, value, strong = false, tone = '' }) => (
  * distributor's GST invoice. Black/grey only, for monochrome printers.
  * Page size and page breaks are set by InvoicePrint, which wraps one or more of these.
  */
-export default function InvoiceSheet({ invoice, shop, customer, items, gst_summary = [], totals }) {
+export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is_interstate = false, shop, customer, items, gst_summary = [], totals }) {
     const statusLabel = invoice.cancelled_at ? 'CANCELLED' : { paid: 'PAID', partial: 'PARTLY PAID', unpaid: 'UNPAID' }[invoice.payment_status] || '';
     // Off for shops without a GSTIN, which may not charge GST.
     const showGst = totals.show_gst;
     const hasSchedule = items.some((i) => i.schedule);
     const hasDiscount = items.some((i) => i.discount > 0);
-    // Intra-state supply: GST split equally into CGST and SGST (as in the summary).
+    // Within the state GST is split equally into CGST and SGST (as in the summary); to another state it is all IGST.
+    const taxes = is_interstate ? ['IGST'] : ['CGST', 'SGST'];
     const split = (tax) => {
+        if (is_interstate) return [tax];
         const cgst = Math.round((tax / 2) * 100) / 100;
-        return { cgst, sgst: Math.round((tax - cgst) * 100) / 100 };
+        return [cgst, Math.round((tax - cgst) * 100) / 100];
     };
     const sum = (key) => items.reduce((s, i) => s + (Number(i[key]) || 0), 0);
-    const totalCgst = items.reduce((s, i) => s + split(i.tax).cgst, 0);
-    const totalSgst = items.reduce((s, i) => s + split(i.tax).sgst, 0);
+    const taxTotals = taxes.map((_, n) => items.reduce((s, i) => s + split(i.tax)[n], 0));
     const savings = totals.mrp_value > 0 ? Math.max(0, totals.mrp_value - totals.net) : 0;
 
     const th = 'border border-black px-0.5 py-0.5 font-semibold';
@@ -70,6 +71,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                     </div>
                     <div className="flex flex-col items-center justify-center border-x border-black px-2 text-center">
                         <div className="text-[11px] font-bold uppercase">{invoice.title ?? (shop.gst_number ? 'Tax Invoice' : 'Invoice')}</div>
+                        {copy && <div className="whitespace-nowrap text-[8px] uppercase">{copy}</div>}
                         <div className="uppercase text-gray-600">{shop.type}</div>
                         {statusLabel && <div className="mt-0.5 border border-black px-1 font-bold">{statusLabel}</div>}
                     </div>
@@ -88,6 +90,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                 <section className="flex flex-wrap gap-x-3 border-b border-black px-1 py-0.5">
                     <span><b>Bill To:</b> <span className="font-bold uppercase">{customer ? customer.name : 'Cash Customer'}</span></span>
                     {customer?.address && <span>{customer.address.replace(/\s*\n\s*/g, ', ')}</span>}
+                    {place_of_supply && <span><b>Place of Supply:</b> {place_of_supply}</span>}
                     {customer?.phone && <span><b>Ph:</b> {customer.phone}</span>}
                     {customer?.gst_number && <span><b>GSTIN:</b> {customer.gst_number}</span>}
                     {customer?.dl_number && <span><b>D.L. No.:</b> {customer.dl_number}</span>}
@@ -110,10 +113,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                             {showGst && (
                                 <>
                                     <th className={th}>Taxable</th>
-                                    <th className={th}>CGST%</th>
-                                    <th className={th}>CGST</th>
-                                    <th className={th}>SGST%</th>
-                                    <th className={th}>SGST</th>
+                                    {taxes.map((t) => <React.Fragment key={t}><th className={th}>{t}%</th><th className={th}>{t}</th></React.Fragment>)}
                                 </>
                             )}
                             <th className={th}>Amount</th>
@@ -121,7 +121,6 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                     </thead>
                     <tbody>
                         {items.map((item, idx) => {
-                            const { cgst, sgst } = split(item.tax);
                             return (
                                 <tr key={item.id} className="align-top">
                                     <td className={`${td} text-center`}>{idx + 1}</td>
@@ -133,17 +132,16 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                                     <td className={`${td} font-mono`}>{item.hsn || ''}</td>
                                     <td className={`${td} font-mono`}>{item.batch_no || ''}</td>
                                     <td className={`${td} font-mono`}>{item.expiry || ''}</td>
-                                    <td className={num}>{item.quantity}</td>
+                                    <td className={`${num} whitespace-nowrap`}>{item.quantity}{item.unit && <span className="font-sans text-[7.5px]"> {item.unit}</span>}</td>
                                     <td className={num}>{item.mrp !== null ? money(item.mrp) : ''}</td>
                                     <td className={num}>{money(item.rate)}</td>
                                     {hasDiscount && <td className={num}>{item.discount > 0 ? money(item.discount) : ''}</td>}
                                     {showGst && (
                                         <>
                                             <td className={num}>{money(item.taxable)}</td>
-                                            <td className={num}>{item.gst_rate / 2}</td>
-                                            <td className={num}>{money(cgst)}</td>
-                                            <td className={num}>{item.gst_rate / 2}</td>
-                                            <td className={num}>{money(sgst)}</td>
+                                            {split(item.tax).map((amount, n) => (
+                                                <React.Fragment key={taxes[n]}><td className={num}>{item.gst_rate / taxes.length}</td><td className={num}>{money(amount)}</td></React.Fragment>
+                                            ))}
                                         </>
                                     )}
                                     <td className={`${num} font-semibold`}>{money(item.amount)}</td>
@@ -152,7 +150,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                         })}
                         {/* Stretches the column lines to the bottom of the items area. */}
                         <tr className="h-full">
-                            {Array.from({ length: 10 + (hasDiscount ? 1 : 0) + (showGst ? 5 : 0) }).map((_, i) => <td key={i} className={td} />)}
+                            {Array.from({ length: 10 + (hasDiscount ? 1 : 0) + (showGst ? 1 + 2 * taxes.length : 0) }).map((_, i) => <td key={i} className={td} />)}
                         </tr>
                     </tbody>
                     <tfoot>
@@ -164,10 +162,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                             {showGst && (
                                 <>
                                     <td className={`${th} text-right font-mono`}>{money(sum('taxable'))}</td>
-                                    <td className={th} />
-                                    <td className={`${th} text-right font-mono`}>{money(totalCgst)}</td>
-                                    <td className={th} />
-                                    <td className={`${th} text-right font-mono`}>{money(totalSgst)}</td>
+                                    {taxTotals.map((total, n) => <React.Fragment key={taxes[n]}><td className={th} /><td className={`${th} text-right font-mono`}>{money(total)}</td></React.Fragment>)}
                                 </>
                             )}
                             <td className={`${th} text-right font-mono`}>{money(sum('amount'))}</td>
@@ -184,8 +179,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                                     <tr>
                                         <th className={th}>GST %</th>
                                         <th className={th}>Taxable</th>
-                                        <th className={th}>CGST</th>
-                                        <th className={th}>SGST</th>
+                                        {taxes.map((t) => <th key={t} className={th}>{t}</th>)}
                                         <th className={th}>Total GST</th>
                                     </tr>
                                 </thead>
@@ -194,8 +188,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                                         <tr key={g.rate}>
                                             <td className={`${th} font-normal`}>{g.rate}%</td>
                                             <td className={`${th} text-right font-mono font-normal`}>{money(g.taxable)}</td>
-                                            <td className={`${th} text-right font-mono font-normal`}>{money(g.cgst)}</td>
-                                            <td className={`${th} text-right font-mono font-normal`}>{money(g.sgst)}</td>
+                                            {(is_interstate ? [g.tax] : [g.cgst, g.sgst]).map((v, n) => <td key={taxes[n]} className={`${th} text-right font-mono font-normal`}>{money(v)}</td>)}
                                             <td className={`${th} text-right font-mono font-normal`}>{money(g.tax)}</td>
                                         </tr>
                                     ))}
@@ -222,7 +215,7 @@ export default function InvoiceSheet({ invoice, shop, customer, items, gst_summa
                         <TotalRow label="Sub Total" value={totals.subtotal} />
                         {totals.discount > 0 && <TotalRow label={`Discount (${totals.discount_percent}%)`} value={-totals.discount} />}
                         {showGst && <TotalRow label="Taxable Value" value={totals.taxable} />}
-                        {showGst && <TotalRow label={totals.prices_include_tax ? 'GST (included)' : 'GST'} value={totals.tax} />}
+                        {showGst && <TotalRow label={`${is_interstate ? 'IGST' : 'GST'}${totals.prices_include_tax ? ' (included)' : ''}`} value={totals.tax} />}
                         {totals.round_off !== 0 && <TotalRow label="Round Off" value={totals.round_off} />}
                         <TotalRow label={invoice.against ? 'Value Returned' : 'Net Amount'} value={totals.net} strong />
                         {totals.settled?.map((r) => <TotalRow key={r.label} label={r.label} value={r.value} />)}

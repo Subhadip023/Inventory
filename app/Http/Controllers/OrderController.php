@@ -21,6 +21,7 @@ use App\Services\InvoiceDataService;
 use App\Services\OrderBookService;
 use App\Services\OrderCancellationService;
 use App\Services\OrderReturnService;
+use App\Support\GstState;
 use App\Support\OrderFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -185,7 +186,7 @@ class OrderController extends Controller
         // Only stock that can be sold: in stock, not expired, earliest expiry
         // first (the same order allocateStock() uses), with each batch's price.
         $products = Product::with([
-                'universalProduct',
+                'universalProduct.medicineCategory',
                 'batches' => fn ($q) => $q->inStock()->notExpired()->orderByRaw('expiry_date IS NULL, expiry_date ASC')->orderBy('id'),
             ])
             ->where('shop_id', $currentShopId)
@@ -197,6 +198,7 @@ class OrderController extends Controller
                 'universal_product_id' => $p->universal_product_id,
                 'name' => optional($p->universalProduct)->name ?? ('Product #'.$p->id),
                 'manufacturer' => optional($p->universalProduct)->manufacturer,
+                'unit' => $p->unitName(),
                 'gst_rate' => $shop->chargeableGstRate((float) (optional($p->universalProduct)->gst_rate ?? 0)),
                 'batches' => $p->batches->map(function ($b) use ($p, $shop, $canManageProfit) {
                     $price = $b->priceFor($shop, $p, (float) (optional($p->universalProduct)->gst_rate ?? 0));
@@ -220,12 +222,14 @@ class OrderController extends Controller
         $customers = Customer::forShop($currentShopId)
             ->withSum('ledgerEntries', 'amount')
             ->orderBy('name')
-            ->get(['id', 'name', 'phone', 'dl_number', 'credit_limit'])
+            ->get(['id', 'name', 'phone', 'state_code', 'dl_number', 'credit_limit'])
             ->map(fn (Customer $c) => [
                 'id' => $c->id,
                 'name' => $c->name,
                 'phone' => $c->phone,
                 'dl_number' => $c->dl_number,
+                'state' => GstState::name($c->state_code),
+                'interstate' => $shop->isInterstate($c->state_code),
                 'credit_limit' => (float) $c->credit_limit,
                 // Null = unlimited credit.
                 'credit_ceiling' => self::creditCeiling($shop, $c),
@@ -356,6 +360,7 @@ class OrderController extends Controller
                     'product_id' => $productId,
                     'batch_id' => $batch->id,
                     'quantity' => $qty,
+                    'unit' => $productModel->unitName(),
                     'price' => $rate,
                     'cost_price' => $cost,
                     'mrp' => $batch->mrp,
@@ -420,6 +425,10 @@ class OrderController extends Controller
         $order = Order::create([
             'shop_id' => $currentShopId,
             'customer_id' => $customerId,
+            // Where the goods go: over the counter, that is the shop itself.
+            'place_of_supply' => $customerModel ? $customerModel->state_code : $shop->gstStateCode(),
+            'is_interstate' => $shop->isInterstate($customerModel?->state_code),
+            'seller_gstin' => $shop->gst_number ?: null,
             'customer_request_id' => $phoneOrder?->id,
             'created_by' => auth()->id(),
             'credit_override_by' => $creditOverrideBy,
@@ -505,6 +514,7 @@ class OrderController extends Controller
         return Inertia::render('Orders/Show', [
             'order' => $order,
             'lines' => $lines,
+            'placeOfSupply' => $order->seller_gstin ? GstState::label($order->place_of_supply) : null,
             'canReturn' => !$order->isCancelled() && $lines->contains(fn ($l) => $l['returned'] < $l['sold']) && Gate::allows('returnItems', $order),
             'canCancel' => !$order->isCancelled() && $order->returns->isEmpty() && Gate::allows('cancel', $order),
             // A cancelled bill earned nothing.

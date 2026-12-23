@@ -9,6 +9,7 @@ use App\Models\OrderReturnItem;
 use App\Models\Shop;
 use App\Repositories\CityRepository;
 use App\Repositories\StateRepository;
+use App\Support\GstState;
 use Illuminate\Support\Collection;
 
 /** Data for printed bills and return slips (Components/Invoice/InvoiceSheet). */
@@ -87,13 +88,16 @@ class InvoiceDataService
     {
         $shop = $order->shop;
 
-        // Bills that already charged GST keep showing it, even without a GSTIN,
-        // so a reprint always adds up to what the customer paid.
-        $showGst = $shop->isGstRegistered() || $tax > 0;
+        // By the GSTIN the bill was made under, so registering later changes no earlier
+        // bill. Bills that charged GST always show it, to add up to what was paid.
+        $showGst = $order->seller_gstin !== null || $tax > 0;
 
         return [
             'invoice' => $document,
-            'shop' => $this->shopDetails($shop),
+            'place_of_supply' => $showGst ? GstState::label($order->place_of_supply) : null,
+            // IGST in place of CGST + SGST. Returns follow their bill.
+            'is_interstate' => (bool) $order->is_interstate,
+            'shop' => ['gst_number' => $order->seller_gstin] + $this->shopDetails($shop),
             'customer' => $order->customer ? $order->customer->only(['id', 'name', 'phone', 'address', 'gst_number', 'dl_number']) : null,
             'items' => $items,
             'gst_summary' => $showGst ? $this->gstSummary($items) : [],
@@ -123,6 +127,7 @@ class InvoiceDataService
             'expiry' => optional($batch?->expiry_date)->format('m/y'),
             'mrp' => $item->mrp !== null ? (float) $item->mrp : ($batch?->mrp !== null ? (float) $batch->mrp : null),
             'quantity' => $quantity,
+            'unit' => $item->unit,
             'rate' => (float) $item->price,
             'gst_rate' => (float) $item->gst_rate,
             'discount' => (float) $amounts->discount_amount,
@@ -134,7 +139,7 @@ class InvoiceDataService
 
     private function gstSummary(Collection $items): Collection
     {
-        // GST summary per rate. Intra-state supply assumed: split equally into CGST + SGST.
+        // GST per rate, split equally into CGST + SGST. A sale to another state prints the whole as IGST.
         return $items->groupBy('gst_rate')->map(function ($rows, $rate) {
             $tax = round($rows->sum('tax'), 2);
             $cgst = round($tax / 2, 2);
@@ -164,7 +169,6 @@ class InvoiceDataService
             'address' => $address,
             'phone' => $shop->shop_phone_number,
             'email' => $shop->shop_email,
-            'gst_number' => $shop->gst_number,
             'dl_number' => $shop->registration_number,
             'upi_id' => $shop->reg_upi_id,
             'logo' => $shop->logo ? '/storage/'.$shop->logo : null,
