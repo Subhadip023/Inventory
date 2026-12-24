@@ -65,8 +65,8 @@ const Profit = ({ months, current, history, expiredStock, isThisMonth, gstRegist
 
                         {apart.length > 0 && (
                             <div className="rounded-lg border border-slate-200 p-5 dark:border-slate-700">
-                                <h2 className="font-bold text-slate-800 dark:text-white">Paid, but not a cost of this month</h2>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">It left your cash or bank, but it is not taken off the profit. Your accountant may treat some of it differently.</p>
+                                <h2 className="font-bold text-slate-800 dark:text-white">Spent, but not a cost of this month</h2>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">This is not taken off the profit. Your accountant may treat some of it differently.</p>
                                 {apart.map((e) => <Line key={e.category} label={<>{e.category} <span className="text-xs text-slate-500 dark:text-slate-400">· {e.why_not}</span></>} value={e.total} />)}
                             </div>
                         )}

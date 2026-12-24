@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ManagesFinance;
 use App\Http\Requests\CashBookRequest;
 use App\Http\Requests\CashCountRequest;
 use App\Http\Requests\StoreCashEntryRequest;
@@ -10,6 +11,7 @@ use App\Models\CashBook;
 use App\Models\CashEntry;
 use App\Models\Shop;
 use App\Services\CashBookService;
+use App\Services\DebtService;
 use App\Services\DuesService;
 use App\Services\MonthlyProfitService;
 use App\Support\OrderFilters;
@@ -22,9 +24,11 @@ use Inertia\Inertia;
 /** Cash and bank book, expenses, monthly profit and dues: the owner, or a role with finance.manage. */
 class FinanceController extends Controller
 {
+    use ManagesFinance;
+
     private const PER_PAGE = 50;
 
-    public function __construct(private CashBookService $cash)
+    public function __construct(private CashBookService $cash, private DebtService $debts)
     {
     }
 
@@ -57,6 +61,8 @@ class FinanceController extends Controller
             'cashNow' => $book ? $this->cash->balance($book, 'cash') : null,
             'lastCount' => CashEntry::where('shop_id', $shop->id)->where('kind', CashEntry::COUNT)->latest('id')->value('created_at'),
             'filters' => ['from' => $from, 'to' => $to],
+            'debts' => $this->debts->all($shop->id),
+            'dueSoon' => $this->debts->dueSoon($shop->id),
             'presets' => OrderFilters::presets(),
             'today' => $today,
             'categories' => CashEntry::CATEGORIES,
@@ -78,13 +84,15 @@ class FinanceController extends Controller
 
         return Inertia::render('Finance/Expenses', [
             'expenses' => (clone $inDates)->when($category, fn ($q) => $q->where('category', $category))
-                ->with('createdBy:id,name')->orderByDesc('entry_on')->orderByDesc('id')->paginate(self::PER_PAGE)->withQueryString()
+                ->with(['createdBy:id,name', 'debt:id,name'])->orderByDesc('entry_on')->orderByDesc('id')->paginate(self::PER_PAGE)->withQueryString()
                 ->through(fn (CashEntry $e) => [
                     'id' => $e->id, 'day' => $e->entry_on->toDateString(), 'category' => $e->category, 'account' => $e->account,
+                    'debt_id' => $e->debt_id, 'debt' => $e->debt?->name,
                     'amount' => -1 * (float) $e->amount, 'paid_to' => $e->paid_to, 'note' => $e->note, 'by' => $e->createdBy?->name,
                 ]),
             'totals' => $inDates->groupBy('category')->selectRaw('category, -SUM(amount) as total')->toBase()->get()
                 ->map(fn ($t) => ['category' => $t->category, 'total' => round((float) $t->total, 2)])->sortByDesc('total')->values(),
+            'debts' => $this->debts->all($shop->id),
             'filters' => (object) array_filter(['from' => $from, 'to' => $to, 'category' => $category]),
             'presets' => OrderFilters::presets(),
             'today' => Batch::today()->toDateString(),
@@ -142,8 +150,8 @@ class FinanceController extends Controller
     /** Correct an expense. */
     public function update(StoreCashEntryRequest $request, CashEntry $entry)
     {
-        $shop = $this->shop();
-        abort_unless((int) $entry->shop_id === $shop->id && $entry->kind === CashEntry::EXPENSE, 404);
+        $shop = $this->shop($entry);
+        abort_unless($entry->kind === CashEntry::EXPENSE, 404);
         $this->cash->change($entry, $request->user(), $request->validated());
 
         return $this->saved($shop, $entry->refresh());
@@ -154,7 +162,7 @@ class FinanceController extends Controller
         $book = $this->cash->book($shop);
 
         // Kept as an expense either way, but the opening balance already allows for it.
-        return $book && $entry->entry_on < $book->starts_on
+        return $book && $entry->account !== CashEntry::ON_CREDIT && $entry->entry_on < $book->starts_on
             ? back()->with('info', 'Saved. It is from before your cash book starts, so your cash and bank balance do not change.')
             : back()->with('success', 'Saved.');
     }
@@ -176,18 +184,10 @@ class FinanceController extends Controller
     /** Take a wrong entry out of the book. */
     public function destroy(Request $request, CashEntry $entry)
     {
-        abort_unless((int) $entry->shop_id === $this->shop()->id, 404);
+        $this->shop($entry);
         $entry->update(['deleted_by' => $request->user()->id]);
         $entry->delete();
 
         return back()->with('success', 'Entry removed.');
-    }
-
-    private function shop(): Shop
-    {
-        $shopId = (int) session()->get('current_shop');
-        abort_unless($shopId && auth()->user()->canManageFinance($shopId), 403, 'Only the shop owner, or someone they allow, can see the shop\'s money.');
-
-        return Shop::findOrFail($shopId);
     }
 }

@@ -11,7 +11,7 @@ import EntryModal, { ACCOUNTS } from './EntryModal';
 import RemoveEntry from './RemoveEntry';
 
 /** What the shop spends besides medicine. */
-const Expenses = ({ expenses, totals, filters, presets, today, categories }) => {
+const Expenses = ({ expenses, totals, filters, presets, today, categories, debts }) => {
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState(null);
     const [removing, setRemoving] = useState(null);
@@ -23,15 +23,15 @@ const Expenses = ({ expenses, totals, filters, presets, today, categories }) => 
 
     return (
         <DashboardLayout head="Expenses">
-            {adding && <EntryModal type="expense" categories={categories} today={today} onClose={() => setAdding(false)} />}
-            {editing && <EntryModal type="expense" entry={editing} categories={categories} today={today} onClose={() => setEditing(null)} />}
+            {adding && <EntryModal type="expense" debts={debts} categories={categories} today={today} onClose={() => setAdding(false)} />}
+            {editing && <EntryModal type="expense" debts={debts} entry={editing} categories={categories} today={today} onClose={() => setEditing(null)} />}
             <RemoveEntry entry={removing} onClose={() => setRemoving(null)} />
 
             <CardContainer className="w-full">
                 <div className="mb-4 mt-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h1 className="text-2xl font-bold text-mainColor sm:text-3xl">Expenses</h1>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">What the shop spends besides medicine. Supplier bills are under Purchases.</p>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">What the shop spends besides medicine. Supplier bills are under Purchases, interest under Loans and cards.</p>
                     </div>
                     <Button color="blue" onClick={() => setAdding(true)}><HiPlus className="mr-2 h-5 w-5" /> Add expense</Button>
                 </div>
@@ -84,7 +84,7 @@ const Expenses = ({ expenses, totals, filters, presets, today, categories }) => 
                                             <span className="font-semibold text-slate-800 dark:text-white">{e.category}</span>
                                             <div className="text-xs text-slate-500 dark:text-slate-400">{[e.paid_to, e.note, e.by && `by ${e.by}`].filter(Boolean).join(' · ')}</div>
                                         </TableCell>
-                                        <TableCell className="whitespace-nowrap py-3 text-sm">{ACCOUNTS.find((a) => a.id === e.account)?.name}</TableCell>
+                                        <TableCell className="whitespace-nowrap py-3 text-sm">{e.account === 'debt' ? `On credit: ${e.debt}` : ACCOUNTS.find((a) => a.id === e.account)?.name}</TableCell>
                                         <TableCell className="py-3 text-right font-mono font-semibold">{formatCurrency(e.amount)}</TableCell>
                                         <TableCell className="whitespace-nowrap py-3 text-right">
                                             <button type="button" title="Edit expense" onClick={() => setEditing(e)} className="mr-3 text-blue-500 hover:text-blue-700"><HiPencil className="h-5 w-5" /></button>
