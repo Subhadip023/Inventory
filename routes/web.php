@@ -74,6 +74,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('finance')->name('finance.')->group(function () {
         Route::get('/', [FinanceController::class, 'index'])->name('index');
         Route::get('expenses', [FinanceController::class, 'expenses'])->name('expenses');
+        Route::get('profit', [FinanceController::class, 'profit'])->name('profit');
+        Route::get('dues', [FinanceController::class, 'dues'])->name('dues');
         Route::post('book', [FinanceController::class, 'saveBook'])->name('book');
         Route::post('count', [FinanceController::class, 'count'])->name('count');
         Route::post('entries', [FinanceController::class, 'store'])->name('entries.store');
