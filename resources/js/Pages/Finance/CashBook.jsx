@@ -16,7 +16,7 @@ const IN = 'text-green-600 dark:text-green-400';
 const OUT = 'text-red-600 dark:text-red-400';
 
 /** Everything that moved the shop's cash and bank balance. */
-const CashBook = ({ book, rows, summary, cashNow, lastCount, filters, presets, today, categories }) => {
+const CashBook = ({ book, rows, summary, cashNow, lastCount, filters, presets, today, categories, debts, dueSoon }) => {
     const [open, setOpen] = useState(null); // 'expense' | 'owner' | 'transfer' | 'book' | 'count'
     const [removing, setRemoving] = useState(null);
     const close = () => setOpen(null);
@@ -24,7 +24,7 @@ const CashBook = ({ book, rows, summary, cashNow, lastCount, filters, presets, t
 
     return (
         <DashboardLayout head="Cash book">
-            {['expense', 'owner', 'transfer'].includes(open) && <EntryModal type={open} categories={categories} today={today} onClose={close} />}
+            {['expense', 'owner', 'transfer'].includes(open) && <EntryModal type={open} categories={categories} debts={debts} today={today} onClose={close} />}
             {open === 'book' && <BookModal book={book} today={today} onClose={close} />}
             {open === 'count' && <CountModal expected={cashNow} onClose={close} />}
             <RemoveEntry entry={removing} onClose={() => setRemoving(null)} />
@@ -49,6 +49,12 @@ const CashBook = ({ book, rows, summary, cashNow, lastCount, filters, presets, t
                         </div>
                     )}
                 </div>
+
+                {dueSoon.map((d) => (
+                    <Link key={d.id} href={route('finance.loans.show', d.id)} className={`mb-3 block rounded border px-3 py-2 text-sm ${d.days_left < 0 ? 'border-red-300 bg-red-50 text-red-800 dark:border-red-700 dark:bg-red-900/30 dark:text-red-300' : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-300'}`}>
+                        <b>{d.name}</b>: {d.instalment ? `${formatCurrency(d.instalment)} ` : 'payment '}{d.days_left < 0 ? 'was' : 'is'} due on {formatDate(d.next_due_on)}.
+                    </Link>
+                ))}
 
                 {!book ? (
                     <div className="mx-auto max-w-lg py-10 text-center">

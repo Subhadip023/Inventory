@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DebtController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\BatchController;
 use App\Http\Controllers\CountryStateCityController;
@@ -76,6 +77,9 @@ Route::middleware('auth')->group(function () {
         Route::get('expenses', [FinanceController::class, 'expenses'])->name('expenses');
         Route::get('profit', [FinanceController::class, 'profit'])->name('profit');
         Route::get('dues', [FinanceController::class, 'dues'])->name('dues');
+        Route::resource('loans', DebtController::class)->parameters(['loans' => 'debt'])->except(['create', 'edit']);
+        Route::post('loans/{debt}/borrow', [DebtController::class, 'borrow'])->name('loans.borrow');
+        Route::post('loans/{debt}/repay', [DebtController::class, 'repay'])->name('loans.repay');
         Route::post('book', [FinanceController::class, 'saveBook'])->name('book');
         Route::post('count', [FinanceController::class, 'count'])->name('count');
         Route::post('entries', [FinanceController::class, 'store'])->name('entries.store');

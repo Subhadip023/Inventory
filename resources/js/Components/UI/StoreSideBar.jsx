@@ -102,6 +102,9 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                                 <SidebarItem as={Link} href={route('finance.dues')} active={route().current('finance.dues')}>
                                     Dues
                                 </SidebarItem>
+                                <SidebarItem as={Link} href={route('finance.loans.index')} active={route().current('finance.loans.*')}>
+                                    Loans and cards
+                                </SidebarItem>
                             </SidebarCollapse>
                         )}
 

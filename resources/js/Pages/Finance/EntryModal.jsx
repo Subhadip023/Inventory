@@ -17,12 +17,14 @@ const TEXT = {
     transfer: { title: 'Move money', help: 'Between your cash and your bank. The total stays the same.' },
 };
 
-/** Enter money no bill records. `type` is 'expense', 'owner' or 'transfer'; pass a saved expense as `entry` to edit it. */
-const EntryModal = ({ type, categories, today, entry = null, onClose }) => {
+/** Enter money no bill records. `type` is 'expense', 'owner' or 'transfer'; pass a saved expense as `entry` to edit it.
+ *  `debts` are the cards and loans an expense can be put on. */
+const EntryModal = ({ type, categories, today, entry = null, debts = [], onClose }) => {
     const form = useForm({
         kind: type === 'owner' ? 'owner_in' : type,
         category: entry?.category ?? '',
         account: entry?.account ?? 'cash',
+        debt_id: entry?.debt_id ?? null,
         amount: entry?.amount ?? '',
         entry_on: entry?.day ?? today,
         paid_to: entry?.paid_to ?? '',
@@ -51,7 +53,23 @@ const EntryModal = ({ type, categories, today, entry = null, onClose }) => {
                 {field('amount', 'Amount (₹) *', { type: 'number', placeholder: '0.00' })}
                 {field('entry_on', 'Date *', { type: 'date' })}
             </div>
-            {type !== 'transfer' && select('account', 'Cash or bank', ACCOUNTS)}
+            {type === 'owner' && select('account', 'Cash or bank', ACCOUNTS)}
+            {type === 'expense' && (
+                <>
+                    <FormSelect
+                        id="account"
+                        label="Paid from"
+                        options={[...ACCOUNTS, ...debts.map((d) => ({ id: `debt-${d.id}`, name: `On credit: ${d.name}` }))]}
+                        value={form.data.account === 'debt' ? `debt-${form.data.debt_id}` : form.data.account}
+                        onChange={(e) => {
+                            const onCredit = e.target.value.startsWith('debt-');
+                            form.setData({ ...form.data, account: onCredit ? 'debt' : e.target.value, debt_id: onCredit ? Number(e.target.value.slice(5)) : null });
+                        }}
+                        error={form.errors.account ?? form.errors.debt_id}
+                    />
+                    {form.data.account === 'debt' && <p className="text-xs text-slate-500 dark:text-slate-400">Your cash and bank do not change now. They change when you pay it back under Loans and cards.</p>}
+                </>
+            )}
             {type === 'expense' && field('paid_to', 'Paid to (optional)', { placeholder: 'e.g. landlord, courier' })}
             {field('note', form.data.category === 'Other' ? 'Note *' : 'Note (optional)')}
         </FinanceModal>

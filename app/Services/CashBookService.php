@@ -85,7 +85,7 @@ class CashBookService
             'cancelled' => Order::with('customer:id,name')->findMany($ids('cancelled'))->keyBy('id'),
             'return' => OrderReturn::with(['order:id,bill_no,customer_id', 'order.customer:id,name'])->findMany($ids('return'))->keyBy('id'),
             'supplier' => SupplierPayment::with(['supplier:id,name', 'purchase:id,bill_no'])->findMany($ids('supplier'))->keyBy('id'),
-            'entry' => CashEntry::with('createdBy:id,name')->findMany($ids('entry'))->keyBy('id'),
+            'entry' => CashEntry::with(['createdBy:id,name', 'debt:id,name'])->findMany($ids('entry'))->keyBy('id'),
         ];
         $join = fn (?string ...$parts) => implode(' · ', array_filter($parts));
 
@@ -97,7 +97,8 @@ class CashBookService
                 'return' => ["Refund, return {$r?->label}", $join($r?->order?->customer?->name ?? 'Guest', "bill {$r?->order?->bill_no}"), $r ? route('orders.show', $r->order_id, false) : null],
                 'supplier' => ["Paid {$r?->supplier?->name}", $join($r?->purchase ? "with bill {$r->purchase->bill_no}" : null, $r?->mode === 'cheque' ? 'cheque' : null, $r?->reference_no),
                     $r && $linkSuppliers ? route('suppliers.show', $r->supplier_id, false) : null],
-                'entry' => [$r ? self::title($r) : 'Entry', $join($r?->paid_to, $r?->note, $r?->createdBy ? "by {$r->createdBy->name}" : null), null],
+                'entry' => [$r ? self::title($r) : 'Entry', $join($r?->debt?->name, (float) $r?->interest > 0 ? 'interest ₹'.number_format((float) $r->interest, 2) : null, $r?->paid_to, $r?->note, $r?->createdBy ? "by {$r->createdBy->name}" : null),
+                    $r?->debt_id ? route('finance.loans.show', $r->debt_id, false) : null],
             };
 
             return ['key' => "{$m->source}-{$m->id}-{$m->account}", 'day' => $m->day, 'account' => $m->account, 'amount' => (float) $m->amount,
@@ -113,6 +114,8 @@ class CashBookService
             CashEntry::EXPENSE => (string) $entry->category,
             CashEntry::OWNER_IN => 'Owner put money in',
             CashEntry::OWNER_OUT => 'Owner took money out',
+            CashEntry::BORROWED => 'Borrowed money',
+            CashEntry::REPAYMENT => 'Loan or card payment',
             CashEntry::TRANSFER => $entry->account === 'cash' ? 'Cash put in the bank' : 'Cash taken from the bank',
             CashEntry::COUNT => 'Cash counted: ₹'.number_format((float) $entry->counted_amount, 2)
                 .($difference == 0 ? ', matches' : ($difference < 0 ? ', short' : ', extra')),
@@ -187,7 +190,8 @@ class CashBookService
             $timed($table('orders')->where('refund_amount', '>', 0), 'cancelled_at')->selectRaw("'cancelled' as source, id, cancelled_at as at, NULL as day, {$account('refund_mode')}, -refund_amount as amount"),
             $timed($table('order_returns')->where('refund_amount', '>', 0), 'created_at')->selectRaw("'return' as source, id, created_at as at, NULL as day, {$account('refund_mode')}, -refund_amount as amount"),
             $dated($table('supplier_payments'), 'paid_on')->selectRaw("'supplier' as source, id, created_at as at, paid_on as day, {$account('mode')}, -amount as amount"),
-            $dated($table('cash_entries'), 'entry_on')->selectRaw("'entry' as source, id, created_at as at, entry_on as day, account, amount"),
+            // Expenses on a card or loan move no money until it is paid back.
+            $dated($table('cash_entries')->whereIn('account', CashEntry::ACCOUNTS), 'entry_on')->selectRaw("'entry' as source, id, created_at as at, entry_on as day, account, amount"),
             // The other side of a transfer.
             $dated($table('cash_entries')->where('kind', CashEntry::TRANSFER), 'entry_on')
                 ->selectRaw("'entry' as source, id, created_at as at, entry_on as day, CASE WHEN account = 'cash' THEN 'bank' ELSE 'cash' END as account, -amount as amount"),

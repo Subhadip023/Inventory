@@ -42,6 +42,11 @@ class MonthlyProfitService
         $spent = $entries(CashEntry::EXPENSE)->groupBy('category')->selectRaw('category, -SUM(amount) as total')->toBase()->get()
             ->map(fn ($e) => ['category' => $e->category, 'total' => round((float) $e->total, 2), 'why_not' => self::NOT_A_COST[$e->category] ?? null])
             ->sortByDesc('total');
+        // Paying a debt back is not a cost; the interest on it is.
+        $interest = round((float) $entries(CashEntry::REPAYMENT)->sum('interest'), 2);
+        if ($interest > 0) {
+            $spent->push(['category' => 'Loan and card interest', 'total' => $interest, 'why_not' => null]);
+        }
         [$apart, $expenses] = $spent->partition(fn ($e) => $e['why_not'] !== null);
         $countDifference = round((float) $entries(CashEntry::COUNT)->sum('amount'), 2);
 

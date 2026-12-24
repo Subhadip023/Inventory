@@ -21,12 +21,20 @@ class StoreCashEntryRequest extends FormRequest
             // Only expenses can be edited, and they stay expenses.
             'kind' => ['required', Rule::in($this->route('entry') ? [CashEntry::EXPENSE] : [CashEntry::EXPENSE, CashEntry::OWNER_IN, CashEntry::OWNER_OUT, CashEntry::TRANSFER])],
             'category' => ['exclude_unless:kind,'.CashEntry::EXPENSE, 'required', Rule::in(CashEntry::CATEGORIES)],
-            'account' => ['required', Rule::in(CashEntry::ACCOUNTS)],
+            'account' => ['required', Rule::in($this->input('kind') === CashEntry::EXPENSE ? [...CashEntry::ACCOUNTS, CashEntry::ON_CREDIT] : CashEntry::ACCOUNTS)],
+            'debt_id' => ['nullable', 'required_if:account,'.CashEntry::ON_CREDIT, Rule::exists('debts', 'id')->where('shop_id', (int) session()->get('current_shop'))],
             'amount' => 'required|numeric|decimal:0,2|min:0.01|max:999999999',
             'entry_on' => ['required', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:'.Batch::today()->toDateString()],
             'paid_to' => 'nullable|string|max:255',
             'note' => ['nullable', Rule::requiredIf($this->input('kind') === CashEntry::EXPENSE && $this->input('category') === 'Other'), 'string', 'max:500'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('account') !== CashEntry::ON_CREDIT) {
+            $this->merge(['debt_id' => null]);
+        }
     }
 
     public function messages(): array
