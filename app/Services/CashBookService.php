@@ -67,7 +67,7 @@ class CashBookService
     public function movements(CashBook $book, string $from, string $to): Collection
     {
         return $this->union($book, max($from, $book->starts_on->toDateString()), $to)->get()
-            ->each(fn ($m) => $m->day = $m->day ? substr($m->day, 0, 10) : self::localDay($m->at))
+            ->each(fn ($m) => $m->day = $m->day ? substr($m->day, 0, 10) : OrderFilters::dayOf($m->at))
             ->sort(fn ($a, $b) => [$b->day, $b->at, $b->id] <=> [$a->day, $a->at, $a->id])
             ->values();
     }
@@ -194,10 +194,5 @@ class CashBookService
         ];
 
         return collect($sources)->reduce(fn (?Builder $all, Builder $q) => $all ? $all->unionAll($q) : $q);
-    }
-
-    private static function localDay(string $utc): string
-    {
-        return Carbon::parse($utc, 'UTC')->setTimezone(config('app.business_timezone', 'Asia/Kolkata'))->toDateString();
     }
 }

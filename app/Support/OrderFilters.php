@@ -125,6 +125,12 @@ class OrderFilters
         return Carbon::createFromFormat('!Y-m-d', $date, self::timezone())->addDays($addDays)->utc();
     }
 
+    /** The shop's calendar day of a moment stored in UTC. */
+    public static function dayOf(string|\DateTimeInterface $utc): string
+    {
+        return Carbon::parse($utc, 'UTC')->setTimezone(self::timezone())->toDateString();
+    }
+
     /** Ready-made date ranges: name => [from, to]. */
     public static function presets(): array
     {

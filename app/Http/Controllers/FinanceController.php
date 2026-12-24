@@ -10,6 +10,8 @@ use App\Models\CashBook;
 use App\Models\CashEntry;
 use App\Models\Shop;
 use App\Services\CashBookService;
+use App\Services\DuesService;
+use App\Services\MonthlyProfitService;
 use App\Support\OrderFilters;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
-/** Cash and bank book, and expenses: the owner, or a role with finance.manage. */
+/** Cash and bank book, expenses, monthly profit and dues: the owner, or a role with finance.manage. */
 class FinanceController extends Controller
 {
     private const PER_PAGE = 50;
@@ -87,6 +89,37 @@ class FinanceController extends Controller
             'presets' => OrderFilters::presets(),
             'today' => Batch::today()->toDateString(),
             'categories' => CashEntry::CATEGORIES,
+        ]);
+    }
+
+    public function profit(Request $request, MonthlyProfitService $profit)
+    {
+        $shop = $this->shop();
+        $months = $profit->months($shop);
+        $month = in_array($request->query('month'), $months, true) ? $request->query('month') : $months[0];
+        // The chosen month first, then the ones before it to compare with.
+        $shown = array_map(fn ($m) => $profit->forMonth($shop, $m), MonthlyProfitService::back($month, 6, end($months)));
+
+        return Inertia::render('Finance/Profit', [
+            'months' => $months,
+            'current' => $shown[0],
+            'history' => array_map(fn ($m) => ['month' => $m['month'], 'sales' => $m['bills']['sales'], 'bill_profit' => $m['bills']['profit'],
+                'costs' => round($m['expenses_total'] - $m['count_difference'], 2), 'profit' => $m['profit']], $shown),
+            'expiredStock' => $profit->expiredStock($shop, $month),
+            'isThisMonth' => $month === MonthlyProfitService::current(),
+            'gstRegistered' => $shop->isGstRegistered(),
+        ]);
+    }
+
+    public function dues(Request $request, DuesService $dues)
+    {
+        $shop = $this->shop();
+
+        return Inertia::render('Finance/Dues', [
+            'customers' => $dues->customers($shop->id),
+            'suppliers' => $dues->suppliers($shop->id),
+            'customerAdvances' => $dues->customerAdvances($shop->id),
+            'canOpenSuppliers' => $request->user()->canManagePurchases($shop->id),
         ]);
     }
 
