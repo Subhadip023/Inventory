@@ -44,7 +44,7 @@ class PricingFormulaService
         });
     }
 
-    /** Back to MRP less margin. */
+    /** Back to MRP less margin (in a retail shop, back to MRP). */
     public function deactivate(Shop $shop): void
     {
         DB::transaction(function () use ($shop) {
@@ -86,7 +86,7 @@ class PricingFormulaService
                     'old' => $old,
                     'new' => $new['rate'],
                     'changed' => $old !== $new['rate'],
-                    'below_cost' => $b->isBelowCost($new['rate']),
+                    'below_cost' => $b->isBelowCost($new['rate'], $shop, $gst),
                     'fallback' => $new['source'] !== 'custom_formula',
                 ];
             });

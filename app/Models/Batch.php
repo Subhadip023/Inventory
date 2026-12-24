@@ -82,7 +82,8 @@ class Batch extends Model
     /**
      * Price this batch is billed at in the given shop, and where it came from.
      *
-     * Retail: selling price, else MRP, else the product's price (all GST-inclusive).
+     * Retail: selling price, else the shop's own formula if it uses one, else MRP,
+     * else the product's price (all GST-inclusive, the formula never above MRP).
      * Wholesale: the selling price is the wholesale rate (GST-exclusive). Without
      * one, the rate is worked out the way the shop chose:
      *  - cost plus markup: purchase price plus the shop's markup, but never above
@@ -96,11 +97,18 @@ class Batch extends Model
      */
     public function priceFor(Shop $shop, ?Product $product = null, float $gstRate = 0): array
     {
+        if ($this->selling_price !== null && (float) $this->selling_price > 0) {
+            return ['rate' => round((float) $this->selling_price, 2), 'source' => 'selling_price'];
+        }
+        $rate = $shop->activeFormula()?->rateFor((float) $this->mrp, (float) $this->purchase_price, $gstRate, $shop->pricesIncludeTax());
+        if ($rate !== null) {
+            return ['rate' => $rate, 'source' => 'custom_formula'];
+        }
+
         if (!$shop->isWholesale()) {
             $rate = $this->billingRate($product);
             $source = match (true) {
                 $rate === null => null,
-                $this->selling_price !== null && (float) $this->selling_price > 0 => 'selling_price',
                 $this->mrp !== null && (float) $this->mrp > 0 => 'mrp',
                 default => 'product_price',
             };
@@ -108,13 +116,6 @@ class Batch extends Model
             return ['rate' => $rate, 'source' => $source];
         }
 
-        if ($this->selling_price !== null && (float) $this->selling_price > 0) {
-            return ['rate' => round((float) $this->selling_price, 2), 'source' => 'selling_price'];
-        }
-        $rate = $shop->activeFormula()?->rateFor((float) $this->mrp, (float) $this->purchase_price, $gstRate);
-        if ($rate !== null) {
-            return ['rate' => $rate, 'source' => 'custom_formula'];
-        }
         $exGst = (float) $this->mrp > 0 ? (float) $this->mrp * 100 / (100 + $gstRate) : null;
         if ($shop->pricesFromCost() && (float) $this->purchase_price > 0) {
             $rate = (float) $this->purchase_price * (100 + $shop->wholesaleMarkup()) / 100;
@@ -132,10 +133,20 @@ class Batch extends Model
         return ['rate' => null, 'source' => null];
     }
 
-    /** Whether a wholesale rate loses money. False when the cost is not known. */
-    public function isBelowCost(?float $rate): bool
+    /**
+     * Whether a price loses money in this shop. GST inside a retail price is not
+     * the shop's to keep. False when the cost is not known.
+     */
+    public function isBelowCost(?float $rate, Shop $shop, float $gstRate = 0): bool
     {
-        return $rate !== null && $this->purchase_price !== null && $rate < (float) $this->purchase_price;
+        if ($rate === null || $this->purchase_price === null) {
+            return false;
+        }
+        if ($shop->pricesIncludeTax()) {
+            $rate = round($rate * 100 / (100 + $shop->chargeableGstRate($gstRate)), 2);
+        }
+
+        return $rate < (float) $this->purchase_price;
     }
 
     /**

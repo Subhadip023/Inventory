@@ -201,7 +201,8 @@ class OrderController extends Controller
                 'unit' => $p->unitName(),
                 'gst_rate' => $shop->chargeableGstRate((float) (optional($p->universalProduct)->gst_rate ?? 0)),
                 'batches' => $p->batches->map(function ($b) use ($p, $shop, $canManageProfit) {
-                    $price = $b->priceFor($shop, $p, (float) (optional($p->universalProduct)->gst_rate ?? 0));
+                    $gstRate = (float) (optional($p->universalProduct)->gst_rate ?? 0);
+                    $price = $b->priceFor($shop, $p, $gstRate);
 
                     return [
                         'id' => $b->id,
@@ -211,7 +212,7 @@ class OrderController extends Controller
                         'rate' => $price['rate'],
                         'rate_source' => $price['source'],
                         // A flag, not the cost itself: cashiers need not see purchase prices.
-                        'below_cost' => $shop->isWholesale() && $b->isBelowCost($price['rate']),
+                        'below_cost' => $b->isBelowCost($price['rate'], $shop, $gstRate),
                         'mrp' => $b->mrp !== null ? (float) $b->mrp : null,
                     ] + ($canManageProfit ? ['cost' => $b->purchase_price !== null ? (float) $b->purchase_price : null] : []);
                 })->values(),

@@ -145,6 +145,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                         <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">New Bill</h1>
                         <div className="text-sm text-slate-500 dark:text-slate-400">
                             {shopType} shop · {gstRegistered ? `prices ${pricesIncludeTax ? 'include GST' : 'exclude GST (GST added on top)'}` : 'GST not charged'} · stock is taken from the earliest-expiring batch first
+                            {!isWholesale && usesFormula && <> · batches without a selling price are billed at the shop's pricing formula</>}
                             {isWholesale && <> · batches without a wholesale rate are billed at {usesFormula ? "the shop's pricing formula" : pricesFromCost ? "the shop's markup on cost" : `MRP less GST and ${wholesaleMargin}%`}</>}
                         </div>
                         {!gstRegistered && (
@@ -290,7 +291,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                                     {batch.rate === null ? <span className="text-red-600 dark:text-red-400">no price</span> : formatCurrency(batch.rate)}
                                                     {batch.below_cost && <span className="ml-1 text-red-600 dark:text-red-400">below cost</span>}
                                                     {['cost_plus_markup', 'custom_formula'].includes(batch.rate_source) && (
-                                                        <span className="ml-1 text-amber-600 dark:text-amber-400" title="No wholesale rate on this batch: worked out by the shop's pricing method">est.</span>
+                                                        <span className="ml-1 text-amber-600 dark:text-amber-400" title={`No ${isWholesale ? 'wholesale rate' : 'selling price'} on this batch: worked out by the shop's pricing method`}>est.</span>
                                                     )}
                                                     {batch.rate_source === 'mrp_less_margin' && (
                                                         <span className="ml-1 text-amber-600 dark:text-amber-400" title={`No wholesale rate on this batch: MRP without GST, less ${wholesaleMargin}%`}>est.</span>

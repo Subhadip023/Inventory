@@ -14,6 +14,7 @@ import Icons from '@/Components/UI/Icons';
 import { formatCurrency } from '@/utils/formatCurrency';
 import FormulaPreview from './FormulaPreview';
 
+const RETAIL_EXAMPLE = { name: '10% off MRP', expression: 'ROUND(MRP * 0.90, 0)' };
 const TIERED_EXAMPLE = {
     name: 'Tiered markup 35/18/10',
     expression: 'ROUND(IF(MRP/COST >= 6, COST*1.35, IF(MRP/COST >= 3, COST*1.18, COST*1.10)) * 2, 0) / 2',
@@ -23,8 +24,9 @@ const EMPTY = { id: null, name: '', expression: '' };
 
 const formatWhen = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 
-/** Formulas a wholesale shop prices its batches with: write, preview, and pick the one in use. */
-function Index({ formulas, changes, variables, functions }) {
+/** Formulas a shop prices its batches with: write, preview, and pick the one in use. */
+function Index({ formulas, changes, variables, functions, isWholesale, gstRegistered }) {
+    const sample = isWholesale ? TIERED_EXAMPLE : RETAIL_EXAMPLE;
     const [mode, setMode] = useState(null); // 'edit', 'use' or null (closed)
     const [example, setExample] = useState({ mrp: '105', cost: '70', gst: '5' });
     const [result, setResult] = useState(null); // { expression, ...server answer }
@@ -73,7 +75,7 @@ function Index({ formulas, changes, variables, functions }) {
             <ConfirmModal
                 open={!!deleting}
                 title="Delete formula"
-                message={`Delete "${deleting?.name}"? Old bills keep their rates.`}
+                message={`Delete "${deleting?.name}"? Old bills keep their prices.`}
                 confirmText="Delete"
                 onConfirm={() => router.delete(route('pricing-formulas.destroy', deleting.id), { preserveScroll: true, onFinish: () => setDeleting(null) })}
                 onCancel={() => setDeleting(null)}
@@ -90,16 +92,18 @@ function Index({ formulas, changes, variables, functions }) {
                     ) : (
                         <>
                             {!id && (
-                                <button type="button" className="text-sm text-blue-600 dark:text-blue-400 hover:underline" onClick={() => form.setData({ id: null, ...TIERED_EXAMPLE })}>
-                                    Start from an example: tiered markup
+                                <button type="button" className="text-sm text-blue-600 dark:text-blue-400 hover:underline" onClick={() => form.setData({ id: null, ...sample })}>
+                                    Start from an example: {sample.name}
                                 </button>
                             )}
-                            <FormInput id="name" label="Name" placeholder="e.g. Tiered markup" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
+                            <FormInput id="name" label="Name" placeholder={`e.g. ${sample.name}`} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
                             <Label htmlFor="expression">Formula</Label>
-                            <Textarea id="expression" rows={3} maxLength={500} spellCheck={false} className="mt-2 font-mono text-sm" placeholder="e.g. COST * 1.10" value={expression} onChange={(e) => form.setData('expression', e.target.value)} />
+                            <Textarea id="expression" rows={3} maxLength={500} spellCheck={false} className="mt-2 font-mono text-sm" placeholder={isWholesale ? 'e.g. COST * 1.10' : 'e.g. MRP * 0.90'} value={expression} onChange={(e) => form.setData('expression', e.target.value)} />
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                 Values: {variables.join(', ')}. GST is the rate, e.g. 5. MRP includes GST. Functions: {functions.join(', ')}.
-                                The answer is the rate per unit before GST.
+                                {isWholesale
+                                    ? ' The answer is the rate per unit before GST.'
+                                    : ` The answer is the price per unit the customer pays${gstRegistered ? ', with GST in it. COST has no GST, so add it: COST * 1.20 * (1 + GST/100).' : '.'}`}
                             </p>
                             {form.errors.expression && <div className="text-red-500">{form.errors.expression}</div>}
                         </>
@@ -110,20 +114,22 @@ function Index({ formulas, changes, variables, functions }) {
                             <FormInput key={key} id={`try_${key}`} label={label} type="number" widht="w-28" value={example[key]} onChange={(e) => setExample({ ...example, [key]: e.target.value })} />
                         ))}
                         <div className="mb-4 text-lg font-bold text-slate-800 dark:text-slate-100">
-                            {valid && (result.example === null ? <span className="text-sm text-amber-600 dark:text-amber-400">No usable rate for these values</span> : <>= {formatCurrency(result.example)}</>)}
+                            {valid && (result.example === null ? <span className="text-sm text-amber-600 dark:text-amber-400">No usable price for these values</span> : <>= {formatCurrency(result.example)}</>)}
                         </div>
                     </div>
 
                     {failed && <p className="text-sm text-red-600 dark:text-red-400">Could not check the formula. Check the values and your connection.</p>}
                     {!failed && !ready && <p className="text-sm text-slate-500 dark:text-slate-400">Checking…</p>}
                     {ready && result.error && expression.trim() !== '' && <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>}
-                    {valid && <FormulaPreview preview={result} />}
+                    {valid && <FormulaPreview preview={result} isWholesale={isWholesale} />}
 
                     <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                        A rate never goes above MRP without GST. If the formula gives no usable rate, MRP less margin is used. A rate typed on the batch always wins.
+                        {isWholesale
+                            ? 'A rate never goes above MRP without GST. If the formula gives no usable rate, MRP less margin is used. A rate typed on the batch always wins.'
+                            : 'A price never goes above MRP. If the formula gives no usable price, MRP is used. A selling price typed on the batch always wins.'}
                     </p>
                     {mode === 'edit' && id !== null && id === active?.id && (
-                        <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">This formula is in use: saving changes your wholesale rates at once.</p>
+                        <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">This formula is in use: saving changes your {isWholesale ? 'wholesale rates' : 'prices'} at once.</p>
                     )}
 
                     <div className="mt-4 flex justify-end gap-x-2">
@@ -138,7 +144,7 @@ function Index({ formulas, changes, variables, functions }) {
                     <div>
                         <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">Pricing formulas</h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                            {active ? <>Batches without a wholesale rate are billed with <b>{active.name}</b>.</> : 'No formula in use. The pricing method in your shop settings applies.'}
+                            {active ? <>Batches without a {isWholesale ? 'wholesale rate' : 'selling price'} are billed with <b>{active.name}</b>.</> : isWholesale ? 'No formula in use. The pricing method in your shop settings applies.' : 'No formula in use. Batches without a selling price are billed at MRP.'}
                         </p>
                     </div>
                     <AddButton onClick={() => open('edit')}>Add formula</AddButton>
