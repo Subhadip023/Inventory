@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\CashBookRequest;
+use App\Http\Requests\CashCountRequest;
+use App\Http\Requests\StoreCashEntryRequest;
+use App\Models\Batch;
+use App\Models\CashBook;
+use App\Models\CashEntry;
+use App\Models\Shop;
+use App\Services\CashBookService;
+use App\Support\OrderFilters;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+
+/** Cash and bank book, and expenses: the owner, or a role with finance.manage. */
+class FinanceController extends Controller
+{
+    private const PER_PAGE = 50;
+
+    public function __construct(private CashBookService $cash)
+    {
+    }
+
+    public function index(Request $request)
+    {
+        $shop = $this->shop();
+        $book = $this->cash->book($shop);
+        $today = Batch::today()->toDateString();
+        $filters = OrderFilters::from($request->query());
+        $from = $filters->from ?? $filters->to ?? $today;
+        $to = $filters->to ?? $today;
+        // A year at most, so the page stays quick.
+        $from = max($from, Carbon::parse($to)->subYear()->toDateString());
+
+        $rows = null;
+        if ($book) {
+            $all = $this->cash->movements($book, $from, $to);
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $rows = new LengthAwarePaginator(
+                $this->cash->describe($all->forPage($page, self::PER_PAGE)->values(), $request->user()->canManagePurchases($shop->id)),
+                $all->count(), self::PER_PAGE, $page
+            );
+        }
+
+        return Inertia::render('Finance/CashBook', [
+            'book' => $book ? ['starts_on' => $book->starts_on->toDateString()] + $book->only(['opening_cash', 'opening_bank']) : null,
+            'rows' => $rows,
+            'summary' => $book ? $this->cash->summary($book, $from, $to) : null,
+            // What the drawer should hold now, whatever dates are shown.
+            'cashNow' => $book ? $this->cash->balance($book, 'cash') : null,
+            'lastCount' => CashEntry::where('shop_id', $shop->id)->where('kind', CashEntry::COUNT)->latest('id')->value('created_at'),
+            'filters' => ['from' => $from, 'to' => $to],
+            'presets' => OrderFilters::presets(),
+            'today' => $today,
+            'categories' => CashEntry::CATEGORIES,
+        ]);
+    }
+
+    public function expenses(Request $request)
+    {
+        $shop = $this->shop();
+        $filters = OrderFilters::from($request->query());
+        [$from, $to] = $filters->from || $filters->to || $request->boolean('all')
+            ? [$filters->from, $filters->to]
+            : OrderFilters::presets()['This month'];
+        $category = in_array($request->query('category'), CashEntry::CATEGORIES, true) ? $request->query('category') : null;
+
+        $inDates = CashEntry::where('shop_id', $shop->id)->where('kind', CashEntry::EXPENSE)
+            ->when($from, fn ($q) => $q->whereDate('entry_on', '>=', $from))
+            ->when($to, fn ($q) => $q->whereDate('entry_on', '<=', $to));
+
+        return Inertia::render('Finance/Expenses', [
+            'expenses' => (clone $inDates)->when($category, fn ($q) => $q->where('category', $category))
+                ->with('createdBy:id,name')->orderByDesc('entry_on')->orderByDesc('id')->paginate(self::PER_PAGE)->withQueryString()
+                ->through(fn (CashEntry $e) => [
+                    'id' => $e->id, 'day' => $e->entry_on->toDateString(), 'category' => $e->category, 'account' => $e->account,
+                    'amount' => -1 * (float) $e->amount, 'paid_to' => $e->paid_to, 'note' => $e->note, 'by' => $e->createdBy?->name,
+                ]),
+            'totals' => $inDates->groupBy('category')->selectRaw('category, -SUM(amount) as total')->toBase()->get()
+                ->map(fn ($t) => ['category' => $t->category, 'total' => round((float) $t->total, 2)])->sortByDesc('total')->values(),
+            'filters' => (object) array_filter(['from' => $from, 'to' => $to, 'category' => $category]),
+            'presets' => OrderFilters::presets(),
+            'today' => Batch::today()->toDateString(),
+            'categories' => CashEntry::CATEGORIES,
+        ]);
+    }
+
+    /** Set or correct where the book starts. */
+    public function saveBook(CashBookRequest $request)
+    {
+        CashBook::updateOrCreate(['shop_id' => $this->shop()->id], $request->validated());
+
+        return back()->with('success', 'Opening balance saved.');
+    }
+
+    public function store(StoreCashEntryRequest $request)
+    {
+        $shop = $this->shop();
+        $entry = $this->cash->add($shop, $request->user(), $request->validated());
+        $book = $this->cash->book($shop);
+
+        // Kept as an expense either way, but the opening balance already allows for it.
+        return $book && $entry->entry_on < $book->starts_on
+            ? back()->with('info', 'Saved. It is from before your cash book starts, so your cash and bank balance do not change.')
+            : back()->with('success', 'Saved.');
+    }
+
+    public function count(CashCountRequest $request)
+    {
+        $book = $this->cash->book($this->shop());
+        abort_unless((bool) $book, 404);
+
+        try {
+            $entry = $this->cash->count($book, $request->user(), (float) $request->validated('counted'), $request->validated('note'));
+        } catch (\DomainException $e) {
+            throw ValidationException::withMessages(['note' => $e->getMessage()]);
+        }
+
+        return back()->with('success', CashBookService::title($entry).'.');
+    }
+
+    /** Take a wrong entry out of the book. */
+    public function destroy(Request $request, CashEntry $entry)
+    {
+        abort_unless((int) $entry->shop_id === $this->shop()->id, 404);
+        $entry->update(['deleted_by' => $request->user()->id]);
+        $entry->delete();
+
+        return back()->with('success', 'Entry removed.');
+    }
+
+    private function shop(): Shop
+    {
+        $shopId = (int) session()->get('current_shop');
+        abort_unless($shopId && auth()->user()->canManageFinance($shopId), 403, 'Only the shop owner, or someone they allow, can see the shop\'s money.');
+
+        return Shop::findOrFail($shopId);
+    }
+}

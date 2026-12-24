@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\BatchController;
 use App\Http\Controllers\CountryStateCityController;
 use App\Http\Controllers\CustomerController;
@@ -68,6 +69,16 @@ Route::middleware('auth')->group(function () {
     Route::delete('suppliers/{supplier}/payments/{payment}', [SupplierController::class, 'destroyPayment'])->name('suppliers.payments.destroy');
     Route::resource('purchases', PurchaseController::class)->only(['index', 'create', 'store', 'show']);
     Route::post('purchases/{purchase}/cancel', [PurchaseController::class, 'cancel'])->name('purchases.cancel');
+
+    // The shop's money: the owner, or a role with finance.manage.
+    Route::prefix('finance')->name('finance.')->group(function () {
+        Route::get('/', [FinanceController::class, 'index'])->name('index');
+        Route::get('expenses', [FinanceController::class, 'expenses'])->name('expenses');
+        Route::post('book', [FinanceController::class, 'saveBook'])->name('book');
+        Route::post('count', [FinanceController::class, 'count'])->name('count');
+        Route::post('entries', [FinanceController::class, 'store'])->name('entries.store');
+        Route::delete('entries/{entry}', [FinanceController::class, 'destroy'])->name('entries.destroy');
+    });
 
     Route::resource('users', UserController::class)->except(['create', 'show']);
     Route::post('users-add-profile', [UserController::class, 'addProfile'])->name('user.profile.add');

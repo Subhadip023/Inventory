@@ -4,6 +4,7 @@ import {
     HiArrowSmRight,
     HiChartPie,
     HiCalculator,
+    HiCash,
     HiClipboardList,
     HiClock,
     HiOutlineMinusSm,
@@ -25,8 +26,13 @@ const customSidebarTheme = {
     }
 };
 
+const chevron = (theme, open) => {
+    const IconComponent = open ? HiOutlineMinusSm : HiOutlinePlusSm;
+    return <IconComponent aria-hidden className={twMerge(theme.label.icon.open[open ? "on" : "off"])} />;
+};
+
 const StoreSideBar = ({ classNames = '', signOut }) => {
-    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing, can_manage_purchases: canManagePurchases, order_book_count: phoneOrders } = usePage().props;
+    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing, can_manage_purchases: canManagePurchases, can_manage_finance: canManageFinance, order_book_count: phoneOrders } = usePage().props;
 
     return (
         <section className={`h-full ${classNames}`}>
@@ -40,10 +46,7 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                         <SidebarCollapse
                             icon={HiShoppingBag}
                             label="Inventory"
-                            renderChevronIcon={(theme, open) => {
-                                const IconComponent = open ? HiOutlineMinusSm : HiOutlinePlusSm;
-                                return <IconComponent aria-hidden className={twMerge(theme.label.icon.open[open ? "on" : "off"])} />;
-                            }}
+                            renderChevronIcon={chevron}
                             open={
                                 route().current('products.index') ||
                                 route().current('products.edit') ||
@@ -83,6 +86,17 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                             <SidebarItem as={Link} href={route('suppliers.index')} active={route().current('suppliers.*')} icon={HiOfficeBuilding}>
                                 Suppliers
                             </SidebarItem>
+                        )}
+
+                        {canManageFinance && (
+                            <SidebarCollapse icon={HiCash} label="Finance" renderChevronIcon={chevron} open={route().current('finance.*')}>
+                                <SidebarItem as={Link} href={route('finance.index')} active={route().current('finance.index')}>
+                                    Cash book
+                                </SidebarItem>
+                                <SidebarItem as={Link} href={route('finance.expenses')} active={route().current('finance.expenses')}>
+                                    Expenses
+                                </SidebarItem>
+                            </SidebarCollapse>
                         )}
 
                         <SidebarItem
