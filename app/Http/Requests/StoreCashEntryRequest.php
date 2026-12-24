@@ -18,7 +18,8 @@ class StoreCashEntryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'kind' => ['required', Rule::in([CashEntry::EXPENSE, CashEntry::OWNER_IN, CashEntry::OWNER_OUT, CashEntry::TRANSFER])],
+            // Only expenses can be edited, and they stay expenses.
+            'kind' => ['required', Rule::in($this->route('entry') ? [CashEntry::EXPENSE] : [CashEntry::EXPENSE, CashEntry::OWNER_IN, CashEntry::OWNER_OUT, CashEntry::TRANSFER])],
             'category' => ['exclude_unless:kind,'.CashEntry::EXPENSE, 'required', Rule::in(CashEntry::CATEGORIES)],
             'account' => ['required', Rule::in(CashEntry::ACCOUNTS)],
             'amount' => 'required|numeric|decimal:0,2|min:0.01|max:999999999',

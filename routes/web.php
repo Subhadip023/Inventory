@@ -77,6 +77,7 @@ Route::middleware('auth')->group(function () {
         Route::post('book', [FinanceController::class, 'saveBook'])->name('book');
         Route::post('count', [FinanceController::class, 'count'])->name('count');
         Route::post('entries', [FinanceController::class, 'store'])->name('entries.store');
+        Route::put('entries/{entry}', [FinanceController::class, 'update'])->name('entries.update');
         Route::delete('entries/{entry}', [FinanceController::class, 'destroy'])->name('entries.destroy');
     });
 

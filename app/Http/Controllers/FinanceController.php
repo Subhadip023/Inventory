@@ -102,6 +102,22 @@ class FinanceController extends Controller
     {
         $shop = $this->shop();
         $entry = $this->cash->add($shop, $request->user(), $request->validated());
+
+        return $this->saved($shop, $entry);
+    }
+
+    /** Correct an expense. */
+    public function update(StoreCashEntryRequest $request, CashEntry $entry)
+    {
+        $shop = $this->shop();
+        abort_unless((int) $entry->shop_id === $shop->id && $entry->kind === CashEntry::EXPENSE, 404);
+        $this->cash->change($entry, $request->user(), $request->validated());
+
+        return $this->saved($shop, $entry->refresh());
+    }
+
+    private function saved(Shop $shop, CashEntry $entry)
+    {
         $book = $this->cash->book($shop);
 
         // Kept as an expense either way, but the opening balance already allows for it.

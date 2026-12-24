@@ -186,6 +186,31 @@ class CashBookTest extends TestCase
             ->where('expenses.total', 2)->where('expenses.data.0.amount', 30)->has('totals', 2));
     }
 
+    public function test_an_expense_can_be_corrected_and_the_old_version_is_kept(): void
+    {
+        $this->start();
+        $this->add('expense', 500, ['paid_to' => 'Landlord']);
+        $entry = CashEntry::sole();
+        $save = fn (array $attrs = [], ?int $id = null) => $this->in()->put('/finance/entries/'.($id ?? $entry->id), $attrs + ['kind' => 'expense', 'category' => 'Rent',
+            'account' => 'cash', 'amount' => 500, 'entry_on' => $this->today, 'paid_to' => 'Landlord', 'note' => null]);
+
+        $save()->assertSessionHas('success');
+        $this->assertSame(1, CashEntry::withTrashed()->count()); // nothing changed
+        $save(['amount' => 0])->assertSessionHasErrors('amount');
+        $save(['kind' => 'owner_in'])->assertSessionHasErrors('kind');
+
+        $save(['category' => 'Transport', 'account' => 'bank', 'amount' => 450.25, 'entry_on' => '2026-12-20', 'paid_to' => null])->assertSessionHasNoErrors();
+        $this->assertBook([1000, 0, 0, 1000], [5000, 0, 450.25, 4549.75], '?from=2026-12-01&to=2026-12-24');
+        $now = CashEntry::sole();
+        $this->assertSame([$entry->id, 'Transport', null, '2026-12-20'], [$now->id, $now->category, $now->paid_to, $now->entry_on->toDateString()]);
+        $before = CashEntry::onlyTrashed()->sole();
+        $this->assertSame(['Rent', '-500.00', $this->owner->id], [$before->category, $before->amount, $before->deleted_by]);
+
+        // Only expenses are edited; other entries are removed and entered again.
+        $this->add('owner_in', 10);
+        $save([], CashEntry::latest('id')->first()->id)->assertNotFound();
+    }
+
     public function test_wrong_entries_are_refused(): void
     {
         $this->add('expense', 0)->assertSessionHasErrors('amount');
@@ -213,6 +238,7 @@ class CashBookTest extends TestCase
             $this->in($user)->post('/finance/book', ['starts_on' => $this->today, 'opening_cash' => 1, 'opening_bank' => 1])->assertForbidden();
             $this->in($user)->post('/finance/count', ['counted' => 1])->assertForbidden();
             $this->in($user)->post('/finance/entries', ['kind' => 'owner_out', 'amount' => 1, 'account' => 'cash', 'entry_on' => $this->today])->assertForbidden();
+            $this->in($user)->put("/finance/entries/{$entry->id}", ['kind' => 'expense', 'category' => 'Rent', 'amount' => 1, 'account' => 'cash', 'entry_on' => $this->today])->assertForbidden();
             $this->in($user)->delete("/finance/entries/{$entry->id}")->assertForbidden();
         };
         $try($staff);
@@ -228,6 +254,7 @@ class CashBookTest extends TestCase
         $other = User::factory()->create();
         $otherShop = $this->makeShop($other);
         $as = fn () => $this->actingAs($other)->withSession(['current_shop' => $otherShop->id]);
+        $as()->put("/finance/entries/{$entry->id}", ['kind' => 'expense', 'category' => 'Rent', 'amount' => 1, 'account' => 'cash', 'entry_on' => $this->today])->assertNotFound();
         $as()->delete("/finance/entries/{$entry->id}")->assertNotFound();
         $as()->get('/finance/expenses?all=1')->assertInertia(fn (Assert $p) => $p->where('expenses.total', 0));
         $as()->get('/finance')->assertInertia(fn (Assert $p) => $p->where('book', null));

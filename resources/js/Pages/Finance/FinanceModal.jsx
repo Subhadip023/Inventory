@@ -3,11 +3,12 @@ import Modal from '@/Components/Modal/Modal';
 import CancelButton from '@/Components/Buttons/CancelButton';
 import SaveButton from '@/Components/Buttons/SaveButton';
 
-/** The frame every finance form shares. `form` is its useForm; it closes once `url` accepts it. */
-const FinanceModal = ({ title, form, url, onClose, saveText = 'Save', children }) => {
+/** The frame every finance form shares. `form` is its useForm; it closes once `url` accepts it.
+ *  `method` is 'put' when changing something already saved. */
+const FinanceModal = ({ title, form, url, method = 'post', onClose, saveText = 'Save', children }) => {
     const submit = (e) => {
         e.preventDefault();
-        form.post(url, { preserveScroll: true, onSuccess: onClose });
+        form[method](url, { preserveScroll: true, onSuccess: onClose });
     };
 
     return (
