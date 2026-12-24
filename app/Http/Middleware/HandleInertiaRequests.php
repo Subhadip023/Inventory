@@ -78,6 +78,12 @@ class HandleInertiaRequests extends Middleware
 
                 return $shopId > 0 && ($request->user()?->canManagePurchases($shopId) ?? false);
             },
+            // Shows "Finance" in the store sidebar.
+            'can_manage_finance' => function () use ($request) {
+                $shopId = (int) session()->get('current_shop');
+
+                return $shopId > 0 && ($request->user()?->canManageFinance($shopId) ?? false);
+            },
             // From the database, so it is the same after signing in again or on another device.
             'theme_mode' => fn () => ($request->user() ? UserSetting::where('user_id', $request->user()->id)->value('theme') : null) ?? 'light',
             // Rarely changes; don't query it on every request.

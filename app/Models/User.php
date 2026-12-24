@@ -138,6 +138,13 @@ class User extends Authenticatable
             || ($this->belongsToShop($shopId) && $this->checkPermissionTo('purchases.manage'));
     }
 
+    /** Cash book and expenses: the owner, or a role with finance.manage. */
+    public function canManageFinance(int $shopId): bool
+    {
+        return $this->ownsShop($shopId)
+            || ($this->belongsToShop($shopId) && $this->checkPermissionTo('finance.manage'));
+    }
+
     /** Pricing formulas: the owner or a super admin. */
     public function canManagePricing(Shop $shop): bool
     {
