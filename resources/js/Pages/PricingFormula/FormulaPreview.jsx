@@ -7,12 +7,12 @@ const Count = ({ label, value, tone = '' }) => (
     <span className={value > 0 ? tone : 'text-slate-500 dark:text-slate-400'}><b>{value}</b> {label}</span>
 );
 
-/** What a formula does to the shop's batches that have no typed rate. `preview` comes from the server. */
-export default function FormulaPreview({ preview }) {
+/** What a formula does to the shop's batches that have no typed price. `preview` comes from the server. */
+export default function FormulaPreview({ preview, isWholesale }) {
     const { rows, total, changed, below_cost: belowCost, fallback } = preview;
 
     if (total === 0) {
-        return <p className="text-sm text-slate-500 dark:text-slate-400">No batches to preview: every batch in stock has its own wholesale rate, or there is no stock.</p>;
+        return <p className="text-sm text-slate-500 dark:text-slate-400">No batches to preview: every batch in stock has its own {isWholesale ? 'wholesale rate' : 'selling price'}, or there is no stock.</p>;
     }
 
     return (
@@ -20,7 +20,7 @@ export default function FormulaPreview({ preview }) {
             <div className="mb-2 flex flex-wrap gap-x-4">
                 <Count label={`of ${total} batch(es) change`} value={changed} tone="text-blue-600 dark:text-blue-400" />
                 <Count label="below cost" value={belowCost} tone="text-red-600 dark:text-red-400" />
-                <Count label="get no rate from the formula" value={fallback} tone="text-amber-600 dark:text-amber-400" />
+                <Count label="get no price from the formula" value={fallback} tone="text-amber-600 dark:text-amber-400" />
             </div>
             <div className="max-h-64 overflow-y-auto rounded border border-slate-200 dark:border-slate-700">
                 <table className="w-full text-xs">
@@ -29,8 +29,8 @@ export default function FormulaPreview({ preview }) {
                             <th className="p-2">Medicine · batch</th>
                             <th className="p-2 text-right">Cost</th>
                             <th className="p-2 text-right">MRP</th>
-                            <th className="p-2 text-right">Rate now</th>
-                            <th className="p-2 text-right">New rate</th>
+                            <th className="p-2 text-right">{isWholesale ? 'Rate now' : 'Price now'}</th>
+                            <th className="p-2 text-right">{isWholesale ? 'New rate' : 'New price'}</th>
                             <th className="p-2" />
                         </tr>
                     </thead>

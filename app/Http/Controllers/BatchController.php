@@ -55,13 +55,12 @@ class BatchController extends Controller
         $batches = $query->orderBy('expiry_date', 'asc')->get();
 
         $shop = Shop::findOrFail($shopId);
-        if ($shop->isWholesale()) {
-            // The rate each batch will really be billed at, so the page needs no formula of its own.
-            $batches->each(function (Batch $b) use ($shop) {
-                $price = $b->priceFor($shop, $b->product, (float) ($b->product?->universalProduct?->gst_rate ?? 0));
-                $b->setAttribute('wholesale', $price + ['below_cost' => $b->isBelowCost($price['rate'])]);
-            });
-        }
+        // The price each batch will really be billed at, so the page needs no formula of its own.
+        $batches->each(function (Batch $b) use ($shop) {
+            $gstRate = (float) ($b->product?->universalProduct?->gst_rate ?? 0);
+            $price = $b->priceFor($shop, $b->product, $gstRate);
+            $b->setAttribute('billed', $price + ['below_cost' => $b->isBelowCost($price['rate'], $shop, $gstRate)]);
+        });
 
         $products = Product::with('universalProduct')
             ->where('shop_id', $shopId)

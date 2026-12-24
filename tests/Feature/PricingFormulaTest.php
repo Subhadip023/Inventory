@@ -15,7 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-/** Owners of wholesale shops write formulas that price batches without a rate. */
+/** Shop owners write formulas that price batches without a price of their own. */
 class PricingFormulaTest extends TestCase
 {
     use RefreshDatabase;
@@ -146,14 +146,12 @@ class PricingFormulaTest extends TestCase
         $this->assertSame(Shop::PRICING_MRP_LESS_MARGIN, $this->shop->fresh()->wholesale_pricing);
     }
 
-    public function test_only_the_owner_of_a_wholesale_shop_has_access(): void
+    public function test_only_the_shop_owner_has_access(): void
     {
         $formula = $this->formula();
         $staff = User::factory()->create();
         $this->shop->users()->attach($staff->id, ['role' => ShopUser::Shop_ROLES['staff']]);
-        $retail = $this->makeShop(Shop::TYPE_RETAIL);
-
-        foreach ([[$this->shop, $staff], [$this->shop, User::factory()->create()], [$retail, $this->owner]] as [$shop, $user]) {
+        foreach ([[$this->shop, $staff], [$this->shop, User::factory()->create()]] as [$shop, $user]) {
             $this->in($shop, $user)->get(self::URL)->assertForbidden();
             $this->in($shop, $user)->post(self::URL, ['name' => 'X', 'expression' => 'COST'])->assertForbidden();
             $this->in($shop, $user)->put(self::URL."/{$formula->id}", ['name' => 'X', 'expression' => 'COST'])->assertForbidden();
@@ -162,6 +160,60 @@ class PricingFormulaTest extends TestCase
             $this->in($shop, $user)->post(self::URL.'/deactivate')->assertForbidden();
             $this->in($shop, $user)->postJson(self::URL.'/preview', ['expression' => 'COST'])->assertForbidden();
         }
+    }
+
+    /** A bill for a guest, as a retail counter makes it. */
+    private function retailBill(Batch $batch): \App\Models\OrderItem
+    {
+        $this->in()->post('/orders', ['discount' => 0, 'items' => [['product' => ['value' => $batch->product_id], 'quantity' => 1]]])
+            ->assertSessionHasNoErrors()->assertSessionMissing('error');
+
+        return Order::latest('id')->firstOrFail()->orderItems->sole();
+    }
+
+    public function test_retail_formula_gives_the_price_with_gst_in_it(): void
+    {
+        $this->shop = $this->makeShop(Shop::TYPE_RETAIL);
+        $this->shop->update(['gst_number' => '19ABCDE1234F1Z5']);
+        $batch = $this->batch(['purchase_price' => 60, 'mrp' => 105]);
+        $this->assertSame('105.00', $this->retailBill($batch)->price); // MRP until a formula is picked
+
+        $formula = $this->formula('MRP * 0.8');
+        $this->in()->post(self::URL."/{$formula->id}/activate")->assertSessionHas('success');
+        $item = $this->retailBill($batch);
+        $this->assertSame(['84.00', '80.00', '4.00', '84.00'], [$item->price, $item->taxable_amount, $item->tax_amount, $item->total]);
+        $this->in()->get(self::URL)->assertInertia(fn (Assert $page) => $page->where('isWholesale', false)->where('can_manage_pricing', true));
+
+        $this->in()->post(self::URL.'/deactivate')->assertSessionHas('success', 'Prices are back to MRP.');
+        $this->assertSame('105.00', $this->retailBill($batch)->price);
+    }
+
+    public function test_retail_formula_stops_at_mrp_and_a_typed_price_wins(): void
+    {
+        $this->shop = $this->makeShop(Shop::TYPE_RETAIL);
+        $formula = $this->formula('COST * 2');
+        $this->in()->post(self::URL."/{$formula->id}/activate");
+        $shop = $this->shop->fresh();
+
+        $this->assertSame(['rate' => 105.0, 'source' => 'custom_formula'], $this->batch(['purchase_price' => 60, 'mrp' => 105])->priceFor($shop, null, 5));
+        $this->assertSame(['rate' => 90.0, 'source' => 'selling_price'], $this->batch(['purchase_price' => 60, 'mrp' => 105, 'selling_price' => 90])->priceFor($shop, null, 5));
+        $this->assertSame(['rate' => 105.0, 'source' => 'mrp'], $this->batch(['mrp' => 105])->priceFor($shop, null, 5));
+        $this->in()->postJson(self::URL.'/preview', ['expression' => 'COST * 2', 'mrp' => 105, 'cost' => 60, 'gst' => 5])->assertJson(['example' => 105]);
+    }
+
+    public function test_gst_inside_a_retail_price_does_not_hide_a_loss(): void
+    {
+        $this->shop = $this->makeShop(Shop::TYPE_RETAIL);
+        $this->shop->update(['gst_number' => '19ABCDE1234F1Z5']);
+        $batch = $this->batch(['purchase_price' => 80, 'mrp' => 105]);
+
+        // ₹82 less 5% GST is ₹78.10, under the ₹80 cost. Without a GSTIN all ₹82 is kept.
+        $this->assertTrue($batch->isBelowCost(82, $this->shop, 5));
+        $this->in()->postJson(self::URL.'/preview', ['expression' => '82'])->assertJson(['below_cost' => 1]);
+        $this->shop->update(['gst_number' => null]);
+        $this->assertFalse($batch->isBelowCost(82, $this->shop->fresh(), 5));
+        $this->in()->get('/store/batches')->assertInertia(fn (Assert $page) => $page
+            ->where('batches.0.billed', ['rate' => 105, 'source' => 'mrp', 'below_cost' => false]));
     }
 
     public function test_formula_of_another_shop_cannot_be_touched(): void

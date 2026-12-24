@@ -138,10 +138,10 @@ class User extends Authenticatable
             || ($this->belongsToShop($shopId) && $this->checkPermissionTo('purchases.manage'));
     }
 
-    /** Pricing formulas: wholesale shops only, for the owner or a super admin. */
+    /** Pricing formulas: the owner or a super admin. */
     public function canManagePricing(Shop $shop): bool
     {
-        return $shop->isWholesale() && ($this->isSuperAdmin() || $this->ownsShop($shop->id));
+        return $this->isSuperAdmin() || $this->ownsShop($shop->id);
     }
 
     public function status(){

@@ -113,8 +113,8 @@ class CostPlusPricingTest extends TestCase
 
         $this->inShop($shop)->get('/store/batches')->assertInertia(fn (Assert $page) => $page
             ->where('shop.prices_from_cost', true)
-            ->where('batches.0.wholesale.rate', 80)
-            ->where('batches.0.wholesale.below_cost', true));
+            ->where('batches.0.billed.rate', 80)
+            ->where('batches.0.billed.below_cost', true));
     }
 
     public function test_owner_can_choose_the_method_and_zero_markup_is_kept(): void

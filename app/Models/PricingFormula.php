@@ -20,11 +20,13 @@ class PricingFormula extends Model
     }
 
     /**
-     * Rate before GST for these prices, never above MRP without GST.
+     * Price for these values. In a wholesale shop it is a rate before GST, never
+     * above MRP without GST; in a retail shop ($includesTax) it is what the
+     * customer pays, never above MRP.
      * Null when the formula gives nothing a bill could use: a value it needs is
      * missing, it divides by zero, or the result is not above zero.
      */
-    public function rateFor(?float $mrp, ?float $cost, float $gstRate): ?float
+    public function rateFor(?float $mrp, ?float $cost, float $gstRate, bool $includesTax = false): ?float
     {
         // A blank price and a zero price both mean "not known".
         $mrp = $mrp > 0 ? $mrp : null;
@@ -39,7 +41,8 @@ class PricingFormula extends Model
             return null;
         }
 
-        $rate = round($exGst === null ? $rate : min($rate, $exGst), 2);
+        $highest = $includesTax ? $mrp : $exGst;
+        $rate = round($highest === null ? $rate : min($rate, $highest), 2);
 
         // The largest amount a bill line can store.
         return $rate > 0 && $rate < 100000000 ? $rate : null;
