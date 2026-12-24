@@ -17,9 +17,17 @@ const TEXT = {
     transfer: { title: 'Move money', help: 'Between your cash and your bank. The total stays the same.' },
 };
 
-/** Enter money no bill records. `type` is 'expense', 'owner' or 'transfer'. */
-const EntryModal = ({ type, categories, today, onClose }) => {
-    const form = useForm({ kind: type === 'owner' ? 'owner_in' : type, category: '', account: 'cash', amount: '', entry_on: today, paid_to: '', note: '' });
+/** Enter money no bill records. `type` is 'expense', 'owner' or 'transfer'; pass a saved expense as `entry` to edit it. */
+const EntryModal = ({ type, categories, today, entry = null, onClose }) => {
+    const form = useForm({
+        kind: type === 'owner' ? 'owner_in' : type,
+        category: entry?.category ?? '',
+        account: entry?.account ?? 'cash',
+        amount: entry?.amount ?? '',
+        entry_on: entry?.day ?? today,
+        paid_to: entry?.paid_to ?? '',
+        note: entry?.note ?? '',
+    });
     const field = (id, label, props = {}) => (
         <FormInput id={id} label={label} value={form.data[id]} onChange={(e) => form.setData(id, e.target.value)} error={form.errors[id]} {...props} />
     );
@@ -28,7 +36,13 @@ const EntryModal = ({ type, categories, today, onClose }) => {
     );
 
     return (
-        <FinanceModal title={TEXT[type].title} form={form} url={route('finance.entries.store')} onClose={onClose}>
+        <FinanceModal
+            title={entry ? 'Edit expense' : TEXT[type].title}
+            form={form}
+            url={entry ? route('finance.entries.update', entry.id) : route('finance.entries.store')}
+            method={entry ? 'put' : 'post'}
+            onClose={onClose}
+        >
             <p className="text-sm text-slate-500 dark:text-slate-400">{TEXT[type].help}</p>
             {type === 'expense' && select('category', 'What for *', [{ id: '', name: 'Choose…' }, ...categories.map((c) => ({ id: c, name: c }))])}
             {type === 'owner' && select('kind', 'What happened', OWNER_KINDS)}

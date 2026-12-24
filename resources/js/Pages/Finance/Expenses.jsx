@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Button, Pagination, Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from 'flowbite-react';
-import { HiPlus, HiTrash } from 'react-icons/hi';
+import { HiPencil, HiPlus, HiTrash } from 'react-icons/hi';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
 import StatCard from '@/Components/UI/StatCard';
@@ -13,6 +13,7 @@ import RemoveEntry from './RemoveEntry';
 /** What the shop spends besides medicine. */
 const Expenses = ({ expenses, totals, filters, presets, today, categories }) => {
     const [adding, setAdding] = useState(false);
+    const [editing, setEditing] = useState(null);
     const [removing, setRemoving] = useState(null);
     const load = (next) => {
         const query = Object.fromEntries(Object.entries({ ...filters, ...next }).filter(([, v]) => v));
@@ -23,6 +24,7 @@ const Expenses = ({ expenses, totals, filters, presets, today, categories }) => 
     return (
         <DashboardLayout head="Expenses">
             {adding && <EntryModal type="expense" categories={categories} today={today} onClose={() => setAdding(false)} />}
+            {editing && <EntryModal type="expense" entry={editing} categories={categories} today={today} onClose={() => setEditing(null)} />}
             <RemoveEntry entry={removing} onClose={() => setRemoving(null)} />
 
             <CardContainer className="w-full">
@@ -71,7 +73,7 @@ const Expenses = ({ expenses, totals, filters, presets, today, categories }) => 
                                     <TableHeadCell>What for</TableHeadCell>
                                     <TableHeadCell>Paid from</TableHeadCell>
                                     <TableHeadCell className="text-right">Amount</TableHeadCell>
-                                    <TableHeadCell><span className="sr-only">Remove</span></TableHeadCell>
+                                    <TableHeadCell><span className="sr-only">Edit or remove</span></TableHeadCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody className="divide-y">
@@ -84,7 +86,8 @@ const Expenses = ({ expenses, totals, filters, presets, today, categories }) => 
                                         </TableCell>
                                         <TableCell className="whitespace-nowrap py-3 text-sm">{ACCOUNTS.find((a) => a.id === e.account)?.name}</TableCell>
                                         <TableCell className="py-3 text-right font-mono font-semibold">{formatCurrency(e.amount)}</TableCell>
-                                        <TableCell className="py-3 text-right">
+                                        <TableCell className="whitespace-nowrap py-3 text-right">
+                                            <button type="button" title="Edit expense" onClick={() => setEditing(e)} className="mr-3 text-blue-500 hover:text-blue-700"><HiPencil className="h-5 w-5" /></button>
                                             <button type="button" title="Remove expense" onClick={() => setRemoving({ id: e.id, title: e.category, amount: e.amount })} className="text-slate-400 hover:text-red-600"><HiTrash className="h-5 w-5" /></button>
                                         </TableCell>
                                     </TableRow>

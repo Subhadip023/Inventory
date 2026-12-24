@@ -127,6 +127,21 @@ class CashBookService
         return CashEntry::create([...$data, 'amount' => $sign * $data['amount'], 'shop_id' => $shop->id, 'created_by' => $by->id]);
     }
 
+    /** Correct an expense. What it said before is kept as a removed entry, with who changed it. */
+    public function change(CashEntry $expense, User $by, array $data): void
+    {
+        DB::transaction(function () use ($expense, $by, $data) {
+            $expense = CashEntry::lockForUpdate()->findOrFail($expense->id);
+            $before = $expense->replicate();
+            $expense->fill([...$data, 'amount' => -1 * $data['amount']]);
+            if (! $expense->isDirty()) {
+                return;
+            }
+            $before->forceFill(['created_at' => $expense->created_at, 'deleted_by' => $by->id, 'deleted_at' => now()])->save();
+            $expense->save();
+        });
+    }
+
     /**
      * Record what is really in the drawer now. Any difference is written into the
      * book, so tomorrow starts from the real amount.
