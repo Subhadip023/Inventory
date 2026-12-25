@@ -19,13 +19,13 @@ import { formatDate } from '@/utils/formatCurrency';
 /** How the server arrived at a rate that was not typed in (see Batch::priceFor). */
 const estimateNote = (source, shop) => ({
     custom_formula: `Worked out with your formula "${shop.formula_name}", never above MRP${shop.is_wholesale ? ' without GST' : ''}.`,
-    cost_plus_markup: `Worked out: purchase price plus ${Number(shop.wholesale_markup)}%, never above MRP without GST.`,
+    cost_plus_markup: `Worked out: purchase price plus ${shop.wholesale_markup === null ? 'your markup' : `${Number(shop.wholesale_markup)}%`}, never above MRP without GST.`,
     mrp_less_margin: `Worked out: MRP without GST, less ${Number(shop.wholesale_margin)}%.${shop.prices_from_cost ? ' No purchase price on this batch.' : shop.formula_name ? ` "${shop.formula_name}" gave no usable rate for this batch.` : ''}`,
     mrp: shop.formula_name ? `"${shop.formula_name}" gave no usable price for this batch, so it is sold at MRP.` : 'Sold at MRP.',
     product_price: "The product's own price: this batch has no price or MRP.",
 }[source] ?? '');
 
-function Index({ batches = [], products = [], filters = {}, shop = { is_wholesale: false, wholesale_margin: 20 } }) {
+function Index({ batches = [], products = [], filters = {}, shop = { is_wholesale: false, wholesale_margin: 20 }, canManageStock = false, showCost = false }) {
     const wholesale = shop.is_wholesale;
     const margin = Number(shop.wholesale_margin) || 0;
     const [openBatchModal, setOpenBatchModal] = useState(false);
@@ -125,7 +125,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
 
     // "Add Product / Stock" on the products page links here with ?add=1.
     useEffect(() => {
-        if (new URLSearchParams(window.location.search).get('add')) openAdd();
+        if (canManageStock && new URLSearchParams(window.location.search).get('add')) openAdd();
     }, []);
 
     const filteredBatches = batches.filter(b => {
@@ -215,7 +215,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                             />
                         </div>
 
-                        <div>
+                        {showCost && <div>
                             <FormInput
                                 id='purchase_price'
                                 label={shop.gst_registered ? 'Purchase price, excl. GST' : 'Purchase price, incl. GST paid'}
@@ -225,7 +225,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                 onChange={(e) => batchForm.setData('purchase_price', e.target.value)}
                                 error={batchForm.errors.purchase_price}
                             />
-                        </div>
+                        </div>}
 
                         <div>
                             <FormInput
@@ -244,7 +244,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                 id='selling_price'
                                 label={wholesale ? 'Wholesale rate, excl. GST' : `Selling Price (blank = ${shop.formula_name ?? 'MRP'})`}
                                 type='number'
-                                placeholder={!wholesale ? 'Billed at this rate' : shop.formula_name ? `Blank = ${shop.formula_name}` : shop.prices_from_cost ? `Blank = cost + ${Number(shop.wholesale_markup)}%` : `Blank = MRP − GST − ${margin}%`}
+                                placeholder={!wholesale ? 'Billed at this rate' : shop.formula_name ? `Blank = ${shop.formula_name}` : shop.prices_from_cost ? (shop.wholesale_markup === null ? 'Blank = cost + markup' : `Blank = cost + ${Number(shop.wholesale_markup)}%`) : `Blank = MRP − GST − ${margin}%`}
                                 value={batchForm.data.selling_price}
                                 onChange={(e) => batchForm.setData('selling_price', e.target.value)}
                                 error={batchForm.errors.selling_price}
@@ -265,7 +265,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                     <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">
                         Stock Inventory & Batches
                     </h1>
-                    <AddButton onClick={openAdd}>Add Stock</AddButton>
+                    {canManageStock && <AddButton onClick={openAdd}>Add Stock</AddButton>}
                 </div>
 
                 <div className="w-full mb-4">
@@ -293,7 +293,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                 <TableHeadCell>Form & Salt</TableHeadCell>
                                 <TableHeadCell>Expiry Date</TableHeadCell>
                                 <TableHeadCell>Quantity</TableHeadCell>
-                                <TableHeadCell>Purchase Price</TableHeadCell>
+                                {showCost && <TableHeadCell>Purchase Price</TableHeadCell>}
                                 <TableHeadCell>M.R.P.</TableHeadCell>
                                 <TableHeadCell>{wholesale ? 'Wholesale rate' : 'Selling Price'}</TableHeadCell>
                                 <TableHeadCell>
@@ -327,9 +327,9 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                             {b.quantity}
                                         </span>
                                     </TableCell>
-                                    <TableCell className="py-3 text-xs font-mono">
+                                    {showCost && <TableCell className="py-3 text-xs font-mono">
                                         {b.purchase_price ? `₹${parseFloat(b.purchase_price).toFixed(2)}` : 'N/A'}
-                                    </TableCell>
+                                    </TableCell>}
                                     <TableCell className="py-3 font-semibold font-mono text-slate-800 dark:text-white">
                                         {b.mrp ? `₹${parseFloat(b.mrp).toFixed(2)}` : 'N/A'}
                                     </TableCell>
@@ -337,7 +337,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                         {b.selling_price ? (
                                             `₹${parseFloat(b.selling_price).toFixed(2)}`
                                         ) : b.billed?.rate && b.billed.source !== 'mrp' ? (
-                                            <span title={`${estimateNote(b.billed.source, shop)} Type a ${wholesale ? 'rate' : 'price'} on the batch to override.`}>
+                                            <span title={`${estimateNote(b.billed.source, shop)}${canManageStock ? ` Type a ${wholesale ? 'rate' : 'price'} on the batch to override.` : ''}`}>
                                                 ₹{Number(b.billed.rate).toFixed(2)}{' '}
                                                 <span className="text-xs text-amber-600 dark:text-amber-400">est.</span>
                                             </span>
@@ -347,7 +347,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                         {b.billed?.below_cost && <div className="text-xs font-sans text-red-600 dark:text-red-400">Below cost</div>}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap py-3 space-x-2">
-                                        <button onClick={() => openEdit(b)} title="Edit Batch">
+                                        {canManageStock && <><button onClick={() => openEdit(b)} title="Edit Batch">
                                             <Icons name='edit' className='text-blue-500 hover:text-blue-700 cursor-pointer' />
                                         </button>
                                         <button onClick={() => {
@@ -355,7 +355,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                             setConfirmDeleteModal(true);
                                         }} title="Delete Batch">
                                             <Icons name='delete' />
-                                        </button>
+                                        </button></>}
                                     </TableCell>
                                 </TableRow>
                             ))}

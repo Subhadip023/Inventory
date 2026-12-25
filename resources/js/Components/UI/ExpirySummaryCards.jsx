@@ -23,7 +23,7 @@ const TEXT = {
 const ExpirySummaryCards = ({ summary, active = null }) => (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {EXPIRY_BUCKETS.map(({ key, label, tone }) => {
-            const s = summary[key] || { batches: 0, units: 0, cost_value: 0 };
+            const s = summary[key] || { batches: 0, units: 0 };
             const isActive = active === key;
             return (
                 <Link
@@ -39,9 +39,11 @@ const ExpirySummaryCards = ({ summary, active = null }) => (
                     <div className="text-xs text-slate-500 dark:text-slate-400">
                         batch{s.batches === 1 ? '' : 'es'} · {s.units} unit{s.units === 1 ? '' : 's'}
                     </div>
-                    <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                        Stock value {formatCurrency(s.cost_value)}
-                    </div>
+                    {s.cost_value !== undefined && (
+                        <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                            Stock value {formatCurrency(s.cost_value)}
+                        </div>
+                    )}
                 </Link>
             );
         })}

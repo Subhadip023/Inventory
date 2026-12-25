@@ -172,9 +172,10 @@ class AuthorizationTest extends TestCase
         $shop = $this->shopOwnedBy(User::factory()->create());
         $attacker = User::factory()->create();
 
-        $this->get("/shops/{$shop->id}/roles")->assertRedirect('/login');
-        $this->actingAs($attacker)->get("/shops/{$shop->id}/roles")->assertForbidden();
-        $this->actingAs($attacker)->post("/shops/{$shop->id}/roles", ['name' => 'evil'])->assertForbidden();
+        $this->get('/store/staff')->assertRedirect('/login');
+        $as = fn () => $this->actingAs($attacker)->withSession(['current_shop' => $shop->id]);
+        $as()->get('/store/staff')->assertForbidden();
+        $as()->post('/store/staff-roles', ['name' => 'evil'])->assertForbidden();
     }
 
     public function test_owner_can_create_and_assign_shop_role(): void
@@ -184,12 +185,11 @@ class AuthorizationTest extends TestCase
         $staff = User::factory()->create();
         $shop->users()->attach($staff->id, ['role' => ShopUser::Shop_ROLES['staff']]);
 
-        $this->actingAs($owner)->post("/shops/{$shop->id}/roles", ['name' => 'cashier'])->assertRedirect();
+        $as = fn () => $this->actingAs($owner)->withSession(['current_shop' => $shop->id]);
+        $as()->post('/store/staff-roles', ['name' => 'cashier'])->assertRedirect();
         $role = \Spatie\Permission\Models\Role::where('shop_id', $shop->id)->where('name', 'cashier')->firstOrFail();
 
-        $this->actingAs($owner)->post("/shops/{$shop->id}/roles/assign", [
-            'user_id' => $staff->id, 'role_id' => $role->id,
-        ])->assertSessionHas('success');
+        $as()->put("/store/staff/{$staff->id}", ['role_id' => $role->id])->assertSessionHas('success');
 
         setPermissionsTeamId($shop->id);
         $this->assertTrue($staff->fresh()->hasRole('cashier'));

@@ -6,6 +6,7 @@ use App\Models\Batch;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Services\StockService;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
@@ -22,8 +23,17 @@ class BatchController extends Controller
         return (int) $shopId;
     }
 
+    /** The shop, if this member may change its stock. */
+    private function stockShopId(): int
+    {
+        $shopId = $this->getCurrentShopId();
+        abort_unless(auth()->user()->canManageStock($shopId), 403, "You are not allowed to change this shop's stock.");
+
+        return $shopId;
+    }
+
     /** What the batch form needs to explain how a blank selling price is billed. */
-    private function shopPricing(Shop $shop): array
+    private function shopPricing(Shop $shop, bool $showCost): array
     {
         return [
             'is_wholesale' => $shop->isWholesale(),
@@ -31,8 +41,15 @@ class BatchController extends Controller
             'prices_from_cost' => $shop->pricesFromCost(),
             'formula_name' => $shop->activeFormula()?->name,
             'wholesale_margin' => $shop->wholesaleMargin(),
-            'wholesale_markup' => $shop->wholesaleMarkup(),
+            // With the rate, this would give the cost away.
+            'wholesale_markup' => $showCost ? $shop->wholesaleMarkup() : null,
         ];
+    }
+
+    /** A member who can't see the purchase price can't set it either: it stays as it is. */
+    private function withoutHiddenCost(array $data, int $shopId): array
+    {
+        return auth()->user()->canSeeCost($shopId) ? $data : Arr::except($data, 'purchase_price');
     }
 
     public function index(Request $request)
@@ -62,6 +79,11 @@ class BatchController extends Controller
             $b->setAttribute('billed', $price + ['below_cost' => $b->isBelowCost($price['rate'], $shop, $gstRate)]);
         });
 
+        $showCost = auth()->user()->canSeeCost($shopId);
+        if (! $showCost) {
+            $batches->each->makeHidden('purchase_price');
+        }
+
         $products = Product::with('universalProduct')
             ->where('shop_id', $shopId)
             ->get();
@@ -70,13 +92,15 @@ class BatchController extends Controller
             'batches'  => $batches,
             'products' => $products,
             'filters'  => $request->only(['search']),
-            'shop'     => $this->shopPricing($shop),
+            'shop'     => $this->shopPricing($shop, $showCost),
+            'canManageStock' => auth()->user()->canManageStock($shopId),
+            'showCost' => $showCost,
         ]);
     }
 
     public function store(Request $request, StockService $stock)
     {
-        $shopId = $this->getCurrentShopId();
+        $shopId = $this->stockShopId();
 
         // The medicine is picked from the whole catalogue (universal_product_id);
         // product_id (a product the shop already has) is still accepted.
@@ -92,6 +116,8 @@ class BatchController extends Controller
         ], [
             'universal_product_id.required_without' => 'Choose a medicine.',
         ]);
+
+        $validated = $this->withoutHiddenCost($validated, $shopId);
 
         try {
             [$batch, $isNew] = DB::transaction(function () use ($validated, $shopId, $stock) {
@@ -122,7 +148,7 @@ class BatchController extends Controller
 
     public function update(Request $request, Batch $batch)
     {
-        $shopId = $this->getCurrentShopId();
+        $shopId = $this->stockShopId();
 
         if ((int) $batch->shop_id !== $shopId) {
             abort(403, 'Unauthorized access to store batch.');
@@ -137,14 +163,14 @@ class BatchController extends Controller
             'selling_price'  => 'nullable|numeric|min:0',
         ]);
 
-        $batch->update($validated);
+        $batch->update($this->withoutHiddenCost($validated, $shopId));
 
         return redirect()->back()->with('success', 'Stock batch updated successfully.');
     }
 
     public function destroy(Batch $batch)
     {
-        $shopId = $this->getCurrentShopId();
+        $shopId = $this->stockShopId();
 
         if ((int) $batch->shop_id !== $shopId) {
             abort(403, 'Unauthorized access to store batch.');

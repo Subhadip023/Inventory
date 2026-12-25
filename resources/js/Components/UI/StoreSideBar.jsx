@@ -32,7 +32,7 @@ const chevron = (theme, open) => {
 };
 
 const StoreSideBar = ({ classNames = '', signOut }) => {
-    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing, can_manage_purchases: canManagePurchases, can_manage_finance: canManageFinance, order_book_count: phoneOrders } = usePage().props;
+    const { expiry_alert_count: expiryAlerts = 0, can_manage_pricing: canManagePricing, can_manage_purchases: canManagePurchases, can_manage_finance: canManageFinance, can_manage_staff: canManageStaff, order_book_count: phoneOrders } = usePage().props;
 
     return (
         <section className={`h-full ${classNames}`}>
@@ -130,9 +130,11 @@ const StoreSideBar = ({ classNames = '', signOut }) => {
                             Customers
                         </SidebarItem>
 
-                        <SidebarItem as={Link} href={route('users.index')} active={route().current('users.index')} icon={HiIdentification}>
-                            Users
-                        </SidebarItem>
+                        {canManageStaff && (
+                            <SidebarItem as={Link} href={route('staff.index')} active={route().current('staff.index') || route().current('users.*')} icon={HiIdentification}>
+                                Staff
+                            </SidebarItem>
+                        )}
 
                         <SidebarItem as={Link} href={route('profile.edit')} active={route().current('profile.edit')} icon={HiUserCircle}>
                             Profile & Settings

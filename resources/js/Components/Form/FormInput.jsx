@@ -10,6 +10,8 @@ const FormInput = ({
   onChange, 
   onBlur,
   error,
+  disabled = false,
+  autoComplete,
   widht='w-full'
 }) => {
   return (
@@ -24,6 +26,8 @@ const FormInput = ({
         value={value}
         onChange={onChange}
         onBlur={onBlur}
+        disabled={disabled}
+        autoComplete={autoComplete}
         color={error ? "failure" : "gray"}
       />
       {error && <div className="text-red-500">{error}</div>}

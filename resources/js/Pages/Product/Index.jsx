@@ -7,7 +7,7 @@ import { Link, useForm } from '@inertiajs/react';
 import CardContainer from '@/Components/UI/CardContainer';
 import Icons from '@/Components/UI/Icons';
 import { formatCurrency } from '@/utils/formatCurrency';
-const Index = ({ products }) => {
+const Index = ({ products, canManageStock }) => {
 
   const deleteFrom = useForm();
   const deleteProduct = (id) => {
@@ -20,7 +20,7 @@ const Index = ({ products }) => {
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <h1 className="text-2xl sm:text-3xl font-bold text-mainColor">Products</h1>
         {/* New products come in with their first stock batch. */}
-        <Button as={Link} href={route('batches.index', { add: 1 })} color="green">Add Product / Stock</Button>
+        {canManageStock && <Button as={Link} href={route('batches.index', { add: 1 })} color="green">Add Product / Stock</Button>}
       </div>
       <CardContainer className='min-h-48'>
         {products.length > 0 && <Table hoverable>
@@ -30,9 +30,9 @@ const Index = ({ products }) => {
               <TableHeadCell className="hidden md:table-cell">Description</TableHeadCell>
               <TableHeadCell>Quantity</TableHeadCell>
               <TableHeadCell>Price</TableHeadCell>
-              <TableHeadCell>
+              {canManageStock && <TableHeadCell>
                 Actions
-              </TableHeadCell>
+              </TableHeadCell>}
             </TableRow>
           </TableHead>
           <TableBody className="divide-y">
@@ -51,14 +51,14 @@ const Index = ({ products }) => {
                 <TableCell className="whitespace-nowrap py-4">
                   <div className="text-sm text-gray-900 dark:text-white">{formatCurrency(product.price)}</div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap py-4 flex items-center justify-center gap-x-2 ">
+                {canManageStock && <TableCell className="whitespace-nowrap py-4 flex items-center justify-center gap-x-2 ">
                   <div className="text-sm text-gray-900 dark:text-white duration-200">
                     <Link href={route('products.edit', product.id)} ><Icons name="edit" /></Link>
                   </div>
                   <div className="text-sm text-gray-900 dark:text-white mt-1">
                     <button onClick={() => deleteProduct(product.id)} ><Icons name="delete" /></button>
                   </div>
-                </TableCell>
+                </TableCell>}
               </TableRow>
             ))}
 

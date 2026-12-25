@@ -11,6 +11,7 @@ use Inertia\Response;
 use App\Repositories\CountryRepository;
 use App\Repositories\CityRepository;
 use App\Repositories\StateRepository;
+use App\Services\StaffService;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -54,7 +55,7 @@ class ShopController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreShopRequest $request)
+    public function store(StoreShopRequest $request, StaffService $staff)
     {
         try {
             $validated = $request->validated();
@@ -77,11 +78,12 @@ class ShopController extends Controller
             if ($request->hasFile('logo')) {
                 $validated['logo'] = $request->file('logo')->store('shop', 'public');
             }
-            DB::transaction(function () use ($validated) {
+            DB::transaction(function () use ($validated, $staff) {
                 $shop = Shop::create($validated);
                 $shop->users()->attach(auth()->id(), [
                     'role' => ShopUser::Shop_ROLES['owner']
                 ]);
+                $staff->addDefaultRoles($shop);
             });
             return redirect()->route('home')->with('success', 'Shop created successfully.');
         } catch (\Throwable $th) {
