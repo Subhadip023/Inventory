@@ -9,6 +9,8 @@ const FormTextArea = ({
   value, 
   onChange, 
   error,
+  hint,
+  rows = 4,
   widht='w-full'
 }) => {
   return (
@@ -21,10 +23,11 @@ const FormTextArea = ({
         type={type}
         value={value}
         placeholder={placeholder}
-        rows={4}
+        rows={rows}
         onChange={onChange}
         color={error ? "failure" : "gray"}
       />
+      {hint && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
       {error && <div className="text-red-500">{error}</div>}
     </div>
   );

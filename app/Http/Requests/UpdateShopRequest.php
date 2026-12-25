@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Shop;
+use App\Rules\BillNote;
 use App\Rules\BillPrefix;
 use App\Support\Gst;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,6 +36,7 @@ class UpdateShopRequest extends FormRequest
             'shop_phone_number' => ['nullable', 'string', 'max:20'],
             'gst_number' => ['nullable', 'string', 'regex:'.Gst::GSTIN_REGEX],
             'bill_prefix' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Z0-9]{1,3}$/', new BillPrefix($this->route('shop'))],
+            'bill_note' => ['nullable', 'string', new BillNote],
             'pan_number' => ['nullable', 'string', 'max:50'],
             'type' => ['nullable', 'integer', 'in:1,2'],
             'registration_number' => ['nullable', 'string', 'max:100'],
@@ -63,6 +65,9 @@ class UpdateShopRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->bill_note)) {
+            $this->merge(['bill_note' => BillNote::clean($this->bill_note) ?: null]);
+        }
         if (is_string($this->bill_prefix)) {
             $this->merge(['bill_prefix' => strtoupper(trim($this->bill_prefix))]);
         }

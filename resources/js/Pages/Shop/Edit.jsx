@@ -5,6 +5,7 @@ import React from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import storeImage from '@/Images/store.png'
 import defultImgCDNs from '@/utils/defultImgCDNs';
+import FormTextArea from '@/Components/Form/FormTextArea';
 import FormSelect from '@/Components/Form/FormSelect';
 import axios from 'axios';
 import SaveButton from '@/Components/Buttons/SaveButton';
@@ -21,6 +22,7 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
         shop_phone_number: store.shop_phone_number || '',
         gst_number: store.gst_number || '',
         bill_prefix: store.bill_prefix || '',
+        bill_note: store.bill_note || '',
         pan_number:store.pan_number || '',
         registration_number:  store.registration_number || '',
         reg_upi_id:store.reg_upi_id || '',
@@ -135,6 +137,11 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
                             <FormInput id='pan_number' label='PAN Number' type='text' placeholder='Enter PAN Number' error={createForm.errors.pan_number} value={createForm.data.pan_number} onChange={(e) => createForm.setData('pan_number', e.target.value)} />
                             <FormInput id='registration_number' label='Drug Licence No.' type='text' placeholder='e.g. WB/KOL/20B-12345, 21B-12346' error={createForm.errors.registration_number} value={createForm.data.registration_number} onChange={(e) => createForm.setData('registration_number', e.target.value)} />
                             <FormInput id='reg_upi_id' label='UPI ID (printed on invoices)' type='text' placeholder='e.g. shopname@okaxis' error={createForm.errors.reg_upi_id} value={createForm.data.reg_upi_id} onChange={(e) => createForm.setData('reg_upi_id', e.target.value)} />
+                            <FormTextArea
+                                id='bill_note' label='Bill note (your rules, printed on bills)' placeholder={'Returns accepted within 7 days, with this bill.\nCheck quantity, batch and expiry on delivery.'}
+                                hint='Up to 4 lines. New bills print it; bills already made keep the note they had.'
+                                value={createForm.data.bill_note} onChange={(e) => createForm.setData('bill_note', e.target.value)} error={createForm.errors.bill_note}
+                            />
                             {Number(store.type) === 2 && <WholesalePricingFields form={createForm} formulaName={store.formula_name} />}
                         </div>
                     </div>

@@ -18,6 +18,7 @@ class Order extends Model
         'place_of_supply',
         'is_interstate',
         'seller_gstin',
+        'bill_note',
         'customer_request_id',
         'created_by',
         'credit_override_by',
