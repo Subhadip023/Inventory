@@ -6,13 +6,14 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\Batch;
 use App\Models\Shop;
+use App\Services\BackupStatusService;
 use App\Services\ExpiryReportService;
 class StoreDashboardController extends Controller
 {
     /**
      * Handle the incoming request.
      */
-    public function __invoke(Request $request, ExpiryReportService $expiry)
+    public function __invoke(Request $request, ExpiryReportService $expiry, BackupStatusService $backup)
     {
         $curent_shop_id=session()->get('current_shop');
         if(empty($curent_shop_id) || !$request->user()->belongsToShop((int) $curent_shop_id)){
@@ -24,11 +25,14 @@ class StoreDashboardController extends Controller
         $showCost = $request->user()->canSeeCost($shopId);
         $summary = $expiry->summary($shopId, $showCost);
 
+        $isInCharge = $request->user()->isSuperAdmin() || $request->user()->ownsShop($shopId);
+
         return Inertia::render('Shop/DashBoard', [
             // The markup would give the cost away.
             'curent_shop' => $showCost ? $curent_shop : $curent_shop->makeHidden('wholesale_markup'),
             // Same rule as ShopController: the owner or a super admin.
-            'can_edit_shop' => $request->user()->isSuperAdmin() || $request->user()->ownsShop($shopId),
+            'can_edit_shop' => $isInCharge,
+            'backup' => $isInCharge ? $backup->current() : null,
             'expiry' => [
                 'summary' => $summary,
                 'missing' => $expiry->missingExpiryCount($shopId),

@@ -4,11 +4,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from 
 import { HiExclamation, HiPencilAlt } from 'react-icons/hi';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
+import BackupStatus from '@/Components/UI/BackupStatus';
 import ExpiryBadge from '@/Components/UI/ExpiryBadge';
 import ExpirySummaryCards from '@/Components/UI/ExpirySummaryCards';
 import { formatDate } from '@/utils/formatCurrency';
 
-const DashBoard = ({ curent_shop, expiry, can_edit_shop = false }) => {
+const DashBoard = ({ curent_shop, expiry, can_edit_shop = false, backup = null }) => {
     const { summary, missing, soonest } = expiry;
 
     return (
@@ -28,6 +29,8 @@ const DashBoard = ({ curent_shop, expiry, can_edit_shop = false }) => {
                         </Link>
                     )}
                 </div>
+
+                {backup && backup.state !== 'ok' && <BackupStatus backup={backup} />}
 
                 <div className="flex items-center justify-between mb-3">
                     <h2 className="text-lg font-semibold text-slate-800 dark:text-white">Expiry Alerts</h2>
