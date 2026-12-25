@@ -144,6 +144,8 @@ const Welcome = ({ stores = [] }) => {
                     </div>
                 </div>
             )}
+
+            <Link href={route('privacy')} className="mt-8 inline-block text-xs text-gray-500 hover:underline dark:text-gray-400">Privacy policy</Link>
         </GuestLayout>
     );
 };

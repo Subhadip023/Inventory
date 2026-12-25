@@ -59,7 +59,7 @@ The files are not encrypted and hold customers' details, so use a Google account
 1. Sign in at <https://console.cloud.google.com> with the Google account that will hold the backups, and create a project.
 2. Under **APIs & Services > Library**, find **Google Drive API** and press **Enable**.
 3. Open **OAuth consent screen** and press **Get started**. Give any name and your email, and choose **External**.
-4. Under **Audience**, press **Publish app**. If you leave it in "Testing", the connection ends after 7 days. If the button is grey, first fill in a home page and a privacy policy link under **Branding**.
+4. Under **Audience**, press **Publish app**. If you leave it in "Testing", the connection ends after 7 days. If the button is grey, first fill in **Branding**: the site's address as home page, the site's address with `/privacy` as privacy policy, and your domain as authorised domain.
 5. Under **Clients**, create a client of type **Desktop app**. Keep the client ID and client secret for step 3 below. Never put them in a chat or in this repository.
 
 **2. On the server**, install the tools:
@@ -81,6 +81,8 @@ Then, in the project folder:
 ```
 
 Paste the client ID and secret, and open the link it shows in the browser on your own computer. If Google says the app is not verified, that is your own app: press **Advanced** and continue. The server can only reach the files it makes itself, not the rest of your Drive.
+
+If you can't sign in with that `ssh` command, sign in as usual, run the setup, and open a second window on the server. There, `curl -s -o /dev/null -w '%{redirect_url}\n' 'THE_LINK'` prints the Google link to open. After you allow it, the browser says the site can't be reached: copy the whole address from the address bar and run `curl -s 'THE_ADDRESS'` in the second window.
 
 ### Test it
 

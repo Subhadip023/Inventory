@@ -26,6 +26,8 @@ use App\Http\Controllers\UserSettingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+// Public: Google asks for it before the backup's Drive connection can be published.
+Route::inertia('/privacy', 'Privacy')->name('privacy');
 
 /*
 | Everything below requires an authenticated user.
