@@ -203,7 +203,8 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                                 {savings > 0 && <> · <b>You save:</b> ₹{money(savings)}</>}
                             </div>
                         )}
-                        {shop.upi_id && totals.due > 0 && <div><b>Pay via UPI:</b> <span className="font-mono">{shop.upi_id}</span></div>}
+                        {/* Not on a cancelled bill or a return: nothing is to be paid there. */}
+                        {shop.upi_id && !invoice.cancelled_at && !invoice.against && <div><b>{totals.due > 0 ? 'Pay via UPI:' : 'UPI ID:'}</b> <span className="font-mono">{shop.upi_id}</span></div>}
                         <div className="text-[7.5px] text-gray-700">
                             {!showGst && 'GST not charged: seller is not registered under GST.'}
                             {showGst && (totals.prices_include_tax ? 'Rates are inclusive of GST.' : 'Rates are exclusive of GST; GST is charged on the taxable value.')}
