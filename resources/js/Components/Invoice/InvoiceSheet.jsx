@@ -43,11 +43,11 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
     const taxTotals = taxes.map((_, n) => items.reduce((s, i) => s + split(i.tax)[n], 0));
     const savings = totals.mrp_value > 0 ? Math.max(0, totals.mrp_value - totals.net) : 0;
 
-    // Nothing is to be paid on a cancelled bill or a return. The QR asks only for what is
-    // still due: on a paid bill it has no amount, so nobody pays the same bill twice.
+    // Nothing is to be paid on a cancelled bill or a return. The QR carries what is still due,
+    // or on a paid bill its whole amount, less returns.
     const showUpi = shop.upi_id && !invoice.cancelled_at && !invoice.against;
     const isDue = totals.due > 0;
-    const upiQr = showUpi ? upiLink({ upiId: shop.upi_id, name: shop.name, amount: isDue ? totals.due : 0, note: isDue ? invoice.number : '' }) : null;
+    const upiQr = showUpi ? upiLink({ upiId: shop.upi_id, name: shop.name, amount: isDue ? totals.due : totals.net - totals.returned, note: invoice.number }) : null;
 
     const th = 'border border-black px-0.5 py-0.5 font-semibold';
     const td = 'border-x border-black px-0.5 py-[1px]';
@@ -97,7 +97,7 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                         <div className="shrink-0 p-0.5 text-center text-[7.5px]">
                             {/* Smooth edges: rounded to whole pixels, an ordinary screen can't be scanned. */}
                             <QRCodeSVG value={upiQr} level="L" marginSize={2} title="UPI QR code" className="mx-auto h-[22mm] w-[22mm] [&_path]:[shape-rendering:geometricPrecision]" />
-                            <div>{isDue ? <>Scan to pay <b>₹{money(totals.due)}</b></> : 'UPI'}</div>
+                            {isDue && <div>Scan to pay <b>₹{money(totals.due)}</b></div>}
                         </div>
                     )}
                     </div>
