@@ -419,6 +419,7 @@ class OrderController extends Controller
             'place_of_supply' => $customerModel ? $customerModel->state_code : $shop->gstStateCode(),
             'is_interstate' => $shop->isInterstate($customerModel?->state_code),
             'seller_gstin' => $shop->gst_number ?: null,
+            'bill_note' => $shop->bill_note,
             'customer_request_id' => $phoneOrder?->id,
             'created_by' => auth()->id(),
             'credit_override_by' => $creditOverrideBy,

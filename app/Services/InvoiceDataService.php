@@ -32,6 +32,7 @@ class InvoiceDataService
             'billed_by' => optional($order->createdBy)->name,
             'payment_status' => $order->payment_status,
             'cancelled_at' => $order->cancelled_at,
+            'note' => $order->bill_note,
             'payment_modes' => $order->payments->pluck('mode')->unique()->values(),
         ], [
             'subtotal' => (float) $order->grand_total,

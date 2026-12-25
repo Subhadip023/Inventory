@@ -152,6 +152,32 @@ class InvoiceTest extends TestCase
             ->where('items.0.batch_no', 'GONE'));
     }
 
+    public function test_a_bill_keeps_the_note_it_was_made_with(): void
+    {
+        $product = $this->product(100);
+        Batch::create(['shop_id' => $this->shop->id, 'product_id' => $product->id, 'batch_no' => 'B1', 'quantity' => 9]);
+        $save = fn (?string $note) => $this->actingInShop()->put("/shops/{$this->shop->id}", ['name' => $this->shop->name, 'bill_note' => $note]);
+        $order = fn () => $this->placeOrder(['items' => [['product' => ['value' => $product->id], 'quantity' => 1]]]);
+        $prints = fn (Order $o, ?string $note) => $this->actingInShop()->get("/orders/{$o->id}/invoice")->assertInertia(fn (Assert $page) => $page->where('invoice.note', $note)->etc());
+
+        $before = $order();
+        $save("  Returns within 7 days.\r\n\r\n ৭ দিনের মধ্যে ফেরত। \n")->assertSessionHasNoErrors();
+        $seven = $order();
+        $save('Returns within 5 days.')->assertSessionHasNoErrors();
+        $this->actingInShop()->put("/shops/{$this->shop->id}", ['name' => $this->shop->name]); // not sent: kept
+        $five = $order();
+        $save('')->assertSessionHasNoErrors();
+
+        $prints($before, null);
+        $prints($seven, "Returns within 7 days.\n৭ দিনের মধ্যে ফেরত।");
+        $prints($five, 'Returns within 5 days.');
+        $prints($order(), null);
+
+        $save("1\n2\n3\n4\n5")->assertSessionHasErrors('bill_note');
+        $save(str_repeat('ক', 101))->assertSessionHasErrors('bill_note');
+        $save(implode("\n", array_fill(0, 4, str_repeat('ক', 100))))->assertSessionHasNoErrors();
+    }
+
     public function test_invoice_of_another_shop_is_forbidden(): void
     {
         $product = $this->product(10);
