@@ -34,6 +34,9 @@ class Shop extends Model
     /** Methods any wholesale shop can pick in its settings. */
     const WHOLESALE_PRICING = [self::PRICING_MRP_LESS_MARGIN, self::PRICING_COST_PLUS_MARKUP];
 
+    /** Start of the bill numbers of a shop that has not chosen its own. */
+    const DEFAULT_BILL_PREFIX = 'INV';
+
     protected $casts = [
         'type' => 'integer',
         'wholesale_margin' => 'decimal:2',
@@ -100,6 +103,11 @@ class Shop extends Model
     public function isWholesale(): bool
     {
         return (int) $this->type === self::TYPE_WHOLESALE;
+    }
+
+    public function billPrefix(): string
+    {
+        return $this->bill_prefix ?: self::DEFAULT_BILL_PREFIX;
     }
 
     public function wholesaleMargin(): float

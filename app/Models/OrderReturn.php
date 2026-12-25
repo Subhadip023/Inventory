@@ -12,6 +12,14 @@ class OrderReturn extends Model
         'taxable_amount', 'tax_amount', 'round_off', 'net_amount', 'refund_amount', 'refund_mode', 'kept_amount',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (OrderReturn $return) {
+            $prefix = $return->shop->billPrefix();
+            $return->prefix = $prefix === Shop::DEFAULT_BILL_PREFIX ? null : $prefix;
+        });
+    }
+
     protected $casts = [
         'grand_total' => 'decimal:2',
         'discount_amount' => 'decimal:2',
@@ -25,10 +33,10 @@ class OrderReturn extends Model
 
     protected $appends = ['label'];
 
-    /** As printed, e.g. RET-000012. */
+    /** As printed, e.g. RET-000012, or WHS-RET-000012 in a shop with its own bill prefix. */
     public function getLabelAttribute(): string
     {
-        return 'RET-'.str_pad((string) $this->number, 6, '0', STR_PAD_LEFT);
+        return ($this->prefix ? $this->prefix.'-' : '').'RET-'.str_pad((string) $this->number, 6, '0', STR_PAD_LEFT);
     }
 
     public function shop()

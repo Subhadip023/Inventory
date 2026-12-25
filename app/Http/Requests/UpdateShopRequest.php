@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Shop;
+use App\Rules\BillPrefix;
 use App\Support\Gst;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -33,6 +34,7 @@ class UpdateShopRequest extends FormRequest
             'shop_email' => ['nullable', 'email', 'max:255'],
             'shop_phone_number' => ['nullable', 'string', 'max:20'],
             'gst_number' => ['nullable', 'string', 'regex:'.Gst::GSTIN_REGEX],
+            'bill_prefix' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Z0-9]{1,3}$/', new BillPrefix($this->route('shop'))],
             'pan_number' => ['nullable', 'string', 'max:50'],
             'type' => ['nullable', 'integer', 'in:1,2'],
             'registration_number' => ['nullable', 'string', 'max:100'],
@@ -61,6 +63,9 @@ class UpdateShopRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->bill_prefix)) {
+            $this->merge(['bill_prefix' => strtoupper(trim($this->bill_prefix))]);
+        }
         if ($this->has('gst_number')) {
             $this->merge(['gst_number' => Gst::normalizeGstin($this->gst_number)]);
         }
@@ -68,6 +73,9 @@ class UpdateShopRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['gst_number.regex' => Gst::GSTIN_MESSAGE];
+        return [
+            'gst_number.regex' => Gst::GSTIN_MESSAGE,
+            'bill_prefix.regex' => 'Use 1 to 3 letters or digits, without spaces or signs.',
+        ];
     }
 }

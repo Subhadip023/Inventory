@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Batch;
 use App\Models\Order;
+use App\Models\OrderReturn;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\ShopUser;
@@ -97,6 +98,49 @@ class BillNumberTest extends TestCase
         $this->assertContains($old->id, $found((string) $old->id));
         $this->assertSame([$new->id], $found($new->bill_no));
         $this->assertContains($new->id, $found('1'));
+    }
+
+    public function test_each_shop_can_have_its_own_prefix(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-24 10:00', 'Asia/Kolkata'));
+        [$a, $b] = [$this->makeShop(), $this->makeShop()];
+        $save = fn (Batch $of, ?string $prefix, ?User $as = null) => $this->actingAs($as ?? $this->owner)->put("/shops/{$of->shop_id}", ['name' => "Shop {$of->shop_id}", 'bill_prefix' => $prefix]);
+        $return = function (Batch $of) {
+            $order = Order::where('shop_id', $of->shop_id)->oldest('id')->first();
+            $this->in($of)->post("/orders/{$order->id}/returns", ['items' => [['order_item_id' => $order->orderItems()->value('id'), 'quantity' => 1, 'restock' => true]], 'reason' => 'x', 'paid_action' => 'refund', 'refund_mode' => 'cash'])->assertSessionHasNoErrors();
+
+            return OrderReturn::latest('id')->first()->label;
+        };
+
+        $this->assertSame('INV/26-27/0001', $this->bill($a, 3));
+        $this->assertSame('RET-000001', $return($a));
+        $save($a, ' whs ')->assertSessionHasNoErrors();
+        $this->assertSame('WHS/26-27/0002', $this->bill($a)); // the count goes on
+        $this->assertSame('WHS-RET-000002', $return($a));
+        $this->assertSame(['INV/26-27/0001', 'RET-000001'], [Order::oldest('id')->first()->bill_no, OrderReturn::oldest('id')->first()->label]);
+        $this->assertLessThanOrEqual(16, strlen('WHS/26-27/999999'));
+
+        // Neither one in use, nor one the other shop used before, nor INV typed or by clearing.
+        $save($b, 'RTL')->assertSessionHasNoErrors();
+        foreach (['WHS', 'INV', ''] as $taken) {
+            $save($b, $taken)->assertSessionHasErrors('bill_prefix');
+        }
+        foreach (['ABCD', 'A/B', 'A B', 'कख'] as $bad) {
+            $save($b, $bad)->assertSessionHasErrors('bill_prefix');
+        }
+        $save($b, 'RTL')->assertSessionHasNoErrors();
+        $this->put("/shops/{$b->shop_id}", ['name' => 'Same'])->assertSessionHasNoErrors();
+        $this->assertSame('RTL/26-27/0001', $this->bill($b));
+        $save($a, '')->assertSessionHasNoErrors(); // back to its own old one
+        $this->assertSame('INV/26-27/0003', $this->bill($a));
+
+        // Shops that never chose one can still be saved; a worker can't change it.
+        $c = $this->makeShop();
+        $save($c, '')->assertSessionHasNoErrors();
+        $worker = User::factory()->create();
+        Shop::find($c->shop_id)->users()->attach($worker->id, ['role' => ShopUser::Shop_ROLES['staff']]);
+        $save($c, 'CCC', $worker)->assertForbidden();
+        $this->assertNull(Shop::find($c->shop_id)->bill_prefix);
     }
 
     public function test_a_number_can_never_be_used_twice(): void
