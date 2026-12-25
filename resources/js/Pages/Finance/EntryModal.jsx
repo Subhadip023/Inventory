@@ -2,7 +2,7 @@ import React from 'react';
 import { useForm } from '@inertiajs/react';
 import FormInput from '@/Components/Form/FormInput';
 import FormSelect from '@/Components/Form/FormSelect';
-import FinanceModal from './FinanceModal';
+import FormModal from '@/Components/Modal/FormModal';
 
 export const ACCOUNTS = [{ id: 'cash', name: 'Cash' }, { id: 'bank', name: 'Bank / UPI' }];
 
@@ -38,7 +38,7 @@ const EntryModal = ({ type, categories, today, entry = null, debts = [], onClose
     );
 
     return (
-        <FinanceModal
+        <FormModal
             title={entry ? 'Edit expense' : TEXT[type].title}
             form={form}
             url={entry ? route('finance.entries.update', entry.id) : route('finance.entries.store')}
@@ -72,7 +72,7 @@ const EntryModal = ({ type, categories, today, entry = null, debts = [], onClose
             )}
             {type === 'expense' && field('paid_to', 'Paid to (optional)', { placeholder: 'e.g. landlord, courier' })}
             {field('note', form.data.category === 'Other' ? 'Note *' : 'Note (optional)')}
-        </FinanceModal>
+        </FormModal>
     );
 };
 

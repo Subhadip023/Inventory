@@ -3,7 +3,7 @@ import { useForm } from '@inertiajs/react';
 import FormInput from '@/Components/Form/FormInput';
 import { round2 } from '@/utils/billing';
 import { formatCurrency } from '@/utils/formatCurrency';
-import FinanceModal from './FinanceModal';
+import FormModal from '@/Components/Modal/FormModal';
 
 /** Count the drawer at the end of the day and compare it with the book. */
 const CountModal = ({ expected, onClose }) => {
@@ -12,7 +12,7 @@ const CountModal = ({ expected, onClose }) => {
     const difference = round2(Number(form.data.counted) - expected);
 
     return (
-        <FinanceModal title="Count cash" form={form} url={route('finance.count')} onClose={onClose} saveText="Save count">
+        <FormModal title="Count cash" form={form} url={route('finance.count')} onClose={onClose} saveText="Save count">
             <p className="text-sm text-slate-500 dark:text-slate-400">
                 Count the cash you really have. The book says <b>{formatCurrency(expected)}</b>.
             </p>
@@ -24,7 +24,7 @@ const CountModal = ({ expected, onClose }) => {
                 </p>
             )}
             <FormInput id="note" label={typed && difference !== 0 ? 'Why it differs *' : 'Note (optional)'} value={form.data.note} onChange={(e) => form.setData('note', e.target.value)} error={form.errors.note} />
-        </FinanceModal>
+        </FormModal>
     );
 };
 

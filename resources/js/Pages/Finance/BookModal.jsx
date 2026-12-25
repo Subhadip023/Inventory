@@ -1,7 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import FormInput from '@/Components/Form/FormInput';
-import FinanceModal from './FinanceModal';
+import FormModal from '@/Components/Modal/FormModal';
 
 /** Where the cash book starts. `book` is null the first time. */
 const BookModal = ({ book, today, onClose }) => {
@@ -11,7 +11,7 @@ const BookModal = ({ book, today, onClose }) => {
     );
 
     return (
-        <FinanceModal title="Opening balance" form={form} url={route('finance.book')} onClose={onClose}>
+        <FormModal title="Opening balance" form={form} url={route('finance.book')} onClose={onClose}>
             <p className="text-sm text-slate-500 dark:text-slate-400">
                 What the shop had at the start of this day, before its first sale. Earlier bills and payments are not counted.
             </p>
@@ -19,7 +19,7 @@ const BookModal = ({ book, today, onClose }) => {
             {field('opening_cash', 'Cash in hand (₹)', { type: 'number', placeholder: '0.00' })}
             {field('opening_bank', 'In the bank (₹)', { type: 'number', placeholder: '0.00' })}
             {book && <p className="text-sm text-amber-700 dark:text-amber-400">Changing this changes every balance after it.</p>}
-        </FinanceModal>
+        </FormModal>
     );
 };
 

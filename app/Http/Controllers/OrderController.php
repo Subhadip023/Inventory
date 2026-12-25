@@ -81,17 +81,6 @@ class OrderController extends Controller
     }
 
     /**
-     * The shop owner may always bill over a credit limit; other members need
-     * the orders.override_credit permission (scoped to this shop's roles).
-     */
-    private function canOverrideCredit(int $shopId): bool
-    {
-        $user = auth()->user();
-
-        return $user->ownsShop($shopId) || $user->checkPermissionTo('orders.override_credit');
-    }
-
-    /**
      * Credit a customer may run up: their limit when one is set. A limit of 0
      * means no credit in a wholesale shop and no limit in a retail shop.
      * Null = unlimited.
@@ -248,7 +237,7 @@ class OrderController extends Controller
             'wholesaleMargin' => $shop->wholesaleMargin(),
             'pricesFromCost' => $shop->pricesFromCost(),
             'usesFormula' => $shop->activeFormula() !== null,
-            'canOverrideCredit' => $this->canOverrideCredit($currentShopId),
+            'canOverrideCredit' => auth()->user()->canOverrideCredit($currentShopId),
             'canManageProfit' => $canManageProfit,
         ]);
     }
@@ -416,7 +405,7 @@ class OrderController extends Controller
                 if (empty($validated['override_credit'])) {
                     throw new \RuntimeException($why.' Take more payment now, raise their limit, or ask the owner to approve.');
                 }
-                if (!$this->canOverrideCredit($currentShopId)) {
+                if (!auth()->user()->canOverrideCredit($currentShopId)) {
                     throw new \RuntimeException($why.' Only the shop owner can approve going over the limit.');
                 }
                 $creditOverrideBy = auth()->id();

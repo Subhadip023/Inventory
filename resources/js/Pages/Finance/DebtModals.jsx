@@ -5,7 +5,7 @@ import FormSelect from '@/Components/Form/FormSelect';
 import { round2 } from '@/utils/billing';
 import { formatCurrency } from '@/utils/formatCurrency';
 import { ACCOUNTS } from './EntryModal';
-import FinanceModal from './FinanceModal';
+import FormModal from '@/Components/Modal/FormModal';
 
 const KINDS = [{ id: 'card', name: 'Credit card' }, { id: 'loan', name: 'Loan or EMI' }];
 
@@ -24,7 +24,7 @@ export const DebtModal = ({ debt = null, onClose }) => {
     });
 
     return (
-        <FinanceModal title={debt ? 'Edit' : 'Add card or loan'} form={form} url={debt ? route('finance.loans.update', debt.id) : route('finance.loans.store')} method={debt ? 'put' : 'post'} onClose={onClose}>
+        <FormModal title={debt ? 'Edit' : 'Add card or loan'} form={form} url={debt ? route('finance.loans.update', debt.id) : route('finance.loans.store')} method={debt ? 'put' : 'post'} onClose={onClose}>
             <FormSelect id="kind" label="What is it" options={KINDS} value={form.data.kind} onChange={(e) => form.setData('kind', e.target.value)} error={form.errors.kind} />
             <Field form={form} id="name" label="Name *" placeholder="e.g. HDFC credit card, SBI business loan" />
             <Money form={form} id="opening_owed" label="Already owed (₹)" />
@@ -34,7 +34,7 @@ export const DebtModal = ({ debt = null, onClose }) => {
                 <Field form={form} id="next_due_on" type="date" label="Next payment due (optional)" />
             </div>
             <Field form={form} id="note" label="Note (optional)" placeholder="e.g. interest rate, number of EMIs" />
-        </FinanceModal>
+        </FormModal>
     );
 };
 
@@ -50,7 +50,7 @@ export const BorrowModal = ({ debt, today, onClose }) => {
     const form = useForm({ amount: '', account: 'bank', entry_on: today, note: '' });
 
     return (
-        <FinanceModal title="Money borrowed" form={form} url={route('finance.loans.borrow', debt.id)} onClose={onClose}>
+        <FormModal title="Money borrowed" form={form} url={route('finance.loans.borrow', debt.id)} onClose={onClose}>
             <Help>
                 {debt.kind === 'card'
                     ? <>Money from <b>{debt.name}</b> that reached your bank, or a supplier you paid with it. For a supplier, also enter that payment as Online on the supplier&apos;s page. For rent or a machine, add an expense and choose this card instead.</>
@@ -59,7 +59,7 @@ export const BorrowModal = ({ debt, today, onClose }) => {
             <Money form={form} id="amount" label="Amount (₹) *" />
             <AccountAndDate form={form} label="Came into" />
             <Field form={form} id="note" label="Note (optional)" />
-        </FinanceModal>
+        </FormModal>
     );
 };
 
@@ -70,7 +70,7 @@ export const RepayModal = ({ debt, today, onClose }) => {
     const left = round2(debt.owed - back);
 
     return (
-        <FinanceModal title={`Pay ${debt.name}`} form={form} url={route('finance.loans.repay', debt.id)} onClose={onClose} saveText="Save payment">
+        <FormModal title={`Pay ${debt.name}`} form={form} url={route('finance.loans.repay', debt.id)} onClose={onClose} saveText="Save payment">
             <Help>You owe <b>{formatCurrency(debt.owed)}</b>. The bank&apos;s statement shows how much of your payment is interest. Do not add this payment as an expense too.</Help>
             <Money form={form} id="amount" label="Total you paid (₹) *" />
             <Money form={form} id="interest" label="Of that, interest and fees (₹)" />
@@ -78,6 +78,6 @@ export const RepayModal = ({ debt, today, onClose }) => {
             <AccountAndDate form={form} label="Paid from" />
             {left > 0 && <Field form={form} id="next_due_on" type="date" label="Next payment due (optional)" />}
             <Field form={form} id="note" label="Note (optional)" />
-        </FinanceModal>
+        </FormModal>
     );
 };

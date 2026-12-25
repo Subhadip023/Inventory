@@ -24,10 +24,12 @@ class ProductController extends Controller
     }
 
     /**
-     * Abort unless the product belongs to the active shop (prevents IDOR).
+     * Abort unless this member may change products and the product belongs to
+     * the active shop (prevents IDOR).
      */
     private function ensureOwnProduct(Product $product): void
     {
+        abort_unless(auth()->user()->canManageStock($this->currentShopId()), 403, "You are not allowed to change this shop's products.");
         if ((int) $product->shop_id !== $this->currentShopId()) {
             abort(403, 'Unauthorized access to product.');
         }
@@ -35,17 +37,22 @@ class ProductController extends Controller
 
     public function index()
     {
-        $products = Product::with(['universal_product', 'batches'])
-            ->where('shop_id', $this->currentShopId())
+        $shopId = $this->currentShopId();
+        // Never the whole batch: it holds the purchase price.
+        $products = Product::with(['universal_product', 'batches:id,product_id,quantity'])
+            ->where('shop_id', $shopId)
             ->get();
 
-        return Inertia::render('Product/Index', ['products' => $products]);
+        return Inertia::render('Product/Index', [
+            'products' => $products,
+            'canManageStock' => auth()->user()->canManageStock($shopId),
+        ]);
     }
 
     public function edit(Product $product)
     {
         $this->ensureOwnProduct($product);
-        $product->load(['universal_product', 'batches']);
+        $product->load(['universal_product', 'batches:id,product_id,quantity']);
 
         return Inertia::render('Product/Edit', [
             'product' => $product,

@@ -26,8 +26,18 @@ class StoreCustomerRequest extends FormRequest
             'phone' => $this->filled('phone') ? preg_replace('/[\s-]/', '', (string) $this->phone) : null,
             'gst_number' => Gst::normalizeGstin($this->gst_number),
             'dl_number' => $this->filled('dl_number') ? strtoupper(trim((string) $this->dl_number)) : null,
-            'credit_limit' => $this->filled('credit_limit') ? $this->credit_limit : 0,
+            'credit_limit' => $this->creditLimit(),
         ]);
+    }
+
+    /** Someone who can't approve credit can't raise a limit either: it stays as it is. */
+    private function creditLimit(): mixed
+    {
+        if (! $this->user()->canOverrideCredit((int) session()->get('current_shop'))) {
+            return $this->route('customer')?->credit_limit ?? 0;
+        }
+
+        return $this->filled('credit_limit') ? $this->credit_limit : 0;
     }
 
     public function rules(): array

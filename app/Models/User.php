@@ -117,32 +117,56 @@ class User extends Authenticatable
     }
 
     /**
-     * See profit on bills and approve selling below cost: the owner, or a role
-     * with orders.manage_profit (scoped to this shop's roles).
+     * The owner may do everything; a worker what their role in this shop allows.
+     * Roles are read for the current shop: see SetPermissionsTeam.
+     *
+     * @param  string  $permission  one of ShopPermissions::ALL
      */
+    private function mayInShop(int $shopId, string $permission): bool
+    {
+        return $this->ownsShop($shopId) || ($this->belongsToShop($shopId) && $this->checkPermissionTo($permission));
+    }
+
+    /** Add, correct and delete stock, products and selling prices. */
+    public function canManageStock(int $shopId): bool
+    {
+        return $this->mayInShop($shopId, 'stock.manage');
+    }
+
+    /** See profit on bills and approve selling below cost. */
     public function canManageProfit(int $shopId): bool
     {
-        return $this->ownsShop($shopId) || $this->checkPermissionTo('orders.manage_profit');
+        return $this->mayInShop($shopId, 'orders.manage_profit');
     }
 
-    /** Take back sold items: the owner, or a role with orders.return_items. */
+    /** See purchase prices. Purchase bills show them too. */
+    public function canSeeCost(int $shopId): bool
+    {
+        return $this->canManageProfit($shopId) || $this->canManagePurchases($shopId);
+    }
+
+    /** Set credit limits and bill a customer over theirs. */
+    public function canOverrideCredit(int $shopId): bool
+    {
+        return $this->mayInShop($shopId, 'orders.override_credit');
+    }
+
+    /** Take back sold items. */
     public function canReturnItems(int $shopId): bool
     {
-        return $this->ownsShop($shopId) || $this->checkPermissionTo('orders.return_items');
+        return $this->mayInShop($shopId, 'orders.return_items');
     }
 
-    /** Suppliers and purchase bills: the owner, or a role with purchases.manage. */
+    /** Suppliers and purchase bills. */
     public function canManagePurchases(int $shopId): bool
     {
-        return $this->ownsShop($shopId)
-            || ($this->belongsToShop($shopId) && $this->checkPermissionTo('purchases.manage'));
+        return $this->mayInShop($shopId, 'purchases.manage');
     }
 
-    /** Cash book and expenses: the owner, or a role with finance.manage. */
+    /** Cash book, expenses, monthly profit, dues and loans. */
     public function canManageFinance(int $shopId): bool
     {
-        return $this->ownsShop($shopId)
-            || ($this->belongsToShop($shopId) && $this->checkPermissionTo('finance.manage'));
+        return $this->mayInShop($shopId, 'finance.manage');
     }
 
     /** Pricing formulas: the owner or a super admin. */

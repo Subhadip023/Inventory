@@ -21,17 +21,19 @@ class StoreDashboardController extends Controller
         }
         $curent_shop = Shop::findOrFail($curent_shop_id);
         $shopId = (int) $curent_shop->id;
-        $summary = $expiry->summary($shopId);
+        $showCost = $request->user()->canSeeCost($shopId);
+        $summary = $expiry->summary($shopId, $showCost);
 
         return Inertia::render('Shop/DashBoard', [
-            'curent_shop' => $curent_shop,
+            // The markup would give the cost away.
+            'curent_shop' => $showCost ? $curent_shop : $curent_shop->makeHidden('wholesale_markup'),
             // Same rule as ShopController: the owner or a super admin.
             'can_edit_shop' => $request->user()->isSuperAdmin() || $request->user()->ownsShop($shopId),
             'expiry' => [
                 'summary' => $summary,
                 'missing' => $expiry->missingExpiryCount($shopId),
                 // Expired and next-30-days batches, soonest first.
-                'soonest' => $expiry->batches($shopId, null, null, 10)
+                'soonest' => $expiry->batches($shopId, null, null, 10, $showCost)
                     ->filter(fn ($b) => $b['days_left'] <= Batch::EXPIRY_BUCKETS['30'][1])
                     ->take(10)
                     ->values(),

@@ -35,10 +35,13 @@ class ExpiryController extends Controller
         $bucket = $validated['bucket'] ?? null;
         $search = trim((string) ($validated['search'] ?? '')) ?: null;
 
+        $showCost = $request->user()->canSeeCost($shopId);
+
         return Inertia::render('Expiry/Index', [
-            'summary' => $this->expiry->summary($shopId),
+            'summary' => $this->expiry->summary($shopId, $showCost),
             'missingExpiry' => $this->expiry->missingExpiryCount($shopId),
-            'batches' => $this->expiry->batches($shopId, $bucket, $search),
+            'batches' => $this->expiry->batches($shopId, $bucket, $search, showCost: $showCost),
+            'showCost' => $showCost,
             'filters' => ['bucket' => $bucket, 'search' => $search],
             'today' => Batch::today()->toDateString(),
         ]);

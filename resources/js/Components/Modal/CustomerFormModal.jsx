@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import Modal from '@/Components/Modal/Modal';
 import FormInput from '@/Components/Form/FormInput';
 import FormTextArea from '@/Components/Form/FormTextArea';
@@ -28,6 +28,7 @@ const emptyCustomer = {
 const CustomerFormModal = ({ show, onClose, customer = null, isWholesale = false }) => {
     const isEdit = Boolean(customer?.id);
     const form = useForm(emptyCustomer);
+    const { can_override_credit: canSetLimit } = usePage().props;
 
     useEffect(() => {
         if (!show) return;
@@ -89,9 +90,9 @@ const CustomerFormModal = ({ show, onClose, customer = null, isWholesale = false
                     <div className="md:col-span-2">{field('name', 'Name *', { placeholder: 'Customer or business name' })}</div>
                     {field('phone', 'Phone', { type: 'tel', placeholder: 'e.g. 9876543210' })}
                     <div>
-                        {field('credit_limit', 'Credit Limit (₹)', { type: 'number', placeholder: '0.00' })}
+                        {field('credit_limit', 'Credit Limit (₹)', { type: 'number', placeholder: '0.00', disabled: !canSetLimit })}
                         <p className="-mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            {isWholesale ? '0 = no credit: every bill must be paid in full.' : '0 = no limit.'}
+                            {!canSetLimit ? 'Only the owner, or someone they allow, can change this.' : isWholesale ? '0 = no credit: every bill must be paid in full.' : '0 = no limit.'}
                         </p>
                     </div>
                     {field('gst_number', 'GSTIN', { placeholder: 'For B2B / wholesale bills' })}

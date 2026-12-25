@@ -17,7 +17,8 @@ use App\Http\Controllers\PricingFormulaController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShopController;
-use App\Http\Controllers\ShopRolePermissionController;
+use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StaffRoleController;
 use App\Http\Controllers\StoreDashboardController;
 use App\Http\Controllers\UniversalProductController;
 use App\Http\Controllers\UserController;
@@ -108,18 +109,14 @@ Route::middleware('auth')->group(function () {
         Route::post('pricing-formulas/{pricingFormula}/activate', [PricingFormulaController::class, 'activate'])->name('pricing-formulas.activate');
         Route::resource('pricing-formulas', PricingFormulaController::class)->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['pricing-formulas' => 'pricingFormula']);
+        // Owner only: who works here and what they may do.
+        Route::resource('staff', StaffController::class)->parameters(['staff' => 'user'])->only(['index', 'store', 'update', 'destroy']);
+        Route::resource('staff-roles', StaffRoleController::class)->parameters(['staff-roles' => 'role'])->only(['store', 'update', 'destroy']);
         Route::get('expiry', [ExpiryController::class, 'index'])->name('expiry.index');
     });
 
     Route::prefix('user')->group(function () {
         Route::resource('settings', UserSettingController::class)->only(['index', 'store']);
-    });
-
-    Route::prefix('shops/{shopId}')->whereNumber('shopId')->group(function () {
-        Route::get('roles', [ShopRolePermissionController::class, 'index'])->name('shop.roles.index');
-        Route::post('roles', [ShopRolePermissionController::class, 'store'])->name('shop.roles.store');
-        Route::post('roles/assign', [ShopRolePermissionController::class, 'assignRoleToUser'])->name('shop.roles.assign');
-        Route::delete('roles', [ShopRolePermissionController::class, 'deleteRole'])->name('shop.roles.destroy');
     });
 
     Route::post('search-universal-product', [UniversalProductController::class, 'search'])

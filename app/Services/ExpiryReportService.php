@@ -17,11 +17,12 @@ class ExpiryReportService
     }
 
     /**
-     * Per-bucket totals: batches, units, value at purchase price and at MRP.
+     * Per-bucket totals: batches, units, value at purchase price (left out
+     * without $showCost) and at MRP.
      *
-     * @return array<string, array{batches:int, units:int, cost_value:float, mrp_value:float}>
+     * @return array<string, array{batches:int, units:int, cost_value?:float, mrp_value:float}>
      */
-    public function summary(int $shopId): array
+    public function summary(int $shopId, bool $showCost = true): array
     {
         $summary = [];
         foreach (array_keys(Batch::EXPIRY_BUCKETS) as $bucket) {
@@ -36,9 +37,8 @@ class ExpiryReportService
             $summary[$bucket] = [
                 'batches' => (int) $row->batches,
                 'units' => (int) $row->units,
-                'cost_value' => round((float) $row->cost_value, 2),
                 'mrp_value' => round((float) $row->mrp_value, 2),
-            ];
+            ] + ($showCost ? ['cost_value' => round((float) $row->cost_value, 2)] : []);
         }
 
         return $summary;
@@ -60,7 +60,7 @@ class ExpiryReportService
      * Batch rows for a bucket (or all buckets up to 90 days when null),
      * soonest expiry first.
      */
-    public function batches(int $shopId, ?string $bucket = null, ?string $search = null, ?int $limit = null): Collection
+    public function batches(int $shopId, ?string $bucket = null, ?string $search = null, ?int $limit = null, bool $showCost = true): Collection
     {
         $query = $this->base($shopId)
             ->with('product.universalProduct')
@@ -80,7 +80,7 @@ class ExpiryReportService
             ->orderBy('id')
             ->when($limit, fn ($q) => $q->limit($limit));
 
-        return $query->get()->map(function (Batch $b) {
+        return $query->get()->map(function (Batch $b) use ($showCost) {
             $up = optional($b->product)->universalProduct;
 
             return [
@@ -91,10 +91,11 @@ class ExpiryReportService
                 'expiry_date' => $b->expiry_date?->toDateString(),
                 'days_left' => $b->daysToExpiry(),
                 'quantity' => $b->quantity,
-                'purchase_price' => $b->purchase_price !== null ? (float) $b->purchase_price : null,
                 'mrp' => $b->mrp !== null ? (float) $b->mrp : null,
+            ] + ($showCost ? [
+                'purchase_price' => $b->purchase_price !== null ? (float) $b->purchase_price : null,
                 'cost_value' => round($b->quantity * (float) $b->purchase_price, 2),
-            ];
+            ] : []);
         });
     }
 }

@@ -10,7 +10,7 @@ import ExpirySummaryCards from '@/Components/UI/ExpirySummaryCards';
 import { EXPIRY_BUCKETS } from '@/utils/expiry';
 import { formatCurrency, formatDate } from '@/utils/formatCurrency';
 
-function Index({ summary, missingExpiry, batches = [], filters = {}, today }) {
+function Index({ summary, missingExpiry, batches = [], filters = {}, today, showCost }) {
     const [search, setSearch] = useState(filters.search || '');
     const firstRender = useRef(true);
     const bucket = filters.bucket || null;
@@ -92,9 +92,9 @@ function Index({ summary, missingExpiry, batches = [], filters = {}, today }) {
                                     <TableHeadCell>Expiry</TableHeadCell>
                                     <TableHeadCell>Status</TableHeadCell>
                                     <TableHeadCell className="text-right">Qty</TableHeadCell>
-                                    <TableHeadCell className="text-right">Purchase Price</TableHeadCell>
+                                    {showCost && <TableHeadCell className="text-right">Purchase Price</TableHeadCell>}
                                     <TableHeadCell className="text-right">MRP</TableHeadCell>
-                                    <TableHeadCell className="text-right">Stock Value</TableHeadCell>
+                                    {showCost && <TableHeadCell className="text-right">Stock Value</TableHeadCell>}
                                 </TableRow>
                             </TableHead>
                             <TableBody className="divide-y">
@@ -108,9 +108,9 @@ function Index({ summary, missingExpiry, batches = [], filters = {}, today }) {
                                         <TableCell className="py-3 text-sm whitespace-nowrap">{formatDate(b.expiry_date)}</TableCell>
                                         <TableCell className="py-3"><ExpiryBadge daysLeft={b.days_left} /></TableCell>
                                         <TableCell className="py-3 text-right font-mono font-semibold">{b.quantity}</TableCell>
-                                        <TableCell className="py-3 text-right font-mono text-sm">{b.purchase_price !== null ? formatCurrency(b.purchase_price) : '—'}</TableCell>
+                                        {showCost && <TableCell className="py-3 text-right font-mono text-sm">{b.purchase_price !== null ? formatCurrency(b.purchase_price) : '—'}</TableCell>}
                                         <TableCell className="py-3 text-right font-mono text-sm">{b.mrp !== null ? formatCurrency(b.mrp) : '—'}</TableCell>
-                                        <TableCell className="py-3 text-right font-mono">{formatCurrency(b.cost_value)}</TableCell>
+                                        {showCost && <TableCell className="py-3 text-right font-mono">{formatCurrency(b.cost_value)}</TableCell>}
                                     </TableRow>
                                 ))}
                                 <TableRow className="bg-slate-50 dark:bg-slate-700/50 font-semibold">
@@ -118,8 +118,8 @@ function Index({ summary, missingExpiry, batches = [], filters = {}, today }) {
                                         {batches.length} batch{batches.length === 1 ? '' : 'es'}
                                     </TableCell>
                                     <TableCell className="py-3 text-right font-mono">{totalUnits}</TableCell>
-                                    <TableCell colSpan={2} />
-                                    <TableCell className="py-3 text-right font-mono">{formatCurrency(totalValue)}</TableCell>
+                                    <TableCell colSpan={showCost ? 2 : 1} />
+                                    {showCost && <TableCell className="py-3 text-right font-mono">{formatCurrency(totalValue)}</TableCell>}
                                 </TableRow>
                             </TableBody>
                         </Table>

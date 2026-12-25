@@ -34,6 +34,13 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        // Asks a User method about the current shop.
+        $may = fn (string $can) => function () use ($request, $can) {
+            $shopId = (int) session()->get('current_shop');
+
+            return $shopId > 0 && ($request->user()?->{$can}($shopId) ?? false);
+        };
+
         return [
             ...parent::share($request),
             'auth' => [
@@ -72,18 +79,11 @@ class HandleInertiaRequests extends Middleware
                     ? CustomerRequest::where('shop_id', $shopId)->open()->count()
                     : null;
             },
-            // Shows "Purchases" and "Suppliers" in the store sidebar.
-            'can_manage_purchases' => function () use ($request) {
-                $shopId = (int) session()->get('current_shop');
-
-                return $shopId > 0 && ($request->user()?->canManagePurchases($shopId) ?? false);
-            },
-            // Shows "Finance" in the store sidebar.
-            'can_manage_finance' => function () use ($request) {
-                $shopId = (int) session()->get('current_shop');
-
-                return $shopId > 0 && ($request->user()?->canManageFinance($shopId) ?? false);
-            },
+            // What the store sidebar and shared forms may show. The server checks each again.
+            'can_manage_purchases' => $may('canManagePurchases'),
+            'can_manage_finance' => $may('canManageFinance'),
+            'can_manage_staff' => $may('ownsShop'),
+            'can_override_credit' => $may('canOverrideCredit'),
             // From the database, so it is the same after signing in again or on another device.
             'theme_mode' => fn () => ($request->user() ? UserSetting::where('user_id', $request->user()->id)->value('theme') : null) ?? 'light',
             // Rarely changes; don't query it on every request.
