@@ -20,6 +20,7 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
         shop_email: store.shop_email || '',
         shop_phone_number: store.shop_phone_number || '',
         gst_number: store.gst_number || '',
+        bill_prefix: store.bill_prefix || '',
         pan_number:store.pan_number || '',
         registration_number:  store.registration_number || '',
         reg_upi_id:store.reg_upi_id || '',
@@ -126,6 +127,11 @@ const Create = ({store, allCountry, allState, allCity, defult_selected_country_i
                             <FormInput id='email' label='Email' type='email' placeholder='Enter Shop Email' error={createForm.errors.shop_email} value={createForm.data.shop_email} onChange={(e) => createForm.setData('shop_email', e.target.value)} />
                             <FormInput id='phone_number' label='Phone Number' type='number' placeholder='Enter Shop Phone Number' error={createForm.errors.shop_phone_number} value={createForm.data.shop_phone_number} onChange={(e) => createForm.setData('shop_phone_number', e.target.value)} />
                             <FormInput id='gst_number' label='GST Number' type='text' placeholder='Enter GST Number' error={createForm.errors.gst_number} value={createForm.data.gst_number} onChange={(e) => createForm.setData('gst_number', e.target.value)} />
+                            <FormInput
+                                id='bill_prefix' label='Bill prefix' placeholder='INV' maxLength={3} autoComplete='off'
+                                hint={`Bill numbers look like ${createForm.data.bill_prefix || 'INV'}/26-27/0001. Bills already made keep their number. Shops that share a GSTIN need different prefixes.`}
+                                value={createForm.data.bill_prefix} onChange={(e) => createForm.setData('bill_prefix', e.target.value.toUpperCase())} error={createForm.errors.bill_prefix}
+                            />
                             <FormInput id='pan_number' label='PAN Number' type='text' placeholder='Enter PAN Number' error={createForm.errors.pan_number} value={createForm.data.pan_number} onChange={(e) => createForm.setData('pan_number', e.target.value)} />
                             <FormInput id='registration_number' label='Drug Licence No.' type='text' placeholder='e.g. WB/KOL/20B-12345, 21B-12346' error={createForm.errors.registration_number} value={createForm.data.registration_number} onChange={(e) => createForm.setData('registration_number', e.target.value)} />
                             <FormInput id='reg_upi_id' label='UPI ID (printed on invoices)' type='text' placeholder='e.g. shopname@okaxis' error={createForm.errors.reg_upi_id} value={createForm.data.reg_upi_id} onChange={(e) => createForm.setData('reg_upi_id', e.target.value)} />

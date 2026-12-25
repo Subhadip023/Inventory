@@ -12,6 +12,8 @@ const FormInput = ({
   error,
   disabled = false,
   autoComplete,
+  maxLength,
+  hint,
   widht='w-full'
 }) => {
   return (
@@ -28,8 +30,10 @@ const FormInput = ({
         onBlur={onBlur}
         disabled={disabled}
         autoComplete={autoComplete}
+        maxLength={maxLength}
         color={error ? "failure" : "gray"}
       />
+      {hint && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
       {error && <div className="text-red-500">{error}</div>}
     </div>
   );

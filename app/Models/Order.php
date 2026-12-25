@@ -70,7 +70,8 @@ class Order extends Model
     }
 
     /**
-     * The shop's next bill number, e.g. INV/26-27/0001. Must run in the same
+     * The shop's next bill number, e.g. INV/26-27/0001. The count
+     * goes on when the shop changes its prefix. Must run in the same
      * transaction as the bill: then two bills at once wait for each other, and a
      * bill that fails to save gives its number back.
      *
@@ -82,7 +83,9 @@ class Order extends Model
         DB::table('bill_counters')->upsert([$series + ['last_number' => 1]], ['shop_id', 'year'], ['last_number' => DB::raw('bill_counters.last_number + 1')]);
         $number = (int) DB::table('bill_counters')->where($series)->value('last_number');
 
-        return [sprintf('INV/%s/%04d', $series['year'], $number), $number];
+        $prefix = Shop::findOrFail($shopId, ['id', 'bill_prefix'])->billPrefix();
+
+        return [sprintf('%s/%s/%04d', $prefix, $series['year'], $number), $number];
     }
 
     public function shop()
