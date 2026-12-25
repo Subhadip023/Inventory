@@ -1,5 +1,7 @@
 import React from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import amountInWords from '@/utils/amountInWords';
+import upiLink from '@/utils/upiLink';
 
 const money = (v) =>
     (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -41,6 +43,12 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
     const taxTotals = taxes.map((_, n) => items.reduce((s, i) => s + split(i.tax)[n], 0));
     const savings = totals.mrp_value > 0 ? Math.max(0, totals.mrp_value - totals.net) : 0;
 
+    // Nothing is to be paid on a cancelled bill or a return. The QR asks only for what is
+    // still due: on a paid bill it has no amount, so nobody pays the same bill twice.
+    const showUpi = shop.upi_id && !invoice.cancelled_at && !invoice.against;
+    const isDue = totals.due > 0;
+    const upiQr = showUpi ? upiLink({ upiId: shop.upi_id, name: shop.name, amount: isDue ? totals.due : 0, note: isDue ? invoice.number : '' }) : null;
+
     const th = 'border border-black px-0.5 py-0.5 font-semibold';
     const td = 'border-x border-black px-0.5 py-[1px]';
     const num = `${td} text-right font-mono`;
@@ -75,6 +83,7 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                         <div className="uppercase text-gray-600">{shop.type}</div>
                         {statusLabel && <div className="mt-0.5 border border-black px-1 font-bold">{statusLabel}</div>}
                     </div>
+                    <div className="flex items-start justify-between gap-1">
                     <div className="grid grid-cols-[auto_1fr] content-start gap-x-1.5 p-1">
                         <b>{invoice.against ? 'Return No.' : 'Invoice No.'}</b><span className="font-mono font-bold">{invoice.number}</span>
                         <b>Date</b><span>{formatDateTime(invoice.date)}</span>
@@ -83,6 +92,14 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                         {invoice.payment_modes.length > 0 && (
                             <><b>Payment</b><span>{invoice.payment_modes.map((m) => (m === 'online' ? 'Online/UPI' : 'Cash')).join(', ')}</span></>
                         )}
+                    </div>
+                    {upiQr && (
+                        <div className="shrink-0 p-0.5 text-center text-[7.5px]">
+                            {/* Smooth edges: rounded to whole pixels, an ordinary screen can't be scanned. */}
+                            <QRCodeSVG value={upiQr} level="L" marginSize={2} title="UPI QR code" className="mx-auto h-[22mm] w-[22mm] [&_path]:[shape-rendering:geometricPrecision]" />
+                            <div>{isDue ? <>Scan to pay <b>₹{money(totals.due)}</b></> : 'UPI'}</div>
+                        </div>
+                    )}
                     </div>
                 </header>
 
@@ -203,8 +220,7 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                                 {savings > 0 && <> · <b>You save:</b> ₹{money(savings)}</>}
                             </div>
                         )}
-                        {/* Not on a cancelled bill or a return: nothing is to be paid there. */}
-                        {shop.upi_id && !invoice.cancelled_at && !invoice.against && <div><b>{totals.due > 0 ? 'Pay via UPI:' : 'UPI ID:'}</b> <span className="font-mono">{shop.upi_id}</span></div>}
+                        {showUpi && <div><b>{isDue ? 'Pay via UPI:' : 'UPI ID:'}</b> <span className="font-mono">{shop.upi_id}</span></div>}
                         {invoice.note && <div className="whitespace-pre-line text-[8px]"><b>Terms:</b>{'\n'}{invoice.note}</div>}
                         <div className="text-[7.5px] text-gray-700">
                             {!showGst && 'GST not charged: seller is not registered under GST.'}
