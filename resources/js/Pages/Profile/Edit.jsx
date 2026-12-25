@@ -1,12 +1,13 @@
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
 import DeleteUserForm from './Partials/DeleteUserForm';
+import StoreSettings from './Partials/StoreSettings';
 import ThemeForm from './Partials/ThemeForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
-import { HiUser, HiKey, HiMoon, HiExclamationCircle } from 'react-icons/hi';
+import { HiUser, HiShoppingBag, HiKey, HiMoon, HiExclamationCircle } from 'react-icons/hi';
 
-export default function Edit({ mustVerifyEmail, status }) {
+export default function Edit({ mustVerifyEmail, status, stores = [] }) {
     return (
         <DashboardLayout head="Profile & Settings">
             <div className="space-y-6 max-w-5xl mx-auto">
@@ -15,7 +16,7 @@ export default function Edit({ mustVerifyEmail, status }) {
                         Profile & Settings
                     </h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                        Your account details, theme and password.
+                        Your account details, stores, theme and password.
                     </p>
                 </div>
 
@@ -39,6 +40,25 @@ export default function Edit({ mustVerifyEmail, status }) {
                             status={status}
                         />
                     </CardContainer>
+
+                    {stores.length > 0 && (
+                        <CardContainer>
+                            <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-700 pb-4 mb-6">
+                                <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+                                    <HiShoppingBag className="text-xl" />
+                                </div>
+                                <div>
+                                    <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
+                                        Store settings
+                                    </h2>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                                        What is printed on your bills. Edit a store to change these, its address, logo or pricing.
+                                    </p>
+                                </div>
+                            </div>
+                            <StoreSettings stores={stores} />
+                        </CardContainer>
+                    )}
 
                     <CardContainer>
                         <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-700 pb-4 mb-6">

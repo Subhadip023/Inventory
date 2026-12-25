@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\Shop;
+use App\Models\ShopUser;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,9 @@ class ProfileController extends Controller
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
+            // Only the owner may change a store's settings.
+            'stores' => $request->user()->shops()->wherePivot('role', ShopUser::Shop_ROLES['owner'])->orderBy('name')->get()
+                ->map(fn (Shop $shop) => ['bill_prefix' => $shop->billPrefix()] + $shop->only(['id', 'name', 'type_name', 'reg_upi_id', 'registration_number', 'gst_number'])),
         ]);
     }
 
