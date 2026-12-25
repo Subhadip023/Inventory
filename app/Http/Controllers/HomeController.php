@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\BackupStatusService;
 
 class HomeController extends Controller
 {
@@ -26,7 +27,7 @@ class HomeController extends Controller
         return Inertia::render('Welcome', ['stores' => $stores ?? []]);
     }
 
-    public function superadminDashboard()
+    public function superadminDashboard(BackupStatusService $backup)
     {
         log_user_activity('dashboard', 'User visited dashboard');
 
@@ -66,6 +67,7 @@ class HomeController extends Controller
 
         return Inertia::render('SuperAdmin/Dashboard', [
             'stats' => $stats,
+            'backup' => $backup->current(),
             'topShops' => $topShops,
             'recentShops' => Shop::with('owner:id,name')->latest()->take(5)
                 ->get(['id', 'name', 'type', 'status', 'user_id', 'created_at']),

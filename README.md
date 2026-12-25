@@ -15,7 +15,7 @@ It stops before doing anything if the server has uncommitted changes to tracked 
 
 Options: `./deploy.sh --no-down` skips maintenance mode. `./deploy.sh --help` shows the steps.
 
-First time only: `chmod +x deploy.sh`. MySQL backups need `mysqldump` on the server. Delete old backups in `storage/backups/` from time to time.
+First time only: `chmod +x deploy.sh`. MySQL backups need `mysqldump` on the server. Delete old backups in `storage/backups/` from time to time. They are on the same server: see "Daily backup" for copies kept elsewhere.
 
 ### Automatic deploy
 
@@ -43,3 +43,59 @@ printf '\n%s\n' "restrict,command=\"cd '$PWD' && bash -l ./deploy.sh >> storage/
 ```
 
 Output goes to `storage/logs/deploy.log` on the server, not to GitHub, because this repository's logs are public. To stop automatic deploys, disable the workflow in the Actions tab.
+
+## Daily backup
+
+`backup.sh` saves the database and the uploaded files to Google Drive every night at 11:40 pm, Indian time. The dashboard warns the shop owner and the super admin when it has not worked for 36 hours, or was never set up.
+
+On Drive, in **Inventory backups**: `daily/` holds the last 30 days, `monthly/` the first one of each month for good, and `files/` the uploaded files. `.env` is not in it: keep a copy of it somewhere safe yourself.
+
+The files are not encrypted and hold customers' details, so use a Google account only you can open, with 2-Step Verification on.
+
+### Set it up once
+
+**1. Get your own Google key** (free). The one built into rclone stops working in 2026.
+
+1. Sign in at <https://console.cloud.google.com> with the Google account that will hold the backups, and create a project.
+2. Under **APIs & Services > Library**, find **Google Drive API** and press **Enable**.
+3. Open **OAuth consent screen** and press **Get started**. Give any name and your email, and choose **External**.
+4. Under **Audience**, press **Publish app**. If you leave it in "Testing", the connection ends after 7 days. If the button is grey, first fill in a home page and a privacy policy link under **Branding**.
+5. Under **Clients**, create a client of type **Desktop app**. Keep the client ID and client secret for step 3 below. Never put them in a chat or in this repository.
+
+**2. On the server**, install the tools:
+
+```bash
+sudo apt install -y rclone cron
+```
+
+**3. From your own computer**, sign in to the server like this (change the user and address). It lets the Google page reach the server:
+
+```bash
+ssh -L localhost:53682:localhost:53682 user@server
+```
+
+Then, in the project folder:
+
+```bash
+./backup.sh --setup
+```
+
+Paste the client ID and secret, and open the link it shows in the browser on your own computer. If Google says the app is not verified, that is your own app: press **Advanced** and continue. The server can only reach the files it makes itself, not the rest of your Drive.
+
+### Test it
+
+```bash
+./backup.sh --check
+```
+
+It downloads the newest backup and checks that it is whole. Do this once a month. What the nightly run printed is in `storage/logs/backup.log`.
+
+### Get the data back
+
+Download the newest file from **Inventory backups > daily**, put it on the server, and load it into a **new, empty** database first (change the names):
+
+```bash
+gunzip -c inventory-2026-12-25-234000.sql.gz | mysql -u USER -p NEW_DATABASE
+```
+
+Look at the data, and only then set `DB_DATABASE` in `.env` to the new database. Copy `files/` into `storage/app/public`. Bills made after that backup are not in it.

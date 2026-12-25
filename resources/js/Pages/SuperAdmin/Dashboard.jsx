@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from '@inertiajs/react';
 import { Badge } from 'flowbite-react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
+import BackupStatus from '@/Components/UI/BackupStatus';
 import CardContainer from '@/Components/UI/CardContainer';
 import { formatCurrency, formatDate } from '@/utils/formatCurrency';
 
@@ -26,12 +27,13 @@ const SectionHeader = ({ title, href, linkText }) => (
 const ShopStatus = ({ status }) =>
     status === 'inactive' ? <Badge color="failure" className="w-fit">Suspended</Badge> : <Badge color="info" className="w-fit">Active</Badge>;
 
-const Dashboard = ({ stats, topShops, recentShops, recentUsers }) => {
+const Dashboard = ({ stats, backup, topShops, recentShops, recentUsers }) => {
     return (
         <DashboardLayout head="Dashboard">
             <CardContainer className="w-full">
                 <h1 className="mt-2 text-3xl font-bold text-mainColor">Platform overview</h1>
                 <p className="mb-6 text-sm text-slate-500 dark:text-slate-400">All shops on the platform. Sales figures are bill totals.</p>
+                <BackupStatus backup={backup} />
 
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <StatCard
