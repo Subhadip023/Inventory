@@ -6,7 +6,7 @@ import { HiPlus, HiTrash } from 'react-icons/hi';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import CardContainer from '@/Components/UI/CardContainer';
 import FormSelect from '@/Components/Form/FormSelect';
-import { allocate, billTotals, lineAmounts, losesMoney, round2 } from '@/utils/billing';
+import { allocate, billTotals, lineAmounts, losesMoney, MAX_DISCOUNT, round2, shareDiscount } from '@/utils/billing';
 import { formatCurrency } from '@/utils/formatCurrency';
 
 const emptyRow = () => ({ productId: null, quantity: 1 });
@@ -24,6 +24,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
     const [rows, setRows] = useState(copy?.items.length ? copy.items.map((i) => ({ productId: i.product_id, quantity: i.quantity })) : [emptyRow()]);
     const [customerId, setCustomerId] = useState(copy?.customer_id ?? null);
     const [discount, setDiscount] = useState(String(copy?.discount ?? 0));
+    const [discountType, setDiscountType] = useState(copy?.discount_type ?? 'percent');
     const [paid, setPaid] = useState('');
     const [paidTouched, setPaidTouched] = useState(false);
     const [mode, setMode] = useState('cash');
@@ -35,27 +36,38 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
 
     const productById = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
     const customer = customers.find((c) => c.id === customerId) || null;
-    const discountPct = Math.min(90, Math.max(0, Number(discount) || 0));
+    const inRupees = discountType === 'amount';
+    const discountGiven = Math.min(inRupees ? Infinity : MAX_DISCOUNT, round2(Math.max(0, Number(discount) || 0)));
 
     // Price every row the way the server will: FEFO batches, each at its own rate.
-    const priced = rows.map((row) => {
+    const unpriced = rows.map((row) => {
         const product = productById[row.productId];
-        if (!product) return { row, product: null, parts: [], lines: [], shortBy: 0, missingPrice: false };
+        if (!product) return { row, product: null, parts: [], shortBy: 0, missingPrice: false };
         const qty = Math.max(0, Math.floor(Number(row.quantity) || 0));
         const { parts, shortBy } = allocate(product.batches, qty);
         const missingPrice = parts.some((p) => p.batch.rate === null);
-        const lines = missingPrice
-            ? []
-            : parts.map((p) => lineAmounts(p.batch.rate, p.quantity, product.gst_rate, discountPct, pricesIncludeTax));
-        return { row, product, parts, lines, shortBy, missingPrice, qty };
+        return { row, product, parts, shortBy, missingPrice, qty };
     });
+    const grossOf = (p) => round2(p.batch.rate * p.quantity);
+    const gross = unpriced.flatMap((r) => (r.missingPrice ? [] : r.parts.map(grossOf)));
+    // Never below zero on screen; too large a discount is refused below.
+    const shares = inRupees ? shareDiscount(gross, Math.min(discountGiven, round2(gross.reduce((s, g) => s + g, 0)))) : [];
+    let next = 0;
+    const priced = unpriced.map((r) => ({
+        ...r,
+        lines: r.missingPrice ? [] : r.parts.map((p) => lineAmounts(p.batch.rate, p.quantity, r.product.gst_rate, discountGiven, pricesIncludeTax, shares[next++])),
+    }));
 
     const totals = billTotals(priced.flatMap((p) => p.lines));
     // Money the customer already has with the shop covers the bill first.
     const advance = customer ? Math.max(0, -customer.balance) : 0;
     const toPay = round2(Math.max(0, totals.net - advance));
     const paidAmount = paidTouched ? round2(Number(paid) || 0) : toPay;
-    const due = round2(totals.net - paidAmount);
+    // More than the bill pays off the customer's earlier bills.
+    const owed = customer?.owed ?? 0;
+    const forThisBill = Math.min(paidAmount, totals.net);
+    const forOldBills = round2(paidAmount - forThisBill);
+    const due = round2(totals.net - forThisBill);
     const fromAdvance = Math.min(advance, Math.max(0, due));
 
     // Keep "paid" following the total until the cashier edits it.
@@ -68,7 +80,12 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
         if (product && shortBy > 0) problems.push(`${product.name}: only ${product.batches.reduce((s, b) => s + b.quantity, 0)} in stock.`);
         if (product && missingPrice) problems.push(`${product.name}: a batch has no ${isWholesale ? 'wholesale rate or ' : 'selling price or '}MRP.`);
     });
-    if (paidAmount > totals.net) problems.push('Paid amount is more than the bill total.');
+    if (forOldBills > owed) {
+        problems.push(owed > 0
+            ? `Paid amount is more than ${customer.name} owes: ${formatCurrency(totals.net)} for this bill and ${formatCurrency(owed)} for earlier ones.`
+            : 'Paid amount is more than the bill total.');
+    }
+    if (inRupees && totals.subTotal > 0 && discountGiven > round2((totals.subTotal * MAX_DISCOUNT) / 100)) problems.push(`The discount is more than ${MAX_DISCOUNT}% of the bill.`);
     if (isWholesale && !customer) problems.push('Wholesale bills need a customer. Select the buyer.');
     if (isWholesale && customer && !customer.dl_number) problems.push(`${customer.name} has no drug licence number. Add it on their customer page first.`);
     if (!isWholesale && !customer && due > 0) problems.push('Select a customer to bill on credit. Guest bills must be paid in full.');
@@ -127,7 +144,8 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
             customer_id: customerId,
             customer_request_id: customerId === copy?.customer_id ? copy?.request?.id ?? null : null,
             items: filledRows.map(({ row, qty }) => ({ product: { value: row.productId }, quantity: qty })),
-            discount: discountPct,
+            discount_type: discountType,
+            discount: discountGiven,
             paid_amount: paidAmount,
             payment_mode: mode,
             payment_reference: reference || null,
@@ -326,8 +344,23 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label htmlFor="discount" className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Bill discount (%)</label>
-                                <TextInput id="discount" type="number" min={0} max={90} value={discount} onChange={(e) => setDiscount(e.target.value)} />
+                                <label htmlFor="discount" className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Bill discount</label>
+                                <div className="flex gap-1">
+                                    <TextInput id="discount" className="min-w-0 grow" type="number" min={0} max={inRupees ? undefined : MAX_DISCOUNT} value={discount} onChange={(e) => setDiscount(e.target.value)} />
+                                    {/* Back to 0 on a change: 10% must not turn into ₹10. */}
+                                    <select
+                                        aria-label="Discount in"
+                                        value={discountType}
+                                        onChange={(e) => {
+                                            setDiscountType(e.target.value);
+                                            setDiscount('0');
+                                        }}
+                                        className="rounded-lg border-gray-300 bg-gray-50 py-2 pl-2 pr-8 text-sm text-slate-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                    >
+                                        <option value="percent">%</option>
+                                        <option value="amount">₹</option>
+                                    </select>
+                                </div>
                             </div>
                             <div>
                                 <label htmlFor="paid" className="block mb-2 text-sm font-medium text-slate-900 dark:text-white">Amount paid now (₹)</label>
@@ -344,6 +377,18 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                                 {paidTouched && (
                                     <button type="button" className="mt-1 text-xs text-blue-600 dark:text-blue-400 hover:underline" onClick={() => setPaidTouched(false)}>
                                         Pay full amount
+                                    </button>
+                                )}
+                                {owed > 0 && (
+                                    <button
+                                        type="button"
+                                        className="mt-1 block text-left text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                                        onClick={() => {
+                                            setPaidTouched(true);
+                                            setPaid(round2(totals.net + owed).toFixed(2));
+                                        }}
+                                    >
+                                        Pay old bills too ({formatCurrency(round2(totals.net + owed))})
                                     </button>
                                 )}
                             </div>
@@ -414,7 +459,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
 
                     <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 text-slate-800 dark:text-slate-100">
                         <SummaryRow label="Sub total" value={formatCurrency(totals.subTotal)} />
-                        {totals.discount > 0 && <SummaryRow label={`Discount (${discountPct}%)`} value={`− ${formatCurrency(totals.discount)}`} />}
+                        {totals.discount > 0 && <SummaryRow label={inRupees ? 'Discount' : `Discount (${discountGiven}%)`} value={`− ${formatCurrency(totals.discount)}`} />}
                         <SummaryRow label="Taxable value" value={formatCurrency(totals.taxable)} tone="text-slate-500 dark:text-slate-400" />
                         <SummaryRow
                             label={`${customer?.interstate ? 'IGST' : 'GST'}${pricesIncludeTax ? ' (included)' : ''}`}
@@ -423,7 +468,9 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
                         />
                         {totals.roundOff !== 0 && <SummaryRow label="Round off" value={formatCurrency(totals.roundOff)} />}
                         <SummaryRow label="Net total" value={formatCurrency(totals.net)} strong />
-                        <SummaryRow label="Paid now" value={formatCurrency(paidAmount)} tone="text-green-600 dark:text-green-400" />
+                        <SummaryRow label={forOldBills > 0 ? 'Paid for this bill' : 'Paid now'} value={formatCurrency(forThisBill)} tone="text-green-600 dark:text-green-400" />
+                        {forOldBills > 0 && <SummaryRow label="Paid for old bills" value={formatCurrency(forOldBills)} tone="text-green-600 dark:text-green-400" />}
+                        {forOldBills > 0 && forOldBills <= owed && <SummaryRow label="Still owed on old bills" value={formatCurrency(round2(owed - forOldBills))} tone="font-semibold" />}
                         {fromAdvance > 0 && <SummaryRow label="From customer's advance" value={formatCurrency(fromAdvance)} tone="text-green-600 dark:text-green-400" />}
                         {round2(due - fromAdvance) > 0 && <SummaryRow label="Due (added to customer balance)" value={formatCurrency(round2(due - fromAdvance))} tone="text-red-600 dark:text-red-400 font-semibold" />}
 

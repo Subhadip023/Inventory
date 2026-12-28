@@ -171,4 +171,22 @@ class BatchPricingTest extends TestCase
                 ->where('products.0.batches.1.batch_no', 'LATER')
                 ->where('products.0.batches.1.rate', 40));
     }
+
+    public function test_a_discount_in_rupees_is_shared_over_the_lines(): void
+    {
+        $this->assertSame([33.33, 33.34, 33.33], BillCalculator::shareDiscount([10.0, 10.0, 10.0], 100));
+        $this->assertSame([75.0, 25.0], BillCalculator::shareDiscount([300.0, 100.0], 100));
+        $this->assertSame([0.0], BillCalculator::shareDiscount([0.0], 0));
+        // However odd the amounts, the parts add up and none is above its line.
+        mt_srand(7);
+        for ($n = 0; $n < 300; $n++) {
+            $gross = array_map(fn () => mt_rand(1, 99999) / 100, range(1, mt_rand(1, 20)));
+            $discount = round(array_sum($gross) * mt_rand(0, 90) / 100, 2);
+            $parts = BillCalculator::shareDiscount($gross, $discount);
+            $this->assertSame($discount, round(array_sum($parts), 2));
+            foreach ($parts as $i => $part) {
+                $this->assertTrue($part >= 0 && $part <= $gross[$i], "{$part} of {$gross[$i]}");
+            }
+        }
+    }
 }

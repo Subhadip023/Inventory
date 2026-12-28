@@ -245,7 +245,7 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                     </div>
                     <div className="flex flex-col p-1">
                         <TotalRow label="Sub Total" value={totals.subtotal} />
-                        {totals.discount > 0 && <TotalRow label={`Discount (${totals.discount_percent}%)`} value={-totals.discount} />}
+                        {totals.discount > 0 && <TotalRow label={totals.discount_percent > 0 ? `Discount (${totals.discount_percent}%)` : 'Discount'} value={-totals.discount} />}
                         {showGst && <TotalRow label="Taxable Value" value={totals.taxable} />}
                         {showGst && <TotalRow label={`${is_interstate ? 'IGST' : 'GST'}${totals.prices_include_tax ? ' (included)' : ''}`} value={totals.tax} />}
                         {totals.round_off !== 0 && <TotalRow label="Round Off" value={totals.round_off} />}
