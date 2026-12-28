@@ -85,7 +85,7 @@ const Create = ({ products, customers, pricesIncludeTax, shopType, isWholesale =
             ? `Paid amount is more than ${customer.name} owes: ${formatCurrency(totals.net)} for this bill and ${formatCurrency(owed)} for earlier ones.`
             : 'Paid amount is more than the bill total.');
     }
-    if (inRupees && discountGiven > round2((totals.subTotal * MAX_DISCOUNT) / 100)) problems.push(`The discount is more than ${MAX_DISCOUNT}% of the bill.`);
+    if (inRupees && totals.subTotal > 0 && discountGiven > round2((totals.subTotal * MAX_DISCOUNT) / 100)) problems.push(`The discount is more than ${MAX_DISCOUNT}% of the bill.`);
     if (isWholesale && !customer) problems.push('Wholesale bills need a customer. Select the buyer.');
     if (isWholesale && customer && !customer.dl_number) problems.push(`${customer.name} has no drug licence number. Add it on their customer page first.`);
     if (!isWholesale && !customer && due > 0) problems.push('Select a customer to bill on credit. Guest bills must be paid in full.');
