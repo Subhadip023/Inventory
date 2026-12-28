@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\CustomerLedger;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Support\OrderFilters;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -32,6 +33,17 @@ class CustomerPaymentService
     public function outstanding(Customer $customer): float
     {
         return round($this->unpaidOrders($customer)->sum(fn (Order $o) => $this->due($o)), 2);
+    }
+
+    /** What the customer owes on earlier bills, to keep on a new one. Null when nothing. */
+    public function duesForBill(Customer $customer): ?array
+    {
+        return $this->unpaidOrders($customer)->filter(fn (Order $o) => $this->due($o) > 0)->map(fn (Order $o) => [
+            'id' => $o->id,
+            'number' => $o->bill_no,
+            'date' => OrderFilters::dayOf($o->created_at),
+            'due' => $this->due($o),
+        ])->values()->all() ?: null;
     }
 
     private function due(Order $order): float
