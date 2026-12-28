@@ -14,6 +14,9 @@ const formatDateTime = (value) =>
           })
         : '—';
 
+/** A calendar day as 20 Dec 2026. */
+const formatDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 const TotalRow = ({ label, value, strong = false, tone = '' }) => (
     <div className={`flex justify-between ${strong ? 'text-[11px] font-bold border-t border-black mt-0.5 pt-0.5' : ''} ${tone}`}>
         <span>{label}</span>
@@ -43,11 +46,15 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
     const taxTotals = taxes.map((_, n) => items.reduce((s, i) => s + split(i.tax)[n], 0));
     const savings = totals.mrp_value > 0 ? Math.max(0, totals.mrp_value - totals.net) : 0;
 
-    // Nothing is to be paid on a cancelled bill or a return. The QR carries what is still due,
-    // or on a paid bill its whole amount, less returns.
+    // What is owed on earlier bills. Only information: it is not part of this bill's amount.
+    const { previous } = totals;
+    const toPay = totals.due + (previous ? previous.amount - previous.settled : 0);
+
+    // Nothing is to be paid on a cancelled bill or a return. The QR carries all that is still due,
+    // or when nothing is, this bill's whole amount, less returns.
     const showUpi = shop.upi_id && !invoice.cancelled_at && !invoice.against;
-    const isDue = totals.due > 0;
-    const upiQr = showUpi ? upiLink({ upiId: shop.upi_id, name: shop.name, amount: isDue ? totals.due : totals.net - totals.returned, note: invoice.number }) : null;
+    const isDue = toPay > 0;
+    const upiQr = showUpi ? upiLink({ upiId: shop.upi_id, name: shop.name, amount: isDue ? toPay : totals.net - totals.returned, note: invoice.number }) : null;
 
     const th = 'border border-black px-0.5 py-0.5 font-semibold';
     const td = 'border-x border-black px-0.5 py-[1px]';
@@ -97,7 +104,7 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                         <div className="shrink-0 p-0.5 text-center text-[7.5px]">
                             {/* Smooth edges: rounded to whole pixels, an ordinary screen can't be scanned. */}
                             <QRCodeSVG value={upiQr} level="L" marginSize={2} title="UPI QR code" className="mx-auto h-[22mm] w-[22mm] [&_path]:[shape-rendering:geometricPrecision]" />
-                            {isDue && <div>Scan to pay <b>₹{money(totals.due)}</b></div>}
+                            {isDue && <div>Scan to pay <b>₹{money(toPay)}</b></div>}
                         </div>
                     )}
                     </div>
@@ -220,6 +227,13 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                                 {savings > 0 && <> · <b>You save:</b> ₹{money(savings)}</>}
                             </div>
                         )}
+                        {previous && (
+                            <div>
+                                <b>Previous balance from:</b>{' '}
+                                {previous.bills.map((b) => `${b.number} (${formatDay(b.date)}) ₹${money(b.due)}`).join(', ')}
+                                {previous.more > 0 && ` + ${previous.more} more`}
+                            </div>
+                        )}
                         {showUpi && <div><b>{isDue ? 'Pay via UPI:' : 'UPI ID:'}</b> <span className="font-mono">{shop.upi_id}</span></div>}
                         {invoice.note && <div className="whitespace-pre-line text-[8px]"><b>Terms:</b>{'\n'}{invoice.note}</div>}
                         <div className="text-[7.5px] text-gray-700">
@@ -238,8 +252,12 @@ export default function InvoiceSheet({ copy = null, invoice, place_of_supply, is
                         <TotalRow label={invoice.against ? 'Value Returned' : 'Net Amount'} value={totals.net} strong />
                         {totals.settled?.map((r) => <TotalRow key={r.label} label={r.label} value={r.value} />)}
                         {totals.returned > 0 && <TotalRow label="Items Returned" value={-totals.returned} />}
-                        {totals.paid > 0 && <TotalRow label="Paid" value={totals.paid} />}
+                        {totals.paid - (totals.advance_used || 0) > 0 && <TotalRow label="Paid" value={totals.paid - (totals.advance_used || 0)} />}
+                        {totals.advance_used > 0 && <TotalRow label="Advance Used" value={totals.advance_used} />}
                         {totals.due > 0 && <TotalRow label="Balance Due" value={totals.due} strong />}
+                        {previous && <TotalRow label="Previous Balance" value={previous.amount} />}
+                        {previous?.settled > 0 && <TotalRow label="Settled Since" value={-previous.settled} />}
+                        {previous && toPay > 0 && <TotalRow label="Total to Pay" value={toPay} strong />}
                         <div className="mt-auto pt-3 text-center">
                             <div>For <b>{shop.name}</b></div>
                             <div className="mt-4 border-t border-black pt-0.5">Authorised Signatory</div>

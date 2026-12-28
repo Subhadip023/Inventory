@@ -15,6 +15,9 @@ use Illuminate\Support\Collection;
 /** Data for printed bills and return slips (Components/Invoice/InvoiceSheet). */
 class InvoiceDataService
 {
+    /** Earlier unpaid bills named on a bill, so the list stays on one or two lines. */
+    private const PREVIOUS_BILLS = 3;
+
     private const ITEM = ['product.universalProduct', 'batch'];
 
     /**
@@ -43,9 +46,32 @@ class InvoiceDataService
             'returned' => (float) $order->returned_amount,
             'paid' => (float) $order->paid_amount,
             'due' => $order->due(),
+            // Part of "paid" that came from money the customer already had with the shop.
+            'advance_used' => min((float) $order->advance_used, (float) $order->paid_amount),
+            'previous' => $this->previousBalance($order),
             // "Customer's sales value": what the lines would cost at MRP.
             'mrp_value' => round($items->sum(fn ($i) => ($i['mrp'] ?? 0) * $i['quantity']), 2),
         ]);
+    }
+
+    /**
+     * What the customer owed on earlier bills when this one was made, and how much of
+     * that has been settled since: a reprint must not ask for money already paid.
+     */
+    private function previousBalance(Order $order): ?array
+    {
+        $dues = collect($order->previous_dues);
+        if ($dues->isEmpty() || $order->isCancelled()) {
+            return null;
+        }
+        $now = Order::where('shop_id', $order->shop_id)->findMany($dues->pluck('id'))->keyBy('id');
+
+        return [
+            'bills' => $dues->take(self::PREVIOUS_BILLS)->map(fn ($d) => ['due' => (float) $d['due']] + $d)->all(),
+            'more' => max(0, $dues->count() - self::PREVIOUS_BILLS),
+            'amount' => round($dues->sum('due'), 2),
+            'settled' => round($dues->sum(fn ($d) => $d['due'] - min($d['due'], $now->get($d['id'])?->due() ?? 0)), 2),
+        ];
     }
 
     /** The same sheet for a return: a credit note when GST is involved, else a return slip. */

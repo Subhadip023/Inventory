@@ -194,4 +194,52 @@ class CustomerTest extends TestCase
         $this->actingInShop()->delete("/customers/{$fresh->id}")->assertRedirect(route('customers.index'));
         $this->assertModelMissing($fresh);
     }
+
+    public function test_a_bill_shows_what_was_owed_before_it(): void
+    {
+        $customer = $this->customer(['credit_limit' => 5000]);
+        $totals = fn (Order $o) => $this->actingInShop()->get("/orders/{$o->id}/invoice")->viewData('page')['props']['totals'];
+
+        $first = $this->bill($customer, 1, 200, 0);
+        $this->bill($this->customer(['name' => 'Other', 'credit_limit' => 5000]), 1, 999, 0);
+        $this->bill($customer, 1, 50, 50); // paid: nothing owed on it
+        $second = $this->bill($customer, 1, 400, 100);
+        $this->assertNull($totals($first)['previous']);
+
+        $third = $this->bill($customer, 1, 500, 0);
+        $previous = $totals($third)['previous'];
+        $this->assertEquals([500, 0, 0], [$previous['amount'], $previous['settled'], $previous['more']]);
+        $this->assertSame([$first->bill_no, $second->bill_no], array_column($previous['bills'], 'number'));
+        $this->assertEquals([200, 300], array_column($previous['bills'], 'due'));
+        // Not part of the bill, so not a sale again.
+        $this->assertEquals([500, 500], [$totals($third)['net'], $totals($third)['due']]);
+
+        // Paid later, oldest first: the bill keeps the old balance and says it is settled.
+        $this->actingInShop()->post("/customers/{$customer->id}/payments", ['amount' => 250, 'mode' => 'cash'])->assertSessionHasNoErrors();
+        $this->assertEquals([500, 250], [$totals($third)['previous']['amount'], $totals($third)['previous']['settled']]);
+        $this->actingInShop()->post("/customers/{$customer->id}/payments", ['amount' => 750, 'mode' => 'cash'])->assertSessionHasNoErrors();
+        $this->assertEquals([500, 500, 0], [$totals($third)['previous']['amount'], $totals($third)['previous']['settled'], $totals($third)['due']]);
+        $this->assertNull($totals($this->bill($customer, 1, 10, 0))['previous']);
+
+        // Many old bills: three are named. A cancelled one is owed no more, and asks for nothing.
+        foreach ([20, 30, 40] as $price) {
+            $last = $this->bill($customer, 1, $price, 0);
+        }
+        $many = $this->bill($customer, 1, 5, 0);
+        $this->assertEquals([100, 1, 3], [$totals($many)['previous']['amount'], $totals($many)['previous']['more'], count($totals($many)['previous']['bills'])]);
+        $this->actingInShop()->post("/orders/{$last->id}/cancel", ['reason' => 'Wrong'])->assertSessionHasNoErrors();
+        $this->assertEquals(40, $totals($many)['previous']['settled']);
+        $this->assertNull($totals($last)['previous']);
+    }
+
+    public function test_a_bill_shows_the_advance_used_on_it(): void
+    {
+        $customer = $this->customer(['credit_limit' => 5000]);
+        $paid = $this->bill($customer, 1, 200, 200);
+        $this->actingInShop()->post("/orders/{$paid->id}/cancel", ['reason' => 'Wrong', 'paid_action' => 'advance'])->assertSessionHasNoErrors();
+        $bill = $this->bill($customer, 1, 500, 100);
+
+        $this->actingInShop()->get("/orders/{$bill->id}/invoice")->assertInertia(fn (Assert $page) => $page
+            ->where('totals.advance_used', 200)->where('totals.paid', 300)->where('totals.due', 200)->where('totals.previous', null)->etc());
+    }
 }
