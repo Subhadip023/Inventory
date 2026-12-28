@@ -23,9 +23,27 @@ export function allocate(batches, quantity) {
     return { parts, shortBy: Math.max(0, remaining) };
 }
 
-export function lineAmounts(rate, quantity, gstRate, discountPercent, pricesIncludeTax) {
+/** The largest part of a bill that can be given as discount, in %. */
+export const MAX_DISCOUNT = 90;
+
+/** Each line's part of a bill discount in rupees, by its value. */
+export function shareDiscount(gross, discount) {
+    const total = round2(gross.reduce((s, g) => s + g, 0));
+    let soFar = 0;
+    let given = 0;
+    return gross.map((g) => {
+        soFar = round2(soFar + g);
+        const upToHere = total > 0 ? round2((discount * soFar) / total) : 0;
+        const part = round2(upToHere - given);
+        given = upToHere;
+        return part;
+    });
+}
+
+/** `discountAmount` is the line's discount in rupees, in place of the %. */
+export function lineAmounts(rate, quantity, gstRate, discountPercent, pricesIncludeTax, discountAmount = null) {
     const gross = round2(rate * quantity);
-    const discount = round2((gross * discountPercent) / 100);
+    const discount = discountAmount ?? round2((gross * discountPercent) / 100);
     const afterDiscount = gross - discount;
 
     let taxable;

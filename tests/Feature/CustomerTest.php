@@ -242,4 +242,30 @@ class CustomerTest extends TestCase
         $this->actingInShop()->get("/orders/{$bill->id}/invoice")->assertInertia(fn (Assert $page) => $page
             ->where('totals.advance_used', 200)->where('totals.paid', 300)->where('totals.due', 200)->where('totals.previous', null)->etc());
     }
+
+    public function test_a_payment_above_the_bill_pays_off_old_bills(): void
+    {
+        $customer = $this->customer(['credit_limit' => 9000]);
+        $one = $this->bill($customer, 1, 800, 0);
+        $two = $this->bill($customer, 1, 1200, 0);
+        $this->actingInShop()->get('/orders/create')->assertInertia(fn (Assert $page) => $page->where('customers.0.owed', 2000)->etc());
+
+        // Owes 2,000, buys for 3,000 and gives 4,000.
+        $new = $this->bill($customer, 1, 3000, 4000);
+        $this->assertSame(['paid', 'paid', 'partial'], [$new->payment_status, $one->fresh()->payment_status, $two->fresh()->payment_status]);
+        $this->assertEquals([3000, 800, 200], [$new->paid_amount, $one->fresh()->paid_amount, $two->fresh()->paid_amount]);
+        $this->assertEquals(1000, $customer->fresh()->current_balance);
+        $this->assertEquals(4000, \App\Models\Payment::sum('amount'));
+        $this->actingInShop()->get("/orders/{$new->id}/invoice")->assertInertia(fn (Assert $page) => $page
+            ->where('totals.paid', 3000)->where('totals.previous.amount', 2000)->where('totals.previous.settled', 1000)->etc());
+
+        // One rupee more than everything owed is refused, and nothing is saved.
+        $product = Product::where('shop_id', $this->shop->id)->where('price', 3000)->first();
+        $post = fn (array $data) => $this->actingInShop()->post('/orders', $data + ['discount' => 0, 'items' => [['product' => ['value' => $product->id], 'quantity' => 1]]]);
+        $post(['customer_id' => $customer->id, 'paid_amount' => 4001])->assertSessionHas('error');
+        $post(['paid_amount' => 3001])->assertSessionHas('error'); // a guest has no old bills
+        $this->assertSame([3, 3], [Order::count(), \App\Models\Payment::count()]);
+        $post(['customer_id' => $customer->id, 'paid_amount' => 4000])->assertSessionHas('success');
+        $this->assertEquals(0, $customer->fresh()->current_balance);
+    }
 }

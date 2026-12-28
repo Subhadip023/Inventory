@@ -209,6 +209,9 @@ class OrderController extends Controller
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
 
+        $owed = Order::where('shop_id', $currentShopId)->notCancelled()->where('payment_status', '!=', 'paid')
+            ->whereNotNull('customer_id')->whereRaw('net_amount - returned_amount > paid_amount')
+            ->groupBy('customer_id')->selectRaw('customer_id, SUM(net_amount - returned_amount - paid_amount) as owed')->pluck('owed', 'customer_id');
         $customers = Customer::forShop($currentShopId)
             ->withSum('ledgerEntries', 'amount')
             ->orderBy('name')
@@ -224,6 +227,8 @@ class OrderController extends Controller
                 // Null = unlimited credit.
                 'credit_ceiling' => self::creditCeiling($shop, $c),
                 'balance' => $c->current_balance,
+                // Unpaid on earlier bills: a payment on this bill may cover them too.
+                'owed' => round((float) ($owed[$c->id] ?? 0), 2),
             ]);
 
         return Inertia::render('Orders/Create', [
@@ -272,7 +277,8 @@ class OrderController extends Controller
     {
         $shop = Shop::findOrFail($currentShopId);
         $pricesIncludeTax = $shop->pricesIncludeTax();
-        $discount = (float) ($validated['discount'] ?? 0);
+        $discount = round((float) ($validated['discount'] ?? 0), 2);
+        $discountInRupees = ($validated['discount_type'] ?? 'percent') === 'amount';
 
         $customerId = !empty($validated['customer_id']) ? (int) $validated['customer_id'] : null;
         $customerModel = null;
@@ -300,6 +306,8 @@ class OrderController extends Controller
 
         $phoneOrder = $this->phoneOrder((int) ($validated['customer_request_id'] ?? 0), $currentShopId, $customerId);
 
+        $sold = [];
+        $names = [];
         $orderItems = [];
         $lines = [];
         $belowCost = [];
@@ -340,27 +348,38 @@ class OrderController extends Controller
                     throw new \RuntimeException("No price set for {$name} (batch {$batch->batch_no}). Add a selling price or MRP to the batch.");
                 }
 
-                $line = BillCalculator::line($rate, $qty, $chargedGstRate, $discount, $pricesIncludeTax);
-                $lines[] = $line;
-                $cost = $batch->purchase_price !== null ? (float) $batch->purchase_price : null;
-                if (BillProfitService::losesMoney($line['taxable_amount'], $qty, $cost)) {
-                    $belowCost[] = (optional($productModel->universalProduct)->name ?? ('#'.$productModel->id))." (batch {$batch->batch_no})";
-                }
-                $orderItems[] = [
+                $sold[] = [
                     'product_id' => $productId,
                     'batch_id' => $batch->id,
                     'quantity' => $qty,
                     'unit' => $productModel->unitName(),
                     'price' => $rate,
-                    'cost_price' => $cost,
+                    'cost_price' => $batch->purchase_price !== null ? (float) $batch->purchase_price : null,
                     'mrp' => $batch->mrp,
                     'gst_rate' => $chargedGstRate,
-                    'discount_amount' => $line['discount_amount'],
-                    'taxable_amount' => $line['taxable_amount'],
-                    'tax_amount' => $line['tax_amount'],
-                    'total' => $line['total'],
                 ];
+                $names[] = (optional($productModel->universalProduct)->name ?? ('#'.$productModel->id))." (batch {$batch->batch_no})";
             }
+        }
+
+        // A discount in rupees is shared over the lines, so it needs all of them first.
+        $gross = array_map(fn ($item) => round($item['price'] * $item['quantity'], 2), $sold);
+        if ($discountInRupees && $discount > round(array_sum($gross) * BillCalculator::MAX_DISCOUNT / 100, 2)) {
+            throw new \RuntimeException('The discount is more than '.BillCalculator::MAX_DISCOUNT.'% of the bill.');
+        }
+        $shares = $discountInRupees ? BillCalculator::shareDiscount($gross, $discount) : [];
+        foreach ($sold as $i => $item) {
+            $line = BillCalculator::line($item['price'], $item['quantity'], $item['gst_rate'], $discount, $pricesIncludeTax, $shares[$i] ?? null);
+            $lines[] = $line;
+            if (BillProfitService::losesMoney($line['taxable_amount'], $item['quantity'], $item['cost_price'])) {
+                $belowCost[] = $names[$i];
+            }
+            $orderItems[] = $item + [
+                'discount_amount' => $line['discount_amount'],
+                'taxable_amount' => $line['taxable_amount'],
+                'tax_amount' => $line['tax_amount'],
+                'total' => $line['total'],
+            ];
         }
 
         if (empty($orderItems)) {
@@ -383,8 +402,17 @@ class OrderController extends Controller
 
         // Payment and credit checks, before anything is written.
         $initialPaidAmount = isset($validated['paid_amount']) ? round((float) $validated['paid_amount'], 2) : $netAmount;
-        if ($initialPaidAmount > $netAmount) {
-            throw new \RuntimeException('Paid amount cannot exceed the bill total.');
+        // More than the bill pays off the customer's earlier bills.
+        $forOldBills = round(max(0, $initialPaidAmount - $netAmount), 2);
+        if ($forOldBills > 0) {
+            $owed = $customerModel ? app(CustomerPaymentService::class)->outstanding($customerModel) : 0.0;
+            if ($owed <= 0) {
+                throw new \RuntimeException('Paid amount cannot exceed the bill total.');
+            }
+            if ($forOldBills > $owed) {
+                throw new \RuntimeException('₹'.number_format($initialPaidAmount, 2)." is more than {$customerModel->name} owes: ₹".number_format($netAmount, 2).' for this bill and ₹'.number_format($owed, 2).' for earlier ones.');
+            }
+            $initialPaidAmount = $netAmount;
         }
         // A guest bill has no ledger to carry a balance, so it must be settled now.
         if (!$customerId && $initialPaidAmount < $netAmount) {
@@ -426,7 +454,8 @@ class OrderController extends Controller
             'credit_override_by' => $creditOverrideBy,
             'below_cost_approved_by' => $belowCost ? auth()->id() : null,
             'grand_total' => $totals['sub_total'],
-            'discount' => $discount,
+            // The % given. A discount in rupees has none: only discount_amount.
+            'discount' => $discountInRupees ? 0 : $discount,
             'prices_include_tax' => $pricesIncludeTax,
             'discount_amount' => $totals['discount_amount'],
             'taxable_amount' => $totals['taxable_amount'],
@@ -485,6 +514,10 @@ class OrderController extends Controller
 
             // An advance from an earlier bill covers this one before it counts as unpaid.
             app(CustomerPaymentService::class)->applyAdvance($customerModel);
+
+            if ($forOldBills > 0) {
+                app(CustomerPaymentService::class)->receive($customerModel, $forOldBills, $validated['payment_mode'] ?? 'cash', $validated['payment_reference'] ?? null);
+            }
         }
     }
 
@@ -623,6 +656,7 @@ class OrderController extends Controller
             'request' => $phoneOrder->only(['id', 'number', 'note']),
             'promised' => $phoneOrder->items->whereNotNull('promised_price')->map->only(['name', 'promised_price'])->values(),
             'customer_id' => $phoneOrder->customer_id,
+            'discount_type' => 'percent',
             'discount' => 0,
             'items' => $items,
             'missing' => $missing,
@@ -648,7 +682,9 @@ class OrderController extends Controller
             'customer_id' => $order->customer_id,
             // The corrected bill supplies the same phone order.
             'request' => $order->customerRequest?->isOpen() ? $order->customerRequest->only(['id', 'number']) : null,
-            'discount' => (float) $order->discount,
+            ...((float) $order->discount == 0 && (float) $order->discount_amount > 0
+                ? ['discount_type' => 'amount', 'discount' => (float) $order->discount_amount]
+                : ['discount_type' => 'percent', 'discount' => (float) $order->discount]),
             'items' => $lines->only($sellable->all())
                 ->map(fn ($rows, $id) => ['product_id' => (int) $id, 'quantity' => $rows->sum('quantity')])->values(),
             'missing' => $lines->except($sellable->all())

@@ -304,4 +304,35 @@ class WholesaleTest extends TestCase
 
         $this->assertSame(Shop::STATUS_INACTIVE, $shop->fresh()->status);
     }
+
+    public function test_discount_in_rupees(): void
+    {
+        $shop = $this->shop(attrs: ['gst_number' => '19ABCDE1234F1Z5']);
+        $product = $this->product($shop);
+        $this->batch($product, ['batch_no' => 'A', 'quantity' => 3, 'selling_price' => 100, 'purchase_price' => 70, 'expiry_date' => now()->addMonths(3)]);
+        $this->batch($product, ['batch_no' => 'B', 'quantity' => 97, 'selling_price' => 50, 'purchase_price' => 30, 'expiry_date' => now()->addYear()]);
+        $customer = $this->customer($shop);
+        $bill = fn (array $data) => $this->bill($shop, $product, 5, $data + ['customer_id' => $customer->id, 'discount_type' => 'amount']);
+
+        // 3 x 100 + 2 x 50 = 400. ₹100 off: 75 and 25. 12% GST on the 300 left.
+        $bill(['discount' => 100])->assertSessionHas('success');
+        $order = Order::with('orderItems')->latest('id')->first();
+        $this->assertEquals([400, 0, 100, 300, 36, 336], [$order->grand_total, $order->discount, $order->discount_amount, $order->taxable_amount, $order->tax_amount, $order->net_amount]);
+        $this->assertEquals([75, 25], $order->orderItems->pluck('discount_amount')->map(fn ($d) => (float) $d)->all());
+        $this->get("/orders/{$order->id}/invoice")->assertInertia(fn (Assert $page) => $page->where('totals.discount', 100)->where('totals.discount_percent', 0)->etc());
+        $this->get("/orders/create?copy={$order->id}")->assertInertia(fn (Assert $page) => $page->where('copy.discount_type', 'amount')->where('copy.discount', 100)->etc());
+
+        // Everything back gives back exactly what was charged.
+        $this->post("/orders/{$order->id}/returns", ['reason' => 'x', 'paid_action' => 'refund', 'refund_mode' => 'cash',
+            'items' => $order->orderItems->map(fn ($i) => ['order_item_id' => $i->id, 'quantity' => $i->quantity, 'restock' => true])->all()])->assertSessionHasNoErrors();
+        $this->assertEquals(336, $order->fresh()->returned_amount);
+
+        // Below cost (cost 270) needs approval, and 90% is the most, as with a %.
+        $bill(['discount' => 140])->assertSessionHas('error');
+        $bill(['discount' => 360.01, 'approve_below_cost' => true])->assertSessionHas('error');
+        $bill(['discount' => -1])->assertSessionHasErrors('discount');
+        $bill(['discount' => 91, 'discount_type' => 'percent'])->assertSessionHasErrors('discount');
+        $this->assertSame(1, Order::count());
+        $bill(['discount' => 360, 'approve_below_cost' => true])->assertSessionHas('success');
+    }
 }
