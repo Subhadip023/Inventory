@@ -23,10 +23,18 @@ class UniversalProduct extends Model
         'drug_schedule',
         'medicine_category_id',
         'verified',
+        'shop_id',
+        'is_active',
     ];
+
+    protected $attributes = ['is_active' => true];
+
+    /** Which shop added a product is for the super admin only. */
+    protected $hidden = ['shop_id'];
 
     protected $casts = [
         'verified' => 'boolean',
+        'is_active' => 'boolean',
         'gst_rate' => 'decimal:2',
     ];
 
@@ -44,6 +52,23 @@ class UniversalProduct extends Model
                 $p->manufacturer = $m?->name;
             }
         });
+    }
+
+    /** What a shop can choose from: the catalogue, and products of its own. */
+    public function scopeAvailableTo($query, int $shopId)
+    {
+        return $query->where(fn ($q) => $q->where('is_active', true)->orWhere('shop_id', $shopId));
+    }
+
+    public function isPrivateTo(int $shopId): bool
+    {
+        return ! $this->is_active && (int) $this->shop_id === $shopId;
+    }
+
+    /** The shop whose owner added it. */
+    public function shop()
+    {
+        return $this->belongsTo(Shop::class);
     }
 
     public function manufacturerRef()

@@ -166,6 +166,7 @@ function Index({ batches = [], products = [], filters = {}, shop = { is_wholesal
                                         value={medicine}
                                         onChange={(o) => { setMedicine(o); batchForm.setData('universal_product_id', o?.value ?? ''); }}
                                         inShop={inShop}
+                                        canAdd
                                     />
                                     {!isEdit && <p className='text-xs text-slate-500 dark:text-slate-400 mt-1'>A batch number you already have gets this quantity added to what is left.</p>}
                                     {medicine && !medicine.inShop && (

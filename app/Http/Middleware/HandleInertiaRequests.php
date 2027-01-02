@@ -83,6 +83,7 @@ class HandleInertiaRequests extends Middleware
             'can_manage_purchases' => $may('canManagePurchases'),
             'can_manage_finance' => $may('canManageFinance'),
             'can_manage_staff' => $may('ownsShop'),
+            'can_add_own_products' => $may('ownsShop'),
             'can_override_credit' => $may('canOverrideCredit'),
             // From the database, so it is the same after signing in again or on another device.
             'theme_mode' => fn () => ($request->user() ? UserSetting::where('user_id', $request->user()->id)->value('theme') : null) ?? 'light',

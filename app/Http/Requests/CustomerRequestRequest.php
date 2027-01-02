@@ -25,7 +25,8 @@ class CustomerRequestRequest extends FormRequest
             'needed_by' => ['nullable', 'date_format:Y-m-d', ...($editing ? [] : ['after_or_equal:'.Batch::today()->toDateString()])],
             'note' => 'nullable|string|max:500',
             'items' => 'required|array|min:1|max:200',
-            'items.*.universal_product_id' => 'nullable|integer|distinct|exists:universal_products,id',
+            'items.*.universal_product_id' => ['nullable', 'integer', 'distinct', Rule::exists('universal_products', 'id')->where(fn ($q) => $q
+                ->where(fn ($q) => $q->where('is_active', true)->orWhere('shop_id', (int) session()->get('current_shop'))))],
             'items.*.name' => 'nullable|required_without:items.*.universal_product_id|string|max:255',
             'items.*.quantity' => 'required|integer|min:1|max:1000000',
             'items.*.promised_price' => 'nullable|numeric|min:0|max:9999999',

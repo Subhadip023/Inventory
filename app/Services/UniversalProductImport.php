@@ -206,7 +206,8 @@ class UniversalProductImport
         $this->ctx = [
             'categories' => $categories,
             'rules' => HsnGstRate::all(),
-            'existing' => UniversalProduct::query()->toBase()->select(['name', 'manufacturer'])->cursor()
+            // A shop's private product must not keep the same one out of the catalogue.
+            'existing' => UniversalProduct::where('is_active', true)->toBase()->select(['name', 'manufacturer'])->cursor()
                 ->mapWithKeys(fn ($p) => [self::key($p->name, $p->manufacturer) => true])
                 ->all(),
             'seen' => [],

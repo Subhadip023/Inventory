@@ -16,11 +16,14 @@ class StockService
      * The shop's product for a catalogue medicine, added if the shop has none.
      * $price is the fallback billing price of a new one.
      *
-     * @throws \DomainException when a manufacturer that stopped selling is new to the shop
+     * @throws \DomainException when the shop can't choose it, or its manufacturer stopped selling
      */
     public function productFor(int $shopId, int $universalProductId, float $price): Product
     {
-        $item = UniversalProduct::with('manufacturerRef')->findOrFail($universalProductId);
+        $item = UniversalProduct::with('manufacturerRef')->availableTo($shopId)->find($universalProductId);
+        if (! $item) {
+            throw new \DomainException("This medicine isn't in your list. Choose it again.");
+        }
         $product = Product::where('shop_id', $shopId)->where('universal_product_id', $item->id)->first();
 
         if (! $product) {

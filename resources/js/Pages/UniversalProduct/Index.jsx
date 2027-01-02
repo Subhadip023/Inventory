@@ -34,6 +34,8 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
     const [perPage, setPerPage] = useState(filterData['per_page'] || 10);
     const [categoryId, setCategoryId] = useState(filterData['medicine_category_id'] || null);
     const [filterVarified, setFilterVarified] = useState(filterData['verified'] || 'all');
+    const [visibility, setVisibility] = useState(filterData['visibility'] || 'all');
+    const [approving, setApproving] = useState(null);
     const [manufacturerId, setManufacturerId] = useState(filterData['manufacturer_id'] || 'all');
     const [searchText, setSearchText] = useState(filterData['search'] || '');
     const searchTimer = useRef(null);
@@ -112,6 +114,7 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
             medicine_category_id: categoryId,
             verified: filterVarified,
             manufacturer_id: manufacturerId,
+            visibility,
             search: search.length >= 2 ? search : undefined,
             ...overrides,
         }), options);
@@ -146,6 +149,16 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
         setFilterVarified(selectedVerified);
         applyFilters({ verified: selectedVerified });
     };
+
+    const filterVisibility = (e) => {
+        setVisibility(e.target.value);
+        applyFilters({ visibility: e.target.value });
+    };
+
+    const approve = () => productActivation.post(route('universal-products.approve', approving.id), {
+        preserveScroll: true,
+        onFinish: () => setApproving(null),
+    });
 
     const allpaginationOptions = paginationOptions.filter(option => {
         if (option.id === 'all') return true;
@@ -263,6 +276,8 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
     return (
         <DashboardLayout>
             <ConfirmModal open={openConfirmProductDeleteModal} onCancel={() => setOpenConfirmProductDeleteModal(false)} title={'Delete Master Product'} message={`Are you sure you want to delete ${universalProductForm.data.name}?`} confirmText='Delete' onConfirm={deleteProductSubmit} />
+
+            <ConfirmModal open={approving !== null} onCancel={() => setApproving(null)} title='Show to every shop' message={`Add ${approving?.name} to the list of every shop? Check its name, HSN and GST first: ${approving?.shop?.name ?? 'the shop'} can't change it after this.`} confirmText='Approve' onConfirm={approve} />
 
             <ImportModal show={openImportModal} onClose={() => setOpenImportModal(false)} limits={importLimits} />
 
@@ -393,6 +408,11 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
                             ]
                         } value={filterVarified} id="Verified" label="Verified" width='w-44' />
 
+                        <FormSelect onChange={filterVisibility} options={[
+                            { id: 'all', name: 'All Products' },
+                            { id: 'private', name: 'Private to a shop' },
+                        ]} value={visibility} id="visibility" label="Seen by" width='w-44' />
+
                         <div className='my-2 w-64'>
                             <label htmlFor='manufacturer' className='mb-2 block text-sm font-medium text-gray-900 dark:text-white'>Manufacturer</label>
                             <AsyncSelect
@@ -455,6 +475,12 @@ const Index = ({ universalProducts, per_page, allCategory = [], selectedManufact
                                             {prod.salt_composition && (
                                                 <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                                                     <HighlightText text={prod.salt_composition} search={searchText} />
+                                                </div>
+                                            )}
+                                            {!prod.is_active && (
+                                                <div className="text-xs text-amber-700 dark:text-amber-400">
+                                                    Only {prod.shop?.name ?? 'a deleted shop'}
+                                                    <button type="button" className="ml-2 font-semibold text-blue-600 hover:underline dark:text-blue-400" onClick={() => setApproving(prod)}>Approve for every shop</button>
                                                 </div>
                                             )}
                                         </TableCell>

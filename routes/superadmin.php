@@ -23,6 +23,7 @@ Route::prefix('superadmin')
         Route::post('universal-products/import/preview', [\App\Http\Controllers\UniversalProductImportController::class, 'preview'])->name('universal-products.import.preview');
         Route::post('universal-products/import', [\App\Http\Controllers\UniversalProductImportController::class, 'import'])->name('universal-products.import');
         Route::resource('universal-products', UniversalProductController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('universal-products/{universalProduct}/approve', [UniversalProductController::class, 'approve'])->name('universal-products.approve');
         Route::post('universal-products-search', [UniversalProductController::class, 'search'])->name('universal-products.search');
         Route::post('universal-products-change-status', [UniversalProductController::class, 'changeVarifyStatus'])->name('universal-products.changeVarifyStatus');
         Route::resource('medicine-categories', MedicineCategoryController::class)->only(['index', 'store', 'update', 'destroy']);

@@ -14,6 +14,7 @@ use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderReturnController;
 use App\Http\Controllers\PricingFormulaController;
+use App\Http\Controllers\OwnProductController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShopController;
@@ -104,6 +105,9 @@ Route::middleware('auth')->group(function () {
     Route::prefix('store')->group(function () {
         // Products are added to a shop with their first stock batch (Stock / Batches).
         Route::resource('products', ProductController::class)->except(['show', 'create', 'store']);
+        // Owner only: products the catalogue doesn't have, private to the shop.
+        Route::resource('own-products', OwnProductController::class)->only(['create', 'store', 'update'])
+            ->parameters(['own-products' => 'universalProduct'])->middleware('throttle:60,1');
         Route::resource('batches', BatchController::class)->only(['index', 'store', 'update', 'destroy']);
         // Owner only: formulas that price wholesale batches without a rate.
         Route::post('pricing-formulas/preview', [PricingFormulaController::class, 'preview'])->name('pricing-formulas.preview');

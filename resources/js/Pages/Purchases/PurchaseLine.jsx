@@ -36,6 +36,7 @@ const PurchaseLine = ({ n, line, total, gstSlabs, isWholesale, onChange, onRemov
                 <MedicineSelect
                     id={`medicine_${n}`}
                     aria-label="Medicine"
+                    canAdd
                     value={line.medicine}
                     onChange={(medicine) => onChange({ medicine, ...(medicine && gstSlabs.includes(medicine.gst_rate) && { gst_rate: medicine.gst_rate }) })}
                     error={error('universal_product_id')}

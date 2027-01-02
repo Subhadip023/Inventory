@@ -186,7 +186,7 @@ class UniversalProductImportTest extends TestCase
         $this->assertSame('Patson Laboratories Pvt Ltd', $rows[2]['data']['manufacturer']);
         $this->assertSame('30049099', $rows[2]['data']['hsn_code']);
         $this->assertSame(5.0, (float) $rows[2]['data']['gst_rate']);
-        $this->assertSame('Syrup', MedicineCategory::find(2)->name); // "Suspension" isn't a category yet...
+        $this->assertSame(['Syrup', 'Tablet'], MedicineCategory::orderBy('name')->pluck('name')->all()); // "Suspension" isn't a category yet...
         $this->assertSame(['Suspension'], $res['new_categories']);  // ...so it will be created
         $this->assertSame('skipped', $rows[4]['status']);            // discontinued
         $this->assertSame('error', $rows[5]['status']);              // 12% in file

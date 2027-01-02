@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\UniversalProduct;
 use App\Models\MedicineCategory;
+use App\Services\OwnProductService;
 use App\Http\Requests\StoreUniversalProductRequest;
 use App\Http\Requests\UpdateUniversalProductRequest;
 use Inertia\Inertia;
@@ -13,7 +14,7 @@ class UniversalProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = UniversalProduct::with(['medicineCategory', 'manufacturerRef:id,is_active']);
+        $query = UniversalProduct::with(['medicineCategory', 'manufacturerRef:id,is_active', 'shop:id,name']);
 
         if ($search = $request->input('search')) {
             $query->where(function($q) use ($search) {
@@ -36,6 +37,10 @@ class UniversalProductController extends Controller
         $verified = $request->input('verified');
         if ($verified === '1' || $verified === '0') {
             $query->where('verified', (bool) $verified);
+        }
+
+        if ($request->input('visibility') === 'private') {
+            $query->where('is_active', false);
         }
 
         $perPage = $request->input('per_page', 10);
@@ -130,6 +135,20 @@ class UniversalProductController extends Controller
         return redirect()->back()->with('success', 'Product verification status updated successfully.');
     }
 
+    /** Show a shop's private product to every shop. */
+    public function approve(UniversalProduct $universalProduct, OwnProductService $products)
+    {
+        abort_if($universalProduct->is_active, 404);
+        try {
+            $products->approve($universalProduct);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+        log_user_activity('universal_products', "Approved {$universalProduct->name} for every shop");
+
+        return redirect()->back()->with('success', "{$universalProduct->name} is now in the list of every shop.");
+    }
+
     public function search(Request $request)
     {
         $request->validate(['search' => 'nullable|string|max:100']);
@@ -140,7 +159,12 @@ class UniversalProductController extends Controller
             return response()->json(['data' => []]);
         }
 
+        // A shop's private products are only for its own members.
+        $shopId = (int) session()->get('current_shop');
+        $shopId = $request->user()->belongsToShop($shopId) ? $shopId : 0;
+
         $results = UniversalProduct::with('medicineCategory')
+            ->availableTo($shopId)
             ->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('salt_composition', 'like', "%{$search}%");
